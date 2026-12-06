@@ -386,6 +386,7 @@ export default function RevenuePage() {
   const [transactionDocument, setTransactionDocument] = useState("");
   const [transactionNotes, setTransactionNotes] = useState("");
   const [transactionTrainerId, setTransactionTrainerId] = useState("");
+  const [transactionDebtId, setTransactionDebtId] = useState("");
 
   const [accountName, setAccountName] = useState("");
   const [accountType, setAccountType] = useState<AccountType>("bank");
@@ -728,10 +729,64 @@ export default function RevenuePage() {
 
   const selectedTransactionCategory = categoryMap.get(transactionCategoryId);
   const selectedPayableCategory = categoryMap.get(payableCategoryId);
+  const selectedTransactionDebt =
+    transactionType === "income" && transactionDebtId
+      ? clientDebts.find((row) => row.id === transactionDebtId) || null
+      : null;
+
+  function debtLabel(row: ClientDebt) {
+    const client = getClient(row.clients);
+    return `${client?.full_name || client?.client_code || "Khách hàng"} · ${row.plan_name || "Công nợ"} · còn nợ ${money(row.balance_due)}`;
+  }
+
+  function selectTransactionDebt(debtId: string) {
+    setTransactionDebtId(debtId);
+    const debt = clientDebts.find((row) => row.id === debtId);
+    if (debt) setTransactionAmount(String(numberValue(debt.balance_due)));
+  }
+
+  async function addClientDebtPayment(debt: ClientDebt) {
+    const amount = Number(transactionAmount);
+    const remaining = numberValue(debt.balance_due);
+    if (!transactionAccountId) {
+      setMessage("Hãy chọn nguồn nhận tiền.");
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0 || amount > remaining) {
+      setMessage(`Số tiền thu phải lớn hơn 0 và không vượt quá số còn nợ (${money(remaining)}).`);
+      return;
+    }
+
+    setSaving(true);
+    const { error } = await supabase.rpc("record_client_debt_payment_v2", {
+      p_purchase_id: debt.id,
+      p_amount: Math.round(amount * 100) / 100,
+      p_payment_date: transactionDate,
+      p_account_id: transactionAccountId,
+      p_notes: transactionNotes.trim() || null,
+    });
+    setSaving(false);
+
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+
+    setTransactionDebtId("");
+    setTransactionAmount("");
+    setTransactionNotes("");
+    setMessage("Đã ghi thu nợ khách hàng, cập nhật công nợ và số dư nguồn tiền.");
+    await fetchData();
+  }
 
   async function addTransaction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!isAdmin) return;
+
+    if (selectedTransactionDebt) {
+      await addClientDebtPayment(selectedTransactionDebt);
+      return;
+    }
 
     const amount = Number(transactionAmount);
     if (!transactionAccountId || !transactionCategoryId) {
@@ -1351,11 +1406,22 @@ export default function RevenuePage() {
                   <form onSubmit={addTransaction} className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                     <label className="grid gap-1">
                       <span className="text-xs text-zinc-400">Loại giao dịch</span>
-                      <select value={transactionType} onChange={(event) => setTransactionType(event.target.value as "income" | "expense")} disabled={!isAdmin} className={selectClass()}>
+                      <select value={transactionType} onChange={(event) => { setTransactionType(event.target.value as "income" | "expense"); setTransactionDebtId(""); }} disabled={!isAdmin} className={selectClass()}>
                         <option value="income">Doanh thu / Thu tiền</option>
                         <option value="expense">Chi phí / Chi tiền</option>
                       </select>
                     </label>
+                    {transactionType === "income" ? (
+                      <label className="grid gap-1 md:col-span-2 xl:col-span-3">
+                        <span className="text-xs text-zinc-400">Thu nợ khách hàng (tùy chọn)</span>
+                        <select value={transactionDebtId} onChange={(event) => selectTransactionDebt(event.target.value)} disabled={!isAdmin} className={selectClass()}>
+                          <option value="">Không — doanh thu thông thường</option>
+                          {clientDebts.map((row) => (
+                            <option key={row.id} value={row.id}>{debtLabel(row)}</option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : null}
                     <label className="grid gap-1">
                       <span className="text-xs text-zinc-400">Nguồn nhận / nguồn thanh toán</span>
                       <select value={transactionAccountId} onChange={(event) => setTransactionAccountId(event.target.value)} disabled={!isAdmin} className={selectClass()} required>
@@ -1365,30 +1431,42 @@ export default function RevenuePage() {
                         ))}
                       </select>
                     </label>
+                    {!selectedTransactionDebt ? (
+                      <label className="grid gap-1">
+                        <span className="text-xs text-zinc-400">Danh mục</span>
+                        <select value={transactionCategoryId} onChange={(event) => setTransactionCategoryId(event.target.value)} disabled={!isAdmin} className={selectClass()} required>
+                          {(transactionType === "income" ? activeIncomeCategories : activeExpenseCategories).map((category) => (
+                            <option key={category.id} value={category.id}>{category.name}</option>
+                          ))}
+                        </select>
+                      </label>
+                    ) : null}
                     <label className="grid gap-1">
-                      <span className="text-xs text-zinc-400">Danh mục</span>
-                      <select value={transactionCategoryId} onChange={(event) => setTransactionCategoryId(event.target.value)} disabled={!isAdmin} className={selectClass()} required>
-                        {(transactionType === "income" ? activeIncomeCategories : activeExpenseCategories).map((category) => (
-                          <option key={category.id} value={category.id}>{category.name}</option>
-                        ))}
-                      </select>
+                      <span className="text-xs text-zinc-400">
+                        {selectedTransactionDebt ? `Số tiền thu CAD (tối đa ${money(selectedTransactionDebt.balance_due)})` : "Số tiền CAD"}
+                      </span>
+                      <input type="number" min="0.01" step="0.01" max={selectedTransactionDebt ? numberValue(selectedTransactionDebt.balance_due) : undefined} value={transactionAmount} onChange={(event) => setTransactionAmount(event.target.value)} disabled={!isAdmin} className={inputClass()} required />
                     </label>
-                    <label className="grid gap-1">
-                      <span className="text-xs text-zinc-400">Số tiền CAD</span>
-                      <input type="number" min="0.01" step="0.01" value={transactionAmount} onChange={(event) => setTransactionAmount(event.target.value)} disabled={!isAdmin} className={inputClass()} required />
-                    </label>
-                    <label className="grid gap-1 md:col-span-2">
-                      <span className="text-xs text-zinc-400">Tiêu đề giao dịch</span>
-                      <input value={transactionTitle} onChange={(event) => setTransactionTitle(event.target.value)} placeholder="Ví dụ: Thu tiền gói 24 buổi - Nguyễn Văn A" disabled={!isAdmin} className={inputClass()} required />
-                    </label>
+                    {selectedTransactionDebt ? (
+                      <div className="rounded-xl border border-yellow-400/30 bg-yellow-400/5 p-3 text-xs leading-5 text-zinc-300 md:col-span-2">
+                        Ghi vào “Doanh thu bán hàng / dịch vụ”, tính vào tháng của ngày thực thu, gắn với khách hàng và tự trừ công nợ của gói này.
+                      </div>
+                    ) : (
+                      <label className="grid gap-1 md:col-span-2">
+                        <span className="text-xs text-zinc-400">Tiêu đề giao dịch</span>
+                        <input value={transactionTitle} onChange={(event) => setTransactionTitle(event.target.value)} placeholder="Ví dụ: Thu tiền gói 24 buổi - Nguyễn Văn A" disabled={!isAdmin} className={inputClass()} required />
+                      </label>
+                    )}
                     <label className="grid gap-1">
                       <span className="text-xs text-zinc-400">Ngày thực thu / chi</span>
                       <input type="date" value={transactionDate} onChange={(event) => setTransactionDate(event.target.value)} disabled={!isAdmin} className={inputClass()} />
                     </label>
-                    <label className="grid gap-1">
-                      <span className="text-xs text-zinc-400">Tháng hạch toán</span>
-                      <input type="month" value={transactionMonth} onChange={(event) => setTransactionMonth(event.target.value)} disabled={!isAdmin} className={inputClass()} />
-                    </label>
+                    {!selectedTransactionDebt ? (
+                      <label className="grid gap-1">
+                        <span className="text-xs text-zinc-400">Tháng hạch toán</span>
+                        <input type="month" value={transactionMonth} onChange={(event) => setTransactionMonth(event.target.value)} disabled={!isAdmin} className={inputClass()} />
+                      </label>
+                    ) : null}
                     {selectedTransactionCategory?.system_key === "salary" ? (
                       <label className="grid gap-1">
                         <span className="text-xs font-semibold text-yellow-300">PT / nhân sự nhận lương *</span>
@@ -1398,20 +1476,24 @@ export default function RevenuePage() {
                         </select>
                       </label>
                     ) : null}
-                    <label className="grid gap-1">
-                      <span className="text-xs text-zinc-400">Đối tượng</span>
-                      <input value={transactionCounterparty} onChange={(event) => setTransactionCounterparty(event.target.value)} placeholder="Khách hàng / nhà cung cấp" disabled={!isAdmin} className={inputClass()} />
-                    </label>
-                    <label className="grid gap-1">
-                      <span className="text-xs text-zinc-400">Số chứng từ</span>
-                      <input value={transactionDocument} onChange={(event) => setTransactionDocument(event.target.value)} disabled={!isAdmin} className={inputClass()} />
-                    </label>
+                    {!selectedTransactionDebt ? (
+                      <>
+                        <label className="grid gap-1">
+                          <span className="text-xs text-zinc-400">Đối tượng</span>
+                          <input value={transactionCounterparty} onChange={(event) => setTransactionCounterparty(event.target.value)} placeholder="Khách hàng / nhà cung cấp" disabled={!isAdmin} className={inputClass()} />
+                        </label>
+                        <label className="grid gap-1">
+                          <span className="text-xs text-zinc-400">Số chứng từ</span>
+                          <input value={transactionDocument} onChange={(event) => setTransactionDocument(event.target.value)} disabled={!isAdmin} className={inputClass()} />
+                        </label>
+                      </>
+                    ) : null}
                     <label className="grid gap-1 md:col-span-2 xl:col-span-3">
                       <span className="text-xs text-zinc-400">Ghi chú</span>
                       <textarea value={transactionNotes} onChange={(event) => setTransactionNotes(event.target.value)} disabled={!isAdmin} className={`${inputClass()} min-h-24`} />
                     </label>
                     <button disabled={!isAdmin || saving} className="rounded-xl bg-yellow-400 px-4 py-3 text-sm font-semibold text-black disabled:opacity-50">
-                      {saving ? "Đang lưu..." : "Thêm giao dịch"}
+                      {saving ? "Đang lưu..." : selectedTransactionDebt ? "Ghi thu nợ" : "Thêm giao dịch"}
                     </button>
                   </form>
                 </Card>
