@@ -10,7 +10,7 @@ create or replace function public.record_client_debt_payment_v2(
   p_amount numeric,
   p_payment_date date,
   p_account_id uuid,
-  p_notes text
+  p_notes text default null
 )
 returns uuid
 language plpgsql
