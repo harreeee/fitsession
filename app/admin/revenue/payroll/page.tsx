@@ -49,6 +49,7 @@ type SalaryPayable = {
 type FinanceAccount = {
   id: string;
   name: string;
+  currency: string | null;
   opening_balance: number | string;
   is_active: boolean;
 };
@@ -194,7 +195,7 @@ export default function PayrollPage() {
           .order("counterparty"),
         supabase
           .from("finance_accounts")
-          .select("id, name, opening_balance, is_active")
+          .select("id, name, currency, opening_balance, is_active")
           .order("is_active", { ascending: false })
           .order("name"),
         supabase
@@ -226,7 +227,10 @@ export default function PayrollPage() {
 
     const nextStaff = (staffResult.data || []) as StaffProfile[];
     const nextPayables = (payableResult.data || []) as SalaryPayable[];
-    const nextAccounts = (accountResult.data || []) as FinanceAccount[];
+    // Salaries are CAD payables, so only CAD accounts can pay them.
+    const nextAccounts = ((accountResult.data || []) as FinanceAccount[]).filter(
+      (row) => (row.currency || "CAD").toUpperCase() === "CAD",
+    );
 
     setStaff(nextStaff);
     setSessions((sessionResult.data || []) as SessionRow[]);

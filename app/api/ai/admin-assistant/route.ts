@@ -1,4 +1,5 @@
 import { generateAiText } from "@/lib/aiProvider";
+import { isCadTransaction } from "@/lib/money";
 import { aiRouteError, requireAiManager } from "@/lib/clientAiReview";
 
 export const runtime = "nodejs";
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
       admin.from("leads").select("full_name, status, demo_at, assigned_trainer_id, source_type, source_detail").gte("demo_at", now.toISOString()).lte("demo_at", demoEnd).limit(200),
       admin.from("session_history").select("trainer_id, client_id, session_type, status, created_at").gte("created_at", recentStart).limit(5000),
       admin.from("profiles").select("id, full_name, email, role").in("role", ["trainer", "nutrition_coach"]).limit(500),
-      admin.from("business_transactions").select("transaction_type, amount, transaction_date").gte("transaction_date", monthStart.slice(0, 10)).limit(2000),
+      admin.from("business_transactions").select("transaction_type, amount, transaction_date, finance_accounts(currency)").gte("transaction_date", monthStart.slice(0, 10)).limit(2000),
     ]);
 
     const firstError = [clientsRes.error, packagesRes.error, purchasesRes.error, leadsRes.error, sessionsRes.error, staffRes.error, financeRes.error].find(Boolean);
@@ -52,7 +53,8 @@ export async function POST(request: Request) {
     const leads = leadsRes.data || [];
     const sessions = sessionsRes.data || [];
     const staff = staffRes.data || [];
-    const finance = financeRes.data || [];
+    // CAD figures only; VND/USD account rows are not mixed into CAD totals.
+    const finance = (financeRes.data || []).filter(isCadTransaction);
     const staffNames = new Map(staff.map((person) => [person.id, person.full_name || person.email || "Staff"]));
 
     const latestPackage = new Map<string, (typeof packages)[number]>();
