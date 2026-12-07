@@ -348,6 +348,10 @@ export default function ClientPortalPage() {
   const router = useRouter();
 
   const [client, setClient] = useState<ClientData | null>(null);
+  const [surveyStatus, setSurveyStatus] = useState<{
+    eligible: boolean;
+    points_balance: number;
+  } | null>(null);
   const [upcomingBookings, setUpcomingBookings] = useState<UpcomingBooking[]>(
     []
   );
@@ -685,6 +689,14 @@ export default function ClientPortalPage() {
 
     await fetchUpcomingBookings(cleanClient.id);
 
+    // Survey invite + FxA points; stays hidden if the survey is unavailable.
+    const { data: surveyData, error: surveyError } = await supabase.rpc("get_client_survey_status");
+    setSurveyStatus(
+      surveyError || !surveyData
+        ? null
+        : (surveyData as { eligible: boolean; points_balance: number }),
+    );
+
     setLoading(false);
   }
 
@@ -1003,6 +1015,32 @@ export default function ClientPortalPage() {
                 </div>
               </Link>
             </section>
+
+            {surveyStatus?.eligible ? (
+              <Link
+                href="/client/survey"
+                className="flex items-center justify-between gap-4 rounded-[28px] border border-yellow-400/40 bg-yellow-400/[0.08] p-5 transition active:scale-[0.98]"
+              >
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-yellow-400">
+                    Khảo sát 90 giây · +1 điểm FxA
+                  </p>
+                  <p className="mt-1 text-base font-semibold text-white">
+                    Tuần qua tập luyện thế nào? Góp ý cho FxA nhé 💛
+                  </p>
+                </div>
+                <ChevronRightIcon className="h-5 w-5 shrink-0 text-yellow-300" />
+              </Link>
+            ) : null}
+
+            {surveyStatus ? (
+              <div className="flex items-center justify-between rounded-3xl border border-white/[0.08] bg-[#101010] px-5 py-4">
+                <p className="text-sm text-zinc-400">Điểm FxA</p>
+                <p className="text-lg font-semibold tabular-nums text-yellow-300">
+                  {surveyStatus.points_balance}
+                </p>
+              </div>
+            ) : null}
 
             <section className="rounded-[28px] border border-white/[0.08] bg-[#0d0d0d] p-5">
               <div className="flex items-center justify-between gap-3">
