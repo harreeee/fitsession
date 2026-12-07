@@ -380,24 +380,15 @@ export default function RevenueInlineEditControls() {
         return;
       }
 
-      if (amountChanged) {
-        const result = await supabase.rpc("admin_edit_finance_transaction_amount", {
-          p_transaction_id: editTarget.row.id,
-          p_new_amount: first,
-          p_reason: cleanReason,
-        });
-        error = result.error;
-      }
-
-      if (!error && (dateChanged || titleChanged)) {
-        const result = await supabase.rpc("admin_edit_finance_transaction_details", {
-          p_transaction_id: editTarget.row.id,
-          p_new_title: newTitle,
-          p_new_date: newDate,
-          p_reason: cleanReason,
-        });
-        error = result.error;
-      }
+      // One database call: title, date, amount and audit rows commit together or not at all.
+      const result = await supabase.rpc("admin_edit_finance_transaction", {
+        p_transaction_id: editTarget.row.id,
+        p_new_title: newTitle,
+        p_new_date: newDate,
+        p_new_amount: Math.round(first * 100) / 100,
+        p_reason: cleanReason,
+      });
+      error = result.error;
     }
 
     if (editTarget.kind === "payable") {
