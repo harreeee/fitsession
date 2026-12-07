@@ -358,6 +358,13 @@ export default function AdminDashboardPage() {
       adminOnly: false,
     },
     {
+      href: "/admin/surveys",
+      label: "Client Surveys",
+      icon: "📝",
+      primary: true,
+      adminOnly: false,
+    },
+    {
       href: "/admin/ai/clients-summary",
       label: "AI Client Review",
       icon: "✨",
