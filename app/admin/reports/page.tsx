@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
+import { isCadTransaction } from "@/lib/money";
 
 type ReportType =
   | "business-html"
@@ -1379,14 +1380,15 @@ export default function AdminReportsPage() {
   async function fetchTransactions(range: PeriodRange) {
     const { data, error: fetchError } = await supabase
       .from("business_transactions")
-      .select("id, transaction_type, source, title, amount, notes, transaction_date, created_at")
+      .select("id, transaction_type, source, title, amount, notes, transaction_date, created_at, finance_accounts(currency)")
       .gte("transaction_date", range.startDate)
       .lt("transaction_date", range.endDateExclusive)
       .order("transaction_date", { ascending: true })
       .order("created_at", { ascending: true });
 
     if (fetchError) throw new Error(fetchError.message);
-    return (data || []) as BusinessTransaction[];
+    // Reports are in CAD: leave out rows from VND/USD accounts instead of mixing currencies.
+    return ((data || []) as Array<BusinessTransaction & { finance_accounts?: { currency?: string | null } | { currency?: string | null }[] | null }>).filter(isCadTransaction);
   }
 
   async function fetchSessions(

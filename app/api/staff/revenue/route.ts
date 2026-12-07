@@ -1,4 +1,5 @@
 import { businessDate } from "@/lib/businessTime";
+import { isCadTransaction } from "@/lib/money";
 import { requireStaffFeature, staffAccessFail } from "@/lib/staffAccessServer";
 
 function nextMonthStart(month: string) {
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
 
     const { data, error } = await admin
       .from("business_transactions")
-      .select("id, transaction_type, source, title, amount, transaction_date, report_group, counterparty")
+      .select("id, transaction_type, source, title, amount, transaction_date, report_group, counterparty, finance_accounts(currency)")
       .gte("transaction_date", monthStart)
       .lt("transaction_date", nextMonth)
       .order("transaction_date", { ascending: false })
@@ -35,7 +36,8 @@ export async function GET(request: Request) {
 
     if (error) throw error;
 
-    const rows = data || [];
+    // CAD totals only: rows from VND/USD accounts are left out rather than mixed in.
+    const rows = (data || []).filter(isCadTransaction);
     const income = rows
       .filter((row) => row.transaction_type === "income")
       .reduce((sum, row) => sum + Number(row.amount || 0), 0);
