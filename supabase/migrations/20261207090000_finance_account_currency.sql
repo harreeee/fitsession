@@ -19,6 +19,7 @@ alter table public.finance_accounts
 create or replace function fxa_private.finance_account_currency_guard()
 returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
 begin
@@ -43,6 +44,7 @@ create trigger finance_accounts_currency_guard
 create or replace function fxa_private.finance_transfer_currency_guard()
 returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
 declare
@@ -69,6 +71,7 @@ create trigger finance_transfers_currency_guard
 create or replace function fxa_private.business_transaction_currency_guard()
 returns trigger
 language plpgsql
+security definer
 set search_path = ''
 as $$
 declare
@@ -97,3 +100,8 @@ drop trigger if exists business_transactions_currency_guard on public.business_t
 create trigger business_transactions_currency_guard
   before insert or update of account_id, amount, payable_id, source on public.business_transactions
   for each row execute function fxa_private.business_transaction_currency_guard();
+
+-- Trigger functions only; nobody calls them directly.
+revoke execute on function fxa_private.finance_account_currency_guard() from public;
+revoke execute on function fxa_private.finance_transfer_currency_guard() from public;
+revoke execute on function fxa_private.business_transaction_currency_guard() from public;
