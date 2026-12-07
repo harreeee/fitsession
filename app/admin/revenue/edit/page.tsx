@@ -65,6 +65,8 @@ type AuditRow = {
   field_name: string;
   old_value: number | string | null;
   new_value: number | string | null;
+  old_text_value: string | null;
+  new_text_value: string | null;
   reason: string;
   edited_at: string;
 };
@@ -161,7 +163,7 @@ export default function AdminRevenueEditPage() {
           .limit(300),
         supabase
           .from("finance_edit_audit")
-          .select("id, table_name, record_id, field_name, old_value, new_value, reason, edited_at")
+          .select("id, table_name, record_id, field_name, old_value, new_value, old_text_value, new_text_value, reason, edited_at")
           .order("edited_at", { ascending: false })
           .limit(100),
       ]);
@@ -596,8 +598,8 @@ export default function AdminRevenueEditPage() {
                       <td className="px-3 py-3">{formatDate(row.edited_at)}</td>
                       <td className="px-3 py-3 text-zinc-400">{row.table_name}</td>
                       <td className="px-3 py-3">{row.field_name}</td>
-                      <td className="px-3 py-3 text-right text-zinc-400">{money(row.old_value)}</td>
-                      <td className="px-3 py-3 text-right text-yellow-300">{money(row.new_value)}</td>
+                      <td className="px-3 py-3 text-right text-zinc-400">{row.old_text_value ?? money(row.old_value)}</td>
+                      <td className="px-3 py-3 text-right text-yellow-300">{row.new_text_value ?? money(row.new_value)}</td>
                       <td className="px-3 py-3">{row.reason}</td>
                     </tr>
                   ))}

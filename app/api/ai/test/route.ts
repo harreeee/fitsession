@@ -1,9 +1,17 @@
 import { generateAiText, getAiProviderStatus } from "@/lib/aiProvider";
+import { aiRouteError, requireAiManager } from "@/lib/clientAiReview";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  try {
+    const { role } = await requireAiManager(request);
+    if (role !== "admin") throw new Error("AUTH:Only admins can run the AI health check.");
+  } catch (error) {
+    return aiRouteError(error);
+  }
+
   const status = getAiProviderStatus();
 
   try {

@@ -287,8 +287,8 @@ export default function RevenueInlineEditControls() {
 
     if (target.kind === "transaction") {
       setValue1(String(target.row.amount));
-      setValue2("");
-      setValue3("");
+      setValue2(String(target.row.transaction_date || "").slice(0, 10));
+      setValue3(target.row.title || "");
       return;
     }
 
@@ -356,9 +356,36 @@ export default function RevenueInlineEditControls() {
         return;
       }
 
-      const result = await supabase.rpc("admin_edit_finance_transaction_amount", {
+      const newDate = value2.trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(newDate)) {
+        setSaving(false);
+        setMessage("Chọn ngày hợp lệ.");
+        return;
+      }
+
+      const newTitle = value3.trim();
+      if (!newTitle) {
+        setSaving(false);
+        setMessage("Nhập tên giao dịch.");
+        return;
+      }
+
+      const amountChanged = first !== numberValue(editTarget.row.amount);
+      const dateChanged = newDate !== String(editTarget.row.transaction_date || "").slice(0, 10);
+      const titleChanged = newTitle !== (editTarget.row.title || "").trim();
+
+      if (!amountChanged && !dateChanged && !titleChanged) {
+        setSaving(false);
+        setMessage("Chưa có thay đổi nào.");
+        return;
+      }
+
+      // One database call: title, date, amount and audit rows commit together or not at all.
+      const result = await supabase.rpc("admin_edit_finance_transaction", {
         p_transaction_id: editTarget.row.id,
-        p_new_amount: first,
+        p_new_title: newTitle,
+        p_new_date: newDate,
+        p_new_amount: Math.round(first * 100) / 100,
         p_reason: cleanReason,
       });
       error = result.error;
@@ -796,10 +823,20 @@ export default function RevenueInlineEditControls() {
 
             <div className="mt-5 space-y-4">
               {editTarget.kind === "transaction" ? (
-                <label className="grid gap-1">
-                  <span className="text-xs text-zinc-400">Amount</span>
-                  <input value={value1} onChange={(event) => setValue1(event.target.value)} type="number" step="0.01" className={inputClass()} />
-                </label>
+                <>
+                  <label className="grid gap-1">
+                    <span className="text-xs text-zinc-400">Tên / nội dung</span>
+                    <input value={value3} onChange={(event) => setValue3(event.target.value)} type="text" className={inputClass()} />
+                  </label>
+                  <label className="grid gap-1">
+                    <span className="text-xs text-zinc-400">Ngày giao dịch</span>
+                    <input value={value2} onChange={(event) => setValue2(event.target.value)} type="date" min="2020-01-01" className={inputClass()} />
+                  </label>
+                  <label className="grid gap-1">
+                    <span className="text-xs text-zinc-400">Số tiền (CAD)</span>
+                    <input value={value1} onChange={(event) => setValue1(event.target.value)} type="number" step="0.01" className={inputClass()} />
+                  </label>
+                </>
               ) : null}
 
               {editTarget.kind === "payable" ? (
