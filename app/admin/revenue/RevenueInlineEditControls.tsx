@@ -3,6 +3,7 @@ import { businessDate, currentPackage as selectCurrentPackage } from "@/lib/busi
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
+import { currencyStep, formatMoney, normalizeCurrency } from "@/lib/money";
 
 type EditSection =
   | "transactions"
@@ -34,6 +35,7 @@ type BusinessPayable = {
 type FinanceAccount = {
   id: string;
   name: string;
+  currency: string | null;
   opening_balance: number | string;
   is_active: boolean;
 };
@@ -86,12 +88,8 @@ function numberValue(value: unknown) {
   return Number.isFinite(parsed) ? parsed : 0;
 }
 
-function money(value: unknown) {
-  return new Intl.NumberFormat("en-CA", {
-    style: "currency",
-    currency: "CAD",
-    maximumFractionDigits: 2,
-  }).format(numberValue(value));
+function money(value: unknown, currency: string | null | undefined = "CAD") {
+  return formatMoney(numberValue(value), currency);
 }
 
 function formatDate(value: string | null | undefined) {
@@ -154,7 +152,7 @@ export default function RevenueInlineEditControls() {
           .limit(500),
         supabase
           .from("finance_accounts")
-          .select("id, name, opening_balance, is_active")
+          .select("id, name, currency, opening_balance, is_active")
           .order("is_active", { ascending: false })
           .order("name"),
         supabase
@@ -204,6 +202,9 @@ export default function RevenueInlineEditControls() {
     () => new Map(accounts.map((account) => [account.id, account])),
     [accounts],
   );
+
+  const currencyOf = (accountId: string | null | undefined) =>
+    normalizeCurrency(accountMap.get(accountId || "")?.currency);
 
   const accountBalances = fullBalances;
 
@@ -353,6 +354,11 @@ export default function RevenueInlineEditControls() {
       if (!Number.isFinite(first)) {
         setSaving(false);
         setMessage("Nhập số tiền hợp lệ.");
+        return;
+      }
+      if (currencyOf(editTarget.row.account_id) === "VND" && !Number.isInteger(first)) {
+        setSaving(false);
+        setMessage("Số tiền VND phải là số nguyên.");
         return;
       }
 
@@ -630,7 +636,7 @@ export default function RevenueInlineEditControls() {
                           <td className="px-3 py-3 text-zinc-400">{formatDate(row.transaction_date)}</td>
                           <td className="px-3 py-3">{row.transaction_type}</td>
                           <td className="px-3 py-3 font-medium text-white">{row.title}</td>
-                          <td className="px-3 py-3 text-yellow-300">{money(row.amount)}</td>
+                          <td className="px-3 py-3 text-yellow-300">{money(row.amount, currencyOf(row.account_id))}</td>
                           <td className="px-3 py-3 text-right">{transactionEditButton(row)}</td>
                         </tr>
                       ))}
@@ -688,7 +694,7 @@ export default function RevenueInlineEditControls() {
                         <div>
                           <p className="font-semibold text-white">{row.name}</p>
                           <p className="mt-1 text-xs text-zinc-500">
-                            Opening {money(row.opening_balance)} · Current {money(currentBalance)}
+                            {normalizeCurrency(row.currency)} · Opening {money(row.opening_balance, row.currency)} · Current {money(currentBalance, row.currency)}
                           </p>
                         </div>
                         <button
@@ -731,7 +737,7 @@ export default function RevenueInlineEditControls() {
                           <td className="px-3 py-3 text-zinc-400">{formatDate(row.transfer_date)}</td>
                           <td className="px-3 py-3">{accountMap.get(row.from_account_id)?.name || "-"}</td>
                           <td className="px-3 py-3">{accountMap.get(row.to_account_id)?.name || "-"}</td>
-                          <td className="px-3 py-3 text-yellow-300">{money(row.amount)}</td>
+                          <td className="px-3 py-3 text-yellow-300">{money(row.amount, currencyOf(row.from_account_id))}</td>
                           <td className="px-3 py-3 text-right">
                             <button
                               type="button"
@@ -833,8 +839,8 @@ export default function RevenueInlineEditControls() {
                     <input value={value2} onChange={(event) => setValue2(event.target.value)} type="date" min="2020-01-01" className={inputClass()} />
                   </label>
                   <label className="grid gap-1">
-                    <span className="text-xs text-zinc-400">Số tiền (CAD)</span>
-                    <input value={value1} onChange={(event) => setValue1(event.target.value)} type="number" step="0.01" className={inputClass()} />
+                    <span className="text-xs text-zinc-400">Số tiền ({currencyOf(editTarget.row.account_id)})</span>
+                    <input value={value1} onChange={(event) => setValue1(event.target.value)} type="number" step={currencyStep(currencyOf(editTarget.row.account_id))} className={inputClass()} />
                   </label>
                 </>
               ) : null}
@@ -858,7 +864,7 @@ export default function RevenueInlineEditControls() {
                         className="w-full rounded-xl border border-white/15 bg-white px-3 py-2.5 text-sm text-black outline-none"
                       >
                         <option value="">Choose account</option>
-                        {accounts.filter((account) => account.is_active).map((account) => (
+                        {accounts.filter((account) => account.is_active && normalizeCurrency(account.currency) === "CAD").map((account) => (
                           <option key={account.id} value={account.id}>
                             {account.name}
                           </option>
