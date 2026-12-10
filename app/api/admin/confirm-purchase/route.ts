@@ -46,6 +46,30 @@ export async function POST(request: Request) {
       );
     }
 
+    const accountId = String(body.accountId || "").trim();
+
+    if (!accountId) {
+      return NextResponse.json(
+        { error: "Select which account receives this payment." },
+        { status: 400 }
+      );
+    }
+
+    const { data: account } = await supabaseAdmin
+      .from("finance_accounts")
+      .select("id")
+      .eq("id", accountId)
+      .eq("is_active", true)
+      .eq("currency", "CAD")
+      .maybeSingle();
+
+    if (!account) {
+      return NextResponse.json(
+        { error: "Select a valid active CAD account." },
+        { status: 400 }
+      );
+    }
+
     const { data: purchase, error: purchaseError } = await supabaseAdmin
       .from("client_purchases")
       .select("*")
@@ -137,6 +161,7 @@ export async function POST(request: Request) {
         notes: "Membership purchase confirmed by admin.",
         client_id: purchase.client_id,
         purchase_id: purchase.id,
+        account_id: accountId,
         created_by: userData.user.id,
         transaction_date: new Date().toISOString().slice(0, 10),
       });
