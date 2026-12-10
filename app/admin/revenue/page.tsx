@@ -117,6 +117,7 @@ type BusinessTransaction = {
   category_id: string | null;
   transfer_id: string | null;
   trainer_id: string | null;
+  client_id: string | null;
   created_at: string;
 };
 
@@ -392,6 +393,7 @@ export default function RevenuePage() {
   const [accounts, setAccounts] = useState<FinanceAccount[]>([]);
   const [categories, setCategories] = useState<FinanceCategory[]>([]);
   const [transactions, setTransactions] = useState<BusinessTransaction[]>([]);
+  const [clientNames, setClientNames] = useState<Map<string, { id: string; full_name: string | null; client_code: string | null }>>(new Map());
   const [payables, setPayables] = useState<BusinessPayable[]>([]);
   const [transfers, setTransfers] = useState<FinanceTransfer[]>([]);
   const [staff, setStaff] = useState<StaffProfile[]>([]);
@@ -458,6 +460,7 @@ export default function RevenuePage() {
       transferResult,
       staffResult,
       debtResult,
+      clientNameResult,
     ] = await Promise.all([
       supabase
         .from("finance_accounts")
@@ -471,7 +474,7 @@ export default function RevenuePage() {
         .order("name"),
       allRows(supabase
         .from("business_transactions")
-        .select("id, transaction_type, source, title, amount, notes, transaction_date, accounting_month, report_group, counterparty, document_no, payable_id, account_id, category_id, transfer_id, trainer_id, created_at")
+        .select("id, transaction_type, source, title, amount, notes, transaction_date, accounting_month, report_group, counterparty, document_no, payable_id, account_id, category_id, transfer_id, trainer_id, client_id, created_at")
         .order("transaction_date", { ascending: false })
         .order("created_at", { ascending: false }).order("id")),
       supabase
@@ -494,6 +497,7 @@ export default function RevenuePage() {
         .select("id, client_id, plan_name, price, amount_paid, balance_due, debt_deadline, debt_month, status, created_at, clients(id, full_name, client_code)")
         .gt("balance_due", 0)
         .order("debt_deadline", { ascending: true, nullsFirst: false }),
+      supabase.from("clients").select("id, full_name, client_code"),
     ]);
 
     const firstError = [
@@ -525,6 +529,11 @@ export default function RevenuePage() {
     setTransfers((transferResult.data || []) as FinanceTransfer[]);
     setStaff((staffResult.data || []) as StaffProfile[]);
     setClientDebts((debtResult.data || []) as ClientDebt[]);
+    setClientNames(
+      new Map(
+        ((clientNameResult.data || []) as { id: string; full_name: string | null; client_code: string | null }[]).map((c) => [c.id, c]),
+      ),
+    );
 
     const firstActiveAccount = nextAccounts.find((row) => row.is_active)?.id || "";
     const firstCadAccount = nextAccounts.find((row) => row.is_active && normalizeCurrency(row.currency) === "CAD")?.id || "";
@@ -1779,7 +1788,7 @@ export default function RevenuePage() {
                             <tr key={row.id} className="border-b border-white/[0.06]">
                               <td className="whitespace-nowrap px-3 py-3 text-zinc-400 tabular-nums">{formatDate(row.transaction_date)}</td>
                               <td className="px-3 py-3 text-xs uppercase text-zinc-400">{row.transaction_type === "income" ? "Thu" : row.transaction_type === "expense" ? "Chi" : "Điều chỉnh"}</td>
-                              <td className="max-w-[320px] px-3 py-3"><p className="font-medium">{row.title}</p><p className="mt-1 text-xs text-zinc-500">{row.counterparty || "-"}</p></td>
+                              <td className="max-w-[320px] px-3 py-3"><p className="font-medium">{row.title}</p>{row.client_id ? <p className="mt-1 text-sm font-semibold text-yellow-300">{clientNames.get(row.client_id)?.full_name || "Khách không rõ"}{clientNames.get(row.client_id)?.client_code ? <span className="ml-2 text-xs font-normal text-zinc-400">{clientNames.get(row.client_id)?.client_code}</span> : null}</p> : <p className="mt-1 text-xs text-zinc-500">{row.counterparty || "-"}</p>}</td>
                               <td className="px-3 py-3 text-zinc-300">{categoryMap.get(row.category_id || "")?.name || REPORT_GROUP_LABELS[row.report_group || "cash_only"]}</td>
                               <td className="whitespace-nowrap px-3 py-3 text-zinc-300">{accountMap.get(row.account_id || "")?.name || "Chưa phân bổ"} <CurrencyBadge currency={transactionCurrency(row)} /></td>
                               <td className="px-3 py-3 text-zinc-400">{row.trainer_id ? staffName(staffMap.get(row.trainer_id)) : "-"}</td>
