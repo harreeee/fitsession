@@ -1388,6 +1388,33 @@ export default function RevenuePage() {
   setMessage(`Đã xóa công nợ “${payable.title}”.`);
   await fetchData();
 }
+  async function changeTransactionAccount(transaction: BusinessTransaction, nextAccountId: string) {
+    if (!isAdmin || !nextAccountId || nextAccountId === transaction.account_id) return;
+    if (transaction.transfer_id || !["income", "expense"].includes(transaction.transaction_type)) {
+      setMessage("Không thể đổi nguồn tiền của giao dịch chuyển khoản hoặc điều chỉnh.");
+      return;
+    }
+    const next = accountMap.get(nextAccountId);
+    if (!next || !next.is_active || normalizeCurrency(next.currency) !== accountCurrency(transaction.account_id)) {
+      setMessage("Chỉ được chọn tài khoản đang hoạt động cùng loại tiền tệ.");
+      return;
+    }
+    const from = accountMap.get(transaction.account_id || "")?.name || "Chưa phân bổ";
+    if (!window.confirm(`Chuyển nguồn tiền của “${transaction.title}” từ ${from} sang ${next.name}?\n\nSố dư các tài khoản sẽ được tính lại.`)) return;
+    setSaving(true);
+    const { error } = await supabase
+      .from("business_transactions")
+      .update({ account_id: nextAccountId })
+      .eq("id", transaction.id);
+    setSaving(false);
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+    setMessage(`Đã đổi nguồn tiền sang ${next.name}.`);
+    await fetchData();
+  }
+
   async function deleteTransaction(transaction: BusinessTransaction) {
     if (!isAdmin) return;
     if (transaction.payable_id || transaction.transfer_id) {
@@ -1790,7 +1817,20 @@ export default function RevenuePage() {
                               <td className="px-3 py-3 text-xs uppercase text-zinc-400">{row.transaction_type === "income" ? "Thu" : row.transaction_type === "expense" ? "Chi" : "Điều chỉnh"}</td>
                               <td className="max-w-[320px] px-3 py-3"><p className="font-medium">{row.title}</p>{row.client_id ? <p className="mt-1 text-sm font-semibold text-yellow-300">{clientNames.get(row.client_id)?.full_name || "Khách không rõ"}{clientNames.get(row.client_id)?.client_code ? <span className="ml-2 text-xs font-normal text-zinc-400">{clientNames.get(row.client_id)?.client_code}</span> : null}</p> : <p className="mt-1 text-xs text-zinc-500">{row.counterparty || "-"}</p>}</td>
                               <td className="px-3 py-3 text-zinc-300">{categoryMap.get(row.category_id || "")?.name || REPORT_GROUP_LABELS[row.report_group || "cash_only"]}</td>
-                              <td className="whitespace-nowrap px-3 py-3 text-zinc-300">{accountMap.get(row.account_id || "")?.name || "Chưa phân bổ"} <CurrencyBadge currency={transactionCurrency(row)} /></td>
+                              <td className="whitespace-nowrap px-3 py-3 text-zinc-300">{isAdmin && !row.transfer_id && (row.transaction_type === "income" || row.transaction_type === "expense") ? (
+                                <select
+                                  aria-label="Đổi nguồn tiền"
+                                  value={row.account_id || ""}
+                                  disabled={saving}
+                                  onChange={(event) => void changeTransactionAccount(row, event.target.value)}
+                                  className="max-w-[170px] rounded-lg border border-white/15 bg-black px-2 py-1 text-sm text-zinc-200 outline-none focus:border-yellow-400"
+                                >
+                                  {!row.account_id ? <option value="">Chưa phân bổ</option> : null}
+                                  {accounts
+                                    .filter((account) => account.id === row.account_id || (account.is_active && normalizeCurrency(account.currency) === transactionCurrency(row)))
+                                    .map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}
+                                </select>
+                              ) : (accountMap.get(row.account_id || "")?.name || "Chưa phân bổ")} <CurrencyBadge currency={transactionCurrency(row)} /></td>
                               <td className="px-3 py-3 text-zinc-400">{row.trainer_id ? staffName(staffMap.get(row.trainer_id)) : "-"}</td>
                               <td className={`whitespace-nowrap px-3 py-3 text-right font-semibold tabular-nums ${amountTone(row)}`}>{signedAmount(row)}</td>
                               {isAdmin ? <td className="px-3 py-3"><button type="button" onClick={() => void deleteTransaction(row)} disabled={Boolean(row.payable_id || row.transfer_id)} className="text-xs text-rose-300 disabled:text-zinc-700">Xóa</button></td> : null}
