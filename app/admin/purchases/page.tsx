@@ -5,6 +5,8 @@ import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import AccountSelect from "../../../components/AccountSelect";
+import { useCadAccounts } from "../../../lib/useFinanceAccounts";
 
 type ClientInfo =
   | {
@@ -53,6 +55,8 @@ export default function AdminPurchasesPage() {
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const [message, setMessage] = useState("");
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const cadAccounts = useCadAccounts();
+  const [accountByPurchase, setAccountByPurchase] = useState<Record<string, string>>({});
 
   useEffect(() => {
     async function protectPage() {
@@ -97,6 +101,13 @@ export default function AdminPurchasesPage() {
 
   async function confirmPurchase(purchaseId: string) {
     setMessage("");
+    const accountId = accountByPurchase[purchaseId];
+
+    if (!accountId) {
+      setMessage("Select which account receives this payment.");
+      return;
+    }
+
     setConfirmingId(purchaseId);
 
     const { data: sessionData } = await supabase.auth.getSession();
@@ -116,6 +127,7 @@ export default function AdminPurchasesPage() {
       },
       body: JSON.stringify({
         purchaseId,
+        accountId,
       }),
     });
 
@@ -258,6 +270,16 @@ export default function AdminPurchasesPage() {
                   <div className="flex flex-col gap-3">
                     {purchase.status === "pending" && (
                       <>
+                        <AccountSelect
+                          accounts={cadAccounts}
+                          value={accountByPurchase[purchase.id] || ""}
+                          onChange={(value) =>
+                            setAccountByPurchase((current) => ({
+                              ...current,
+                              [purchase.id]: value,
+                            }))
+                          }
+                        />
                         <button
                           onClick={() => confirmPurchase(purchase.id)}
                           disabled={confirmingId === purchase.id}

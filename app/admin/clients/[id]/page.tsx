@@ -1,4 +1,7 @@
 "use client";
+
+import AccountSelect from "../../../../components/AccountSelect";
+import { useCadAccounts } from "../../../../lib/useFinanceAccounts";
 import { splitSessionText } from "@/lib/sessionRecord";
 import { bookingFetch } from "@/lib/booking/client";
 import { sessionText } from "@/lib/dataIntegrity";
@@ -370,6 +373,10 @@ function AdminClientDetailPageContent() {
   const [packageTotalSessions, setPackageTotalSessions] = useState("");
   const [packageValue, setPackageValue] = useState("");
   const [packageAmountPaid, setPackageAmountPaid] = useState("");
+  const cadAccounts = useCadAccounts();
+  const [renewAccountId, setRenewAccountId] = useState("");
+  const [debtPayAccounts, setDebtPayAccounts] = useState<Record<string, string>>({});
+  const [debtFixAccountId, setDebtFixAccountId] = useState("");
   const [packageStartDate, setPackageStartDate] = useState("");
   const [packageExpireDate, setPackageExpireDate] = useState("");
 
@@ -867,8 +874,9 @@ function AdminClientDetailPageContent() {
     event.preventDefault();if(!client||!allowPackageEdit||mutationLock.current)return;
     const n=Number(packageTotalSessions),value=Number(packageValue||0),paid=packageAmountPaid.trim()?Number(packageAmountPaid):value;
     if(!Number.isInteger(n)||n<=0||!Number.isFinite(value)||!Number.isFinite(paid)||paid<0||paid>value){alert("Check sessions and payment amounts.");return;}
+    if(paid>0&&!renewAccountId){alert("Select which account receives this payment.");return;}
     mutationLock.current=true;setSavingPackage(true);
-    try{const {error}=await supabase.rpc("fxa_renew_package",{p_request_id:requestKey("renew"),p_client_id:client.id,p_package:{name:packageName,sessions:n,value,paid,starts_at:packageStartDate,expires_at:packageExpireDate}});if(error)throw error;
+    try{const {error}=await supabase.rpc("fxa_renew_package",{p_request_id:requestKey("renew"),p_client_id:client.id,p_package:{name:packageName,sessions:n,value,paid,starts_at:packageStartDate,expires_at:packageExpireDate,account_id:paid>0?renewAccountId:""}});if(error)throw error;
       delete operationKeys.current.renew;alert(`Renew completed. Added ${n} sessions.`);await fetchClientDetail();setRenewPackageMode(false);window.dispatchEvent(new Event("fxa:finance-updated"));
     }catch(e){alert(errorText(e));}finally{mutationLock.current=false;setSavingPackage(false);}
   }
@@ -955,9 +963,10 @@ function AdminClientDetailPageContent() {
     if(!client||!allowDebtEdit||mutationLock.current)return;
     const amount=forcedPaymentAmount??Number(debtPaymentAmounts[purchase.id]??purchase.balance_due??0);
     if(!Number.isFinite(amount)||amount<=0||amount>Number(purchase.balance_due||0)){alert("Enter a payment within the outstanding balance.");return;}
+    if(!debtPayAccounts[purchase.id]){alert("Select which account receives this payment.");return;}
     if(!window.confirm(`Record payment of ${formatMoney(amount)} and add it to Revenue?`))return;
     mutationLock.current=true;setCompletingDebtId(purchase.id);
-    try{const {error}=await supabase.rpc("fxa_record_debt_payment",{p_request_id:requestKey(`payment:${purchase.id}`),p_purchase_id:purchase.id,p_amount:amount,p_date:debtPaymentDates[purchase.id]||getTodayInputDate()});if(error)throw error;
+    try{const {error}=await supabase.rpc("fxa_record_debt_payment",{p_request_id:requestKey(`payment:${purchase.id}`),p_purchase_id:purchase.id,p_amount:amount,p_date:debtPaymentDates[purchase.id]||getTodayInputDate(),p_account_id:debtPayAccounts[purchase.id]});if(error)throw error;
       delete operationKeys.current[`payment:${purchase.id}`];await fetchClientDetail();alert("Payment and Revenue saved together.");window.dispatchEvent(new Event("fxa:finance-updated"));
     }catch(e){alert(errorText(e));}finally{mutationLock.current=false;setCompletingDebtId(null);}
   }
@@ -967,9 +976,10 @@ function AdminClientDetailPageContent() {
     const purchase=purchases.find(p=>p.id===selectedDebtFixId)||purchases.find(p=>Number(p.balance_due||0)>0)||purchases[0]||null;
     const amount=Number(debtAmount||0);
     if(!Number.isFinite(amount)||amount<0||(amount>0&&!debtDeadline)){alert("Enter a valid debt and deadline.");return;}
+    if(debtFixAddsRevenue&&debtFixRevenueAmount>0&&!debtFixAccountId){alert("Select which account receives the debt reduction.");return;}
     if(!window.confirm("Save this debt correction?"))return;
     mutationLock.current=true;setSavingDebt(true);
-    try{const {error}=await supabase.rpc("fxa_set_debt",{p_request_id:requestKey("debt_fix"),p_client_id:client.id,p_purchase_id:purchase?.id||null,p_new_balance:amount,p_deadline:debtDeadline||null,p_record_income:debtFixAddsRevenue,p_income_date:debtFixRevenueDate||getTodayInputDate(),p_expected_balance:purchase?.balance_due??0});if(error)throw error;
+    try{const {error}=await supabase.rpc("fxa_set_debt",{p_request_id:requestKey("debt_fix"),p_client_id:client.id,p_purchase_id:purchase?.id||null,p_new_balance:amount,p_deadline:debtDeadline||null,p_record_income:debtFixAddsRevenue,p_income_date:debtFixRevenueDate||getTodayInputDate(),p_account_id:debtFixAddsRevenue&&debtFixRevenueAmount>0?debtFixAccountId:null,p_expected_balance:purchase?.balance_due??0});if(error)throw error;
       delete operationKeys.current.debt_fix;setSelectedDebtFixId(null);await fetchClientDetail();alert("Debt details saved.");window.dispatchEvent(new Event("fxa:finance-updated"));
     }catch(e){alert(errorText(e));}finally{mutationLock.current=false;setSavingDebt(false);}
   }
@@ -2071,6 +2081,13 @@ function AdminClientDetailPageContent() {
                     />
                   </label>
 
+                  <AccountSelect
+                    accounts={cadAccounts}
+                    value={renewAccountId}
+                    onChange={setRenewAccountId}
+                    disabled={!allowPackageEdit}
+                  />
+
                   <label>
                     <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">
                       Start Date
@@ -2354,6 +2371,17 @@ function AdminClientDetailPageContent() {
                                 />
                               </label>
 
+                              <AccountSelect
+                                accounts={cadAccounts}
+                                value={debtPayAccounts[purchase.id] || ""}
+                                onChange={(value) =>
+                                  setDebtPayAccounts((current) => ({
+                                    ...current,
+                                    [purchase.id]: value,
+                                  }))
+                                }
+                              />
+
                               <div className="flex items-end">
                                 <button
                                   type="button"
@@ -2510,6 +2538,13 @@ function AdminClientDetailPageContent() {
                         className="w-full rounded-2xl border border-yellow-400/35 bg-black/70 px-4 py-3 text-sm font-normal text-white outline-none focus:border-yellow-400 disabled:opacity-50"
                       />
                     </label>
+
+                    <AccountSelect
+                      accounts={cadAccounts}
+                      value={debtFixAccountId}
+                      onChange={setDebtFixAccountId}
+                      disabled={!debtFixAddsRevenue}
+                    />
 
                     <div className="rounded-2xl border border-green-400/25 bg-green-400/10 p-4">
                       <p className="text-xs font-semibold uppercase tracking-widest text-green-300">
