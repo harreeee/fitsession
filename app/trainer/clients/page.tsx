@@ -5,6 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
+import TrainerNav from "../../../components/TrainerNav";
+import { currentPackage } from "../../../lib/businessTime";
+import {
+  NEEDS_ATTENTION,
+  PACKAGE_STATE_LABEL,
+  packageState,
+  type PackageState,
+} from "../../../lib/packageStatus";
 
 type ClientRow = {
   id: string;
@@ -64,6 +72,11 @@ type ClientTableRow = {
   purchaseType: string;
   status: string;
   source: string;
+  reserved: number;
+  unreserved: number;
+  lastSession: string | null;
+  nextBooking: string | null;
+  state: PackageState;
 };
 
 type SortKey =
@@ -285,10 +298,17 @@ function TrainerClientsPageContent() {
   const [packages, setPackages] = useState<SessionPackageRow[]>([]);
   const [purchases, setPurchases] = useState<PurchaseRow[]>([]);
   const [staffProfiles, setStaffProfiles] = useState<StaffProfileRow[]>([]);
+  const [lastSessions, setLastSessions] = useState<Map<string, string>>(new Map());
+  const [bookings, setBookings] = useState<
+    { client_id: string; package_id: string | null; starts_at: string }[]
+  >([]);
+  const [filter, setFilter] = useState<
+    "attention" | "all" | "expiring" | "low" | "quiet"
+  >("attention");
 
   const [search, setSearch] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("purchaseDate");
-  const [sortDirection, setSortDirection] = useState<SortDirection>("desc");
+  const [sortKey, setSortKey] = useState<SortKey>("remainingSessions");
+  const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
 
   const [loading, setLoading] = useState(true);
   const [checkingRole, setCheckingRole] = useState(true);
@@ -298,7 +318,7 @@ function TrainerClientsPageContent() {
   async function fetchClientsPageData() {
     setLoading(true);
 
-    const [clientsResult, packagesResult, purchasesResult, staffResult] =
+    const [clientsResult, packagesResult, purchasesResult, staffResult, historyResult, bookingResult] =
       await Promise.all([
         supabase
           .from("clients")
@@ -326,6 +346,19 @@ function TrainerClientsPageContent() {
           .select("id, full_name, email, role")
           .in("role", ["trainer", "nutrition_coach"])
           .order("full_name", { ascending: true }),
+
+        supabase
+          .from("session_history")
+          .select("client_id, created_at")
+          .eq("status", "success")
+          .order("created_at", { ascending: false })
+          .limit(5000),
+
+        supabase
+          .from("bookings")
+          .select("client_id, package_id, starts_at")
+          .eq("status", "booked")
+          .gt("starts_at", new Date().toISOString()),
       ]);
 
     if (clientsResult.error) {
@@ -351,6 +384,21 @@ function TrainerClientsPageContent() {
       setLoading(false);
       return;
     }
+
+    const lastMap = new Map<string, string>();
+    for (const row of (historyResult.data || []) as { client_id: string | null; created_at: string | null }[]) {
+      if (row.client_id && row.created_at && !lastMap.has(row.client_id)) {
+        lastMap.set(row.client_id, row.created_at);
+      }
+    }
+    setLastSessions(lastMap);
+    setBookings(
+      (bookingResult.error ? [] : bookingResult.data || []) as {
+        client_id: string;
+        package_id: string | null;
+        starts_at: string;
+      }[],
+    );
 
     setClients((clientsResult.data || []) as ClientRow[]);
     setPackages((packagesResult.data || []) as SessionPackageRow[]);
@@ -391,7 +439,7 @@ function TrainerClientsPageContent() {
           (purchase) => purchase.client_id === client.id
         );
 
-        const latestPackage = getLatestByDate(clientPackages);
+        const latestPackage = currentPackage(clientPackages);
 
         const paidPurchases = clientPurchases.filter(
           (purchase) =>
@@ -416,6 +464,15 @@ function TrainerClientsPageContent() {
           totalSessions,
           remainingSessions
         );
+
+        const clientBookings = bookings
+          .filter((b) => b.client_id === client.id)
+          .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
+        const reserved = latestPackage
+          ? clientBookings.filter((b) => b.package_id === latestPackage.id).length
+          : 0;
+        const unreserved = Math.max(remainingSessions - reserved, 0);
+        const lastSession = lastSessions.get(client.id) || null;
 
         return {
           clientId: client.id,
@@ -445,14 +502,29 @@ function TrainerClientsPageContent() {
             client.client_source,
             client.client_source_other
           ),
+          reserved,
+          unreserved,
+          lastSession,
+          nextBooking: clientBookings[0]?.starts_at ?? null,
+          state: packageState({
+            clientStatus: client.status,
+            remaining: remainingSessions,
+            unreserved,
+            expiresAt: latestPackage?.expires_at,
+            lastSessionAt: lastSession,
+          }),
         };
       });
-  }, [clients, packages, purchases, staffNameMap]);
+  }, [clients, packages, purchases, staffNameMap, bookings, lastSessions]);
 
   const filteredAndSortedRows = useMemo(() => {
     const searchText = search.trim().toLowerCase();
 
     const filteredRows = tableRows.filter((row) => {
+      if (filter === "attention" && !NEEDS_ATTENTION.includes(row.state)) return false;
+      if (filter === "expiring" && row.state !== "expiring" && row.state !== "expired") return false;
+      if (filter === "low" && row.state !== "low" && row.state !== "empty") return false;
+      if (filter === "quiet" && row.state !== "quiet") return false;
       if (!searchText) return true;
 
       return [
@@ -504,7 +576,15 @@ function TrainerClientsPageContent() {
 
       return sortDirection === "asc" ? result : -result;
     });
-  }, [tableRows, search, sortKey, sortDirection]);
+  }, [tableRows, search, sortKey, sortDirection, filter]);
+
+  const counts = {
+    attention: tableRows.filter((r) => NEEDS_ATTENTION.includes(r.state)).length,
+    all: tableRows.length,
+    expiring: tableRows.filter((r) => r.state === "expiring" || r.state === "expired").length,
+    low: tableRows.filter((r) => r.state === "low" || r.state === "empty").length,
+    quiet: tableRows.filter((r) => r.state === "quiet").length,
+  };
 
   const activeClients = tableRows.filter(
     (row) => row.status.toLowerCase() === "active"
@@ -569,6 +649,7 @@ function TrainerClientsPageContent() {
     <main className="min-h-screen bg-black p-3 text-white md:p-5">
       <div className="min-h-screen rounded-3xl bg-[radial-gradient(circle_at_top_left,_rgba(250,180,20,0.16),_transparent_30%),linear-gradient(135deg,_#050505,_#101010_45%,_#050505)] p-4">
         <div className="mx-auto max-w-[108rem]">
+          {userRole === "trainer" ? <TrainerNav active="Clients" /> : null}
           <header className="mb-4 rounded-3xl border border-yellow-500/25 bg-black/50 p-5 shadow-2xl">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>
@@ -577,7 +658,7 @@ function TrainerClientsPageContent() {
                 </p>
 
                 <h1 className="text-3xl font-semibold md:text-5xl">
-                  Client Directory
+                  My Clients
                 </h1>
 
                 <p className="mt-2 text-sm font-normal text-gray-400">
@@ -612,244 +693,137 @@ function TrainerClientsPageContent() {
             </div>
           </header>
 
-          <section className="mb-4 grid gap-3 md:grid-cols-4">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-              <p className="text-xs font-normal uppercase text-gray-400">Total</p>
-              <p className="mt-1 text-3xl font-semibold text-yellow-400">
-                {tableRows.length}
-              </p>
+          <section className="mb-4 flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/[0.06] p-4">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  ["attention", "Needs attention"],
+                  ["all", "All"],
+                  ["expiring", "Expiring"],
+                  ["low", "Low sessions"],
+                  ["quiet", "No recent session"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setFilter(key)}
+                  className={`rounded-full border px-3 py-2 text-xs font-semibold ${
+                    filter === key
+                      ? "border-yellow-400 bg-yellow-400/20 text-yellow-200"
+                      : "border-white/10 text-gray-400 hover:border-yellow-400/40"
+                  }`}
+                >
+                  {label} ({counts[key]})
+                </button>
+              ))}
             </div>
-
-            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-              <p className="text-xs font-normal uppercase text-gray-400">Active</p>
-              <p className="mt-1 text-3xl font-semibold text-green-300">
-                {activeClients}
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-              <p className="text-xs font-normal uppercase text-gray-400">
-                Sessions Left
-              </p>
-              <p className="mt-1 text-3xl font-semibold text-yellow-300">
-                {totalRemainingSessions}
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-              <p className="text-xs font-normal uppercase text-gray-400">
-                Low Sessions
-              </p>
-              <p className="mt-1 text-3xl font-semibold text-orange-300">
-                {lowSessionClients}
-              </p>
-            </div>
-          </section>
-
-          <section className="mb-4 rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-            <div className="grid gap-3 lg:grid-cols-[1fr_260px]">
-              <div>
-                <label className="mb-1 block text-xs font-normal uppercase text-gray-400">
-                  Search
-                </label>
-
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search code, client, PT, NC, package, type, source, status..."
-                  className="w-full rounded-xl border border-white/15 bg-black/70 px-4 py-3 text-sm font-normal text-white outline-none placeholder:text-gray-500 focus:border-yellow-400"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-normal uppercase text-gray-400">
-                  Sort
-                </label>
-
-                <div className="grid grid-cols-[1fr_74px] gap-2">
-                  <select
-                    value={sortKey}
-                    onChange={(event) => setSortKey(event.target.value as SortKey)}
-                    className="w-full rounded-xl border border-white/15 bg-white px-3 py-3 text-sm font-normal text-black outline-none focus:border-yellow-400"
-                  >
-                    {columns.map((column) => (
-                      <option
-                        key={column.key}
-                        value={column.key}
-                        className="bg-white text-black"
-                      >
-                        {column.label}
-                      </option>
-                    ))}
-                  </select>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSortDirection((current) =>
-                        current === "asc" ? "desc" : "asc"
-                      )
-                    }
-                    className="rounded-xl bg-yellow-400 px-3 py-3 text-xs font-semibold uppercase text-black transition hover:bg-yellow-300"
-                  >
-                    {sortDirection === "asc" ? "Asc" : "Desc"}
-                  </button>
-                </div>
-              </div>
+            <div className="grid gap-3 md:grid-cols-[1fr_220px]">
+              <input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                aria-label="Search clients"
+                placeholder="Search name or code..."
+                className="w-full rounded-xl border border-white/15 bg-black/70 px-4 py-3 text-sm text-white outline-none placeholder:text-gray-400 focus:border-yellow-400"
+              />
+              <select
+                value={sortKey}
+                aria-label="Sort clients"
+                onChange={(event) => {
+                  setSortKey(event.target.value as SortKey);
+                  setSortDirection("asc");
+                }}
+                className="w-full rounded-xl border border-white/15 bg-white px-3 py-3 text-sm text-black outline-none focus:border-yellow-400"
+              >
+                <option value="remainingSessions">Fewest sessions first</option>
+                <option value="expireDate">Expiring soonest</option>
+                <option value="name">Name</option>
+              </select>
             </div>
           </section>
 
           {loading ? (
             <section className="rounded-2xl border border-white/10 bg-white/[0.06] p-8 text-center">
-              <p className="text-sm font-normal text-yellow-400">
-                Loading clients...
-              </p>
+              <p className="text-sm text-yellow-400">Loading clients...</p>
             </section>
           ) : filteredAndSortedRows.length === 0 ? (
             <section className="rounded-2xl border border-white/10 bg-white/[0.06] p-8 text-center">
-              <p className="text-sm font-normal text-yellow-400">
-                No clients found.
-              </p>
+              <p className="text-sm text-yellow-400">No clients in this view.</p>
             </section>
           ) : (
-            <section className="overflow-hidden rounded-2xl border border-yellow-500/30 bg-black/65 shadow-2xl">
-              <div className="border-b border-yellow-500/30 bg-black px-4 py-3">
-                <p className="text-xs font-normal uppercase tracking-widest text-yellow-400">
-                  Showing {filteredAndSortedRows.length} of {tableRows.length} clients
-                </p>
+            <section className="rounded-2xl border border-yellow-500/30 bg-black/65 p-3 md:p-4">
+              <div className="hidden grid-cols-[2.2fr_1.4fr_.8fr_1fr_1fr_1fr_1fr] gap-3 px-4 pb-2 text-[11px] font-semibold uppercase tracking-widest text-gray-400 md:grid">
+                <span>Client</span>
+                <span>Package</span>
+                <span>Unreserved</span>
+                <span>Expires</span>
+                <span>Last session</span>
+                <span>Next booking</span>
+                <span>Status</span>
               </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[1790px] table-fixed border-collapse text-left text-xs">
-                  <thead>
-                    <tr className="bg-yellow-400 text-black">
-                      {columns.map((column) => (
-                        <th
-                          key={column.key}
-                          className={`${column.width} border-r border-black/35 px-3 py-3 text-xs font-semibold uppercase last:border-r-0 ${
-                            column.align === "right"
-                              ? "text-right"
-                              : column.align === "center"
-                                ? "text-center"
-                                : "text-left"
+              <div className="flex flex-col gap-2">
+                {filteredAndSortedRows.map((row) => {
+                  const pct =
+                    row.totalSessions > 0
+                      ? Math.min(100, Math.round((row.usedSessions / row.totalSessions) * 100))
+                      : 0;
+                  const urgent = row.state === "expired" || row.state === "empty";
+                  return (
+                    <Link
+                      key={row.clientId}
+                      href={`/trainer/clients/${row.clientId}`}
+                      className="grid items-center gap-3 rounded-2xl border border-white/10 bg-[#0b0b0b] p-4 transition hover:border-yellow-400/40 md:grid-cols-[2.2fr_1.4fr_.8fr_1fr_1fr_1fr_1fr]"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-white">{row.name}</p>
+                        <p className="text-xs text-gray-400">{row.clientCode}</p>
+                      </div>
+                      <div>
+                        <div className="h-2 w-full max-w-[140px] overflow-hidden rounded-full bg-white/10">
+                          <div className="h-full bg-yellow-400" style={{ width: `${pct}%` }} />
+                        </div>
+                        <p className="mt-1 text-xs text-gray-400">
+                          {row.usedSessions}/{row.totalSessions} used
+                          {row.reserved > 0 ? ` · ${row.reserved} booked` : ""}
+                        </p>
+                      </div>
+                      <p
+                        className={`text-2xl font-semibold ${
+                          urgent ? "text-red-300" : row.unreserved <= 3 ? "text-orange-300" : "text-yellow-300"
+                        }`}
+                      >
+                        {row.unreserved}
+                      </p>
+                      <p className="text-sm text-gray-200">
+                        <span className="text-xs text-gray-400 md:hidden">Expires </span>
+                        {formatDate(row.expireDate)}
+                      </p>
+                      <p className="text-sm text-gray-200">
+                        <span className="text-xs text-gray-400 md:hidden">Last </span>
+                        {formatDate(row.lastSession)}
+                      </p>
+                      <p className="text-sm text-gray-200">
+                        <span className="text-xs text-gray-400 md:hidden">Next </span>
+                        {row.nextBooking ? formatDate(row.nextBooking) : "None"}
+                      </p>
+                      <div>
+                        <span
+                          className={`inline-block rounded-full border px-3 py-1 text-[11px] font-semibold uppercase ${
+                            row.state === "expired" || row.state === "empty"
+                              ? "border-red-400/40 bg-red-400/10 text-red-300"
+                              : row.state === "low" || row.state === "expiring" || row.state === "quiet"
+                                ? "border-orange-400/40 bg-orange-400/10 text-orange-300"
+                                : row.state === "inactive"
+                                  ? "border-gray-400/40 bg-gray-400/10 text-gray-300"
+                                  : "border-green-400/40 bg-green-400/10 text-green-300"
                           }`}
                         >
-                          <button
-                            type="button"
-                            onClick={() => handleSort(column.key)}
-                            className={`flex w-full items-center gap-1 whitespace-nowrap ${
-                              column.align === "right"
-                                ? "justify-end"
-                                : column.align === "center"
-                                  ? "justify-center"
-                                  : "justify-start"
-                            }`}
-                          >
-                            <span>{column.label}</span>
-                            <span className="text-[10px]">
-                              {sortKey === column.key
-                                ? sortDirection === "asc"
-                                  ? "▲"
-                                  : "▼"
-                                : "↕"}
-                            </span>
-                          </button>
-                        </th>
-                      ))}
-
-                      <th className="w-[110px] px-3 py-3 text-right text-xs font-semibold uppercase">
-                        Action
-                      </th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {filteredAndSortedRows.map((row, index) => (
-                      <tr
-                        key={row.clientId || `${row.clientCode}-${index}`}
-                        className={`border-b border-white/10 ${
-                          index % 2 === 0 ? "bg-[#101010]" : "bg-[#171717]"
-                        } hover:bg-yellow-400/10`}
-                      >
-                        {columns.map((column) => {
-                          const value = renderCell(row, column.key);
-
-                          let extraClass = "text-gray-200";
-
-                          if (column.key === "clientCode") {
-                            extraClass = "text-yellow-300";
-                          }
-
-                          if (column.key === "name") {
-                            extraClass = "text-white";
-                          }
-
-                          if (column.key === "assignedTrainer") {
-                            extraClass =
-                              row.assignedTrainer === "Not assigned"
-                                ? "text-gray-500"
-                                : "text-purple-300";
-                          }
-
-                          if (column.key === "assignedNutritionCoach") {
-                            extraClass =
-                              row.assignedNutritionCoach === "Not assigned"
-                                ? "text-gray-500"
-                                : "text-green-300";
-                          }
-
-                          if (column.key === "remainingSessions") {
-                            extraClass = getRemainingTextClass(row.remainingSessions);
-                          }
-
-                          return (
-                            <td
-                              key={column.key}
-                              className={`${column.width} border-r border-white/15 px-3 py-3 text-xs font-normal last:border-r-0 ${
-                                column.align === "right"
-                                  ? "text-right"
-                                  : column.align === "center"
-                                    ? "text-center"
-                                    : "text-left"
-                              } ${extraClass}`}
-                            >
-                              {column.key === "status" ? (
-                                <span
-                                  className={`inline-block rounded-md border px-2 py-1 text-xs font-normal uppercase ${getStatusClass(
-                                    row.status
-                                  )}`}
-                                >
-                                  {row.status}
-                                </span>
-                              ) : (
-                                <span className="block truncate">{value}</span>
-                              )}
-                            </td>
-                          );
-                        })}
-
-                        <td className="px-3 py-3 text-right">
-                          {row.clientId ? (
-                            <Link
-                              href={`/trainer/clients/${row.clientId}`}
-                              className="rounded-md bg-yellow-400 px-3 py-1.5 text-xs font-semibold uppercase text-black transition hover:bg-yellow-300"
-                            >
-                              View
-                            </Link>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled
-                              className="cursor-not-allowed rounded-md border border-red-400 px-3 py-1.5 text-xs font-semibold uppercase text-red-300 opacity-70"
-                            >
-                              Missing ID
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                          {PACKAGE_STATE_LABEL[row.state]}
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
               </div>
             </section>
           )}

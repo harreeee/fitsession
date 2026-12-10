@@ -1,5 +1,5 @@
 "use client";
-import { sessionText } from "@/lib/dataIntegrity";
+import { splitSessionText, sessionStatusInfo, type SessionStatusKind } from "@/lib/sessionRecord";
 import { businessDate, currentPackage as selectCurrentPackage } from "@/lib/businessTime";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -46,6 +46,7 @@ type SessionPackage = {
 type SessionHistoryRaw = {
   id: string;
   trainer_id: string | null;
+  session_type?: string | null;
   status: string;
   message: string | null;
   trainer_note: string | null;
@@ -77,6 +78,12 @@ type StaffProfile = {
   email: string | null;
   role: string | null;
 };
+
+const HISTORY_LIMIT = 500;
+const PAGE_SIZE = 15;
+
+type WorkTab = "sessions" | "notes" | "packages";
+type SessionFilter = "all" | SessionStatusKind;
 
 const CLIENT_SOURCE_LABELS: Record<string, string> = {
   coach: "Coach",
@@ -175,13 +182,6 @@ function getStaffDisplayName(profile: StaffProfile | undefined) {
   return profile.full_name || profile.email || "Unnamed Staff";
 }
 
-function getHistoryStatusLabel(status: string) {
-  if (status === "success") return "Completed";
-  if (status === "failed") return "Failed";
-  if (status === "cancelled") return "Cancelled";
-  return status || "-";
-}
-
 export default function TrainerClientDetailPage() {
   const router = useRouter();
   const params = useParams();
@@ -203,6 +203,13 @@ export default function TrainerClientDetailPage() {
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState<string | null>(null);
 
+  const [tab, setTab] = useState<WorkTab>("sessions");
+  const [filter, setFilter] = useState<SessionFilter>("all");
+  const [search, setSearch] = useState("");
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [nextBooking, setNextBooking] = useState<string | null>(null);
+
   const [newNote, setNewNote] = useState("");
   const [savingNote, setSavingNote] = useState(false);
 
@@ -221,6 +228,19 @@ export default function TrainerClientDetailPage() {
   const activePackage = selectCurrentPackage(packages);
   const packageNumbers = getPackageNumbers(activePackage);
 
+  const packageWarning = (() => {
+    if (!activePackage) return "";
+    if (packageNumbers.remainingSessions <= 0) return "No sessions left. Ask the client to renew.";
+    const expires = activePackage.expires_at ? Date.parse(activePackage.expires_at) : NaN;
+    if (Number.isFinite(expires)) {
+      const days = Math.ceil((expires - Date.now()) / 86400000);
+      if (days < 0) return `Package expired ${-days} day(s) ago with ${packageNumbers.remainingSessions} sessions unused. Bookings are blocked until it is renewed.`;
+      if (days <= 14) return `Package expires in ${days} day(s).`;
+    }
+    if (packageNumbers.remainingSessions <= 3) return `Only ${packageNumbers.remainingSessions} session(s) left.`;
+    return "";
+  })();
+
   const assignedTrainer = client?.assigned_trainer_id
     ? staffMap.get(client.assigned_trainer_id)
     : undefined;
@@ -228,6 +248,40 @@ export default function TrainerClientDetailPage() {
   const assignedNutritionCoach = client?.assigned_nutrition_coach_id
     ? staffMap.get(client.assigned_nutrition_coach_id)
     : undefined;
+
+  const stats = useMemo(() => {
+    const result = { completed: 0, deducted: 0, adjustments: 0, lastSession: null as string | null };
+    for (const log of sessionHistory) {
+      const kind = sessionStatusInfo(log.status).kind;
+      const isTraining = (log.session_type || "training") === "training";
+      if (kind === "completed" && isTraining) {
+        result.completed += 1;
+        if (!result.lastSession) result.lastSession = log.created_at;
+      }
+      if (kind === "deducted") result.deducted += 1;
+      if (kind === "adjustment") result.adjustments += 1;
+    }
+    return result;
+  }, [sessionHistory]);
+
+  const filteredHistory = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return sessionHistory.filter((log) => {
+      if (filter !== "all" && sessionStatusInfo(log.status).kind !== filter) return false;
+      if (!q) return true;
+      const t = splitSessionText(log);
+      return [t.topic, t.content, t.note, log.message, log.trainer_name].join(" ").toLowerCase().includes(q);
+    });
+  }, [sessionHistory, filter, search]);
+
+  function toggleExpanded(id: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
 
   async function fetchClientDetail(targetClientId: string) {
     setLoading(true);
@@ -254,11 +308,11 @@ export default function TrainerClientDetailPage() {
         supabase
           .from("session_history")
           .select(
-            "id, trainer_id, status, message, session_topic, session_content, trainer_note, remaining_after, created_at",
+            "id, trainer_id, session_type, status, message, session_topic, session_content, trainer_note, remaining_after, created_at",
           )
           .eq("client_id", targetClientId)
           .order("created_at", { ascending: false })
-          .limit(20),
+          .limit(HISTORY_LIMIT),
 
         supabase
           .from("client_notes")
@@ -317,6 +371,16 @@ export default function TrainerClientDetailPage() {
         profile.full_name || profile.email || "Unknown Staff",
       ]),
     );
+
+    const bookingResult = await supabase
+      .from("bookings")
+      .select("starts_at")
+      .eq("client_id", targetClientId)
+      .eq("status", "booked")
+      .gt("starts_at", new Date().toISOString())
+      .order("starts_at", { ascending: true })
+      .limit(1);
+    setNextBooking(bookingResult.error ? null : bookingResult.data?.[0]?.starts_at ?? null);
 
     setClient(clientResult.data as ClientDetail);
     setPackages((packageResult.data || []) as SessionPackage[]);
@@ -589,44 +653,21 @@ export default function TrainerClientDetailPage() {
             </div>
           </section>
 
-          <section className="mb-5 grid gap-4 md:grid-cols-4">
-            <MetricCard
-              label="Total Sessions"
-              value={String(packageNumbers.totalSessions)}
-              tone="yellow"
-            />
-            <MetricCard
-              label="Used Sessions"
-              value={String(packageNumbers.usedSessions)}
-              tone="cyan"
-            />
-            <MetricCard
-              label="Remaining"
-              value={String(packageNumbers.remainingSessions)}
-              tone="orange"
-            />
-            <MetricCard
-              label="Package Status"
-              value={activePackage?.status || client.status || "-"}
-              tone="gray"
-            />
-          </section>
-
           <section className="mb-5 rounded-3xl border border-yellow-500/25 bg-white/[0.06] p-5">
-            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+            <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-yellow-400">
-                  Package
+                  {activePackage?.package_name || "No package"}
                 </p>
-                <h2 className="mt-2 text-xl font-semibold text-white">
-                  {activePackage?.package_name || "No active package name"}
-                </h2>
-                <p className="mt-2 text-sm text-gray-400">
-                  Staff view shows package timing and sessions only. Money and
-                  debt are hidden.
+                <p className="mt-1 text-5xl font-semibold">
+                  <span className={getRemainingTextClass(packageNumbers.remainingSessions)}>
+                    {packageNumbers.remainingSessions}
+                  </span>
+                  <span className="ml-2 text-lg font-medium text-gray-400">
+                    sessions left of {packageNumbers.totalSessions}
+                  </span>
                 </p>
               </div>
-
               <span
                 className={`w-fit rounded-full border px-3 py-1 text-xs font-semibold uppercase ${getStatusClass(
                   activePackage?.status || client.status,
@@ -636,19 +677,199 @@ export default function TrainerClientDetailPage() {
               </span>
             </div>
 
-            <div className="mt-5 grid gap-3 md:grid-cols-3">
-              <InfoCard label="Start Date" value={formatDate(activePackage?.starts_at)} />
-              <InfoCard label="Expire Date" value={formatDate(activePackage?.expires_at)} />
-              <InfoCard
-                label="Remaining Sessions"
-                value={String(packageNumbers.remainingSessions)}
-                valueClassName={getRemainingTextClass(
-                  packageNumbers.remainingSessions,
-                )}
+            <div className="mt-4 h-3 overflow-hidden rounded-full bg-white/10">
+              <div
+                className="h-full rounded-full bg-yellow-400"
+                style={{
+                  width: `${
+                    packageNumbers.totalSessions > 0
+                      ? Math.min(100, Math.round((packageNumbers.usedSessions / packageNumbers.totalSessions) * 100))
+                      : 0
+                  }%`,
+                }}
               />
             </div>
+            <p className="mt-2 text-xs text-gray-400">
+              {packageNumbers.usedSessions} used / {packageNumbers.totalSessions} total
+            </p>
+
+            {packageWarning ? (
+              <p className="mt-3 rounded-2xl border border-orange-400/30 bg-orange-400/10 px-4 py-2 text-sm text-orange-200">
+                {packageWarning}
+              </p>
+            ) : null}
+
+            <div className="mt-4 grid gap-3 md:grid-cols-4">
+              <InfoCard label="Start" value={formatDate(activePackage?.starts_at)} />
+              <InfoCard label="Expires" value={formatDate(activePackage?.expires_at)} />
+              <InfoCard label="Last session" value={formatDate(stats.lastSession)} />
+              <InfoCard label="Next booking" value={nextBooking ? formatDateTime(nextBooking) : "None"} />
+            </div>
+
+            <div className="mt-3 grid grid-cols-3 gap-3">
+              <MetricCard label="Completed" value={String(stats.completed)} tone="cyan" />
+              <MetricCard label="No-show / late cancel" value={String(stats.deducted)} tone="orange" />
+              <MetricCard label="Manual adjustments" value={String(stats.adjustments)} tone="gray" />
+            </div>
+            {sessionHistory.length >= HISTORY_LIMIT ? (
+              <p className="mt-2 text-xs text-gray-500">
+                Counts use the latest {HISTORY_LIMIT} records.
+              </p>
+            ) : null}
           </section>
 
+          <div className="mb-4 flex gap-2">
+            {(
+              [
+                ["sessions", `Sessions (${sessionHistory.length})`],
+                ["notes", `Notes (${clientNotes.length})`],
+                ["packages", `Packages (${packages.length})`],
+              ] as [WorkTab, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`rounded-2xl border px-4 py-2 text-sm font-semibold transition ${
+                  tab === key
+                    ? "border-yellow-400 bg-yellow-400 text-black"
+                    : "border-white/10 bg-white/[0.06] text-gray-300 hover:border-yellow-400/40"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {tab === "sessions" ? (
+            <section className="rounded-3xl border border-yellow-500/25 bg-white/[0.06] p-5">
+              <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <h2 className="text-xl font-semibold text-white">Training History</h2>
+                <input
+                  value={search}
+                  onChange={(event) => {
+                    setSearch(event.target.value);
+                    setVisibleCount(PAGE_SIZE);
+                  }}
+                  placeholder="Search topic, content, note..."
+                  className="w-full rounded-2xl border border-white/10 bg-black/60 px-4 py-2 text-sm text-white outline-none placeholder:text-gray-500 focus:border-yellow-300 md:w-72"
+                />
+              </div>
+
+              <div className="mt-3 flex flex-wrap gap-2">
+                {(
+                  [
+                    ["all", "All"],
+                    ["completed", "Completed"],
+                    ["deducted", "No-show / late"],
+                    ["adjustment", "Adjustments"],
+                    ["failed", "Failed"],
+                  ] as [SessionFilter, string][]
+                ).map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setFilter(key);
+                      setVisibleCount(PAGE_SIZE);
+                    }}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${
+                      filter === key
+                        ? "border-yellow-400 bg-yellow-400/20 text-yellow-200"
+                        : "border-white/10 text-gray-400 hover:border-yellow-400/40"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {filteredHistory.length === 0 ? (
+                <p className="mt-4 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm text-gray-400">
+                  No sessions match.
+                </p>
+              ) : (
+                <div className="mt-4 space-y-3">
+                  {filteredHistory.slice(0, visibleCount).map((log) => {
+                    const info = sessionStatusInfo(log.status);
+                    const text = splitSessionText(log);
+                    const hasDetail = Boolean(text.content || text.note || log.message);
+                    const open = expanded.has(log.id);
+                    return (
+                      <div key={log.id} className="rounded-2xl border border-white/10 bg-black/40 p-4">
+                        <button
+                          type="button"
+                          onClick={() => hasDetail && toggleExpanded(log.id)}
+                          className="flex w-full flex-col gap-2 text-left md:flex-row md:items-center md:justify-between"
+                        >
+                          <div>
+                            <span
+                              className={`inline-block rounded-full border px-3 py-1 text-xs font-semibold uppercase ${getStatusClass(
+                                info.kind === "completed" ? "success" : info.kind === "failed" ? "failed" : "other",
+                              )}`}
+                            >
+                              {info.label}
+                            </span>
+                            <p className="mt-2 text-sm font-semibold text-white">
+                              {text.topic || (hasDetail ? "Session" : "No details saved")}
+                            </p>
+                            <p className="text-xs text-gray-500">Staff: {log.trainer_name}</p>
+                          </div>
+                          <div className="text-left md:text-right">
+                            <p className="text-sm text-gray-400">{formatDateTime(log.created_at)}</p>
+                            <p className="text-xs text-gray-500">
+                              Left after:{" "}
+                              <span className="font-semibold text-yellow-300">{log.remaining_after ?? "-"}</span>
+                            </p>
+                          </div>
+                        </button>
+
+                        {open ? (
+                          <div className="mt-3 space-y-2">
+                            {log.message ? <p className="text-sm text-gray-400">{log.message}</p> : null}
+                            {text.content ? (
+                              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
+                                <p className="text-xs font-semibold uppercase tracking-widest text-gray-500">
+                                  Session Content
+                                </p>
+                                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-200">
+                                  {text.content}
+                                </p>
+                              </div>
+                            ) : null}
+                            {text.note ? (
+                              <div className="rounded-2xl border border-yellow-400/20 bg-yellow-400/10 p-3">
+                                <p className="text-xs font-semibold uppercase tracking-widest text-yellow-300">
+                                  Trainer Note
+                                </p>
+                                <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-yellow-100/90">
+                                  {text.note}
+                                </p>
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : hasDetail ? (
+                          <p className="mt-2 text-xs text-gray-500">Tap to view details</p>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {filteredHistory.length > visibleCount ? (
+                <button
+                  type="button"
+                  onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
+                  className="mt-4 w-full rounded-2xl border border-yellow-400/40 py-3 text-sm font-semibold text-yellow-300 hover:bg-yellow-400/10"
+                >
+                  Show more ({filteredHistory.length - visibleCount} left)
+                </button>
+              ) : null}
+            </section>
+          ) : null}
+
+          {tab === "notes" ? (
           <section className="mb-5 grid gap-5 lg:grid-cols-[0.9fr_1.1fr]">
             <div className="rounded-3xl border border-green-400/25 bg-green-400/10 p-5">
               <h2 className="text-xl font-semibold text-white">
@@ -710,70 +931,39 @@ export default function TrainerClientDetailPage() {
               )}
             </div>
           </section>
+          ) : null}
 
-          <section className="rounded-3xl border border-yellow-500/25 bg-white/[0.06] p-5">
-            <h2 className="text-xl font-semibold text-white">
-              Recent Sessions
-            </h2>
-
-            {sessionHistory.length === 0 ? (
-              <p className="mt-4 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm text-gray-400">
-                No session history yet.
-              </p>
-            ) : (
+          {tab === "packages" ? (
+            <section className="rounded-3xl border border-yellow-500/25 bg-white/[0.06] p-5">
+              <h2 className="text-xl font-semibold text-white">Package History</h2>
               <div className="mt-4 space-y-3">
-                {sessionHistory.map((log) => (
-                  <div
-                    key={log.id}
-                    className="rounded-2xl border border-white/10 bg-black/40 p-4"
-                  >
-                    <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                      <div>
-                        <span
-                          className={`inline-block rounded-full border px-3 py-1 text-xs font-semibold uppercase ${getStatusClass(
-                            log.status,
-                          )}`}
-                        >
-                          {getHistoryStatusLabel(log.status)}
-                        </span>
-                        <p className="mt-2 text-sm text-gray-400">
-                          Staff: {log.trainer_name}
+                {packages.length === 0 ? (
+                  <p className="text-sm text-gray-400">No packages.</p>
+                ) : (
+                  packages.map((pkg) => {
+                    const n = getPackageNumbers(pkg);
+                    return (
+                      <div key={pkg.id} className="rounded-2xl border border-white/10 bg-black/40 p-4">
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="text-sm font-semibold text-white">{pkg.package_name || "Package"}</p>
+                          <span className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase ${getStatusClass(pkg.status)}`}>
+                            {pkg.status || "-"}
+                          </span>
+                        </div>
+                        <p className="mt-2 text-sm text-gray-300">
+                          {n.usedSessions} used / {n.totalSessions} total -{" "}
+                          <span className="font-semibold text-yellow-300">{n.remainingSessions} left</span>
+                        </p>
+                        <p className="mt-1 text-xs text-gray-500">
+                          {formatDate(pkg.starts_at)} to {formatDate(pkg.expires_at)}
                         </p>
                       </div>
-
-                      <p className="text-sm text-gray-500">
-                        {formatDateTime(log.created_at)}
-                      </p>
-                    </div>
-
-                    <p className="mt-3 text-sm text-gray-300">
-                      Remaining After: {" "}
-                      <span className="font-semibold text-yellow-300">
-                        {log.remaining_after ?? "-"}
-                      </span>
-                    </p>
-
-                    {log.message ? (
-                      <p className="mt-2 text-sm text-gray-400">
-                        {log.message}
-                      </p>
-                    ) : null}
-
-                    {sessionText(log) ? (
-                      <div className="mt-3 rounded-2xl border border-yellow-400/20 bg-yellow-400/10 p-3">
-                        <p className="text-xs font-semibold uppercase tracking-widest text-yellow-300">
-                          Session Note
-                        </p>
-                        <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-yellow-100/90">
-                          {sessionText(log)}
-                        </p>
-                      </div>
-                    ) : null}
-                  </div>
-                ))}
+                    );
+                  })
+                )}
               </div>
-            )}
-          </section>
+            </section>
+          ) : null}
         </div>
       </div>
     </main>
