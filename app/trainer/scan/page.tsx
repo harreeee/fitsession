@@ -1,5 +1,6 @@
 "use client";
 
+import { splitSessionText } from "@/lib/sessionRecord";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import FXABrandLogo from "@/components/FXABrandLogo";
@@ -2324,13 +2325,13 @@ export default function TrainerScanPage() {
                         </p>
                       </div>
                     ) : null}
-                    {log.session_content ? (
+                    {splitSessionText(log).content ? (
                       <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
                         <p className="text-[9px] font-black uppercase tracking-[0.12em] text-zinc-500">
                           Session Content
                         </p>
                         <p className="mt-1.5 whitespace-pre-wrap text-xs leading-5 text-zinc-300">
-                          {log.session_content}
+                          {splitSessionText(log).content}
                         </p>
                       </div>
                     ) : (
@@ -2338,14 +2339,13 @@ export default function TrainerScanPage() {
                         No session content was saved for this record.
                       </p>
                     )}
-                    {log.trainer_note &&
-                    log.trainer_note.trim() !== log.session_content?.trim() ? (
+                    {splitSessionText(log).note ? (
                       <div className="mt-3 rounded-xl border border-yellow-400/15 bg-yellow-400/[0.05] p-3">
                         <p className="text-[9px] font-black uppercase tracking-[0.12em] text-yellow-500/80">
                           Trainer Note
                         </p>
                         <p className="mt-1.5 whitespace-pre-wrap text-xs leading-5 text-yellow-100">
-                          {log.trainer_note}
+                          {splitSessionText(log).note}
                         </p>
                       </div>
                     ) : null}
@@ -2434,13 +2434,13 @@ export default function TrainerScanPage() {
                       </div>
                     ) : null}
 
-                    {log.session_content ? (
+                    {splitSessionText(log).content ? (
                       <div className="mt-3 rounded-xl border border-white/10 bg-white/[0.03] p-3">
                         <p className="text-[9px] font-black uppercase tracking-[0.12em] text-zinc-500">
                           Session Content
                         </p>
                         <p className="mt-1.5 whitespace-pre-wrap text-xs leading-5 text-zinc-300">
-                          {log.session_content}
+                          {splitSessionText(log).content}
                         </p>
                       </div>
                     ) : (
@@ -2449,13 +2449,13 @@ export default function TrainerScanPage() {
                       </p>
                     )}
 
-                    {log.trainer_note ? (
+                    {splitSessionText(log).note ? (
                       <div className="mt-3 rounded-xl border border-yellow-400/15 bg-yellow-400/[0.05] p-3">
                         <p className="text-[9px] font-black uppercase tracking-[0.12em] text-yellow-500/80">
                           Trainer Note
                         </p>
                         <p className="mt-1.5 whitespace-pre-wrap text-xs leading-5 text-yellow-100">
-                          {log.trainer_note}
+                          {splitSessionText(log).note}
                         </p>
                       </div>
                     ) : null}

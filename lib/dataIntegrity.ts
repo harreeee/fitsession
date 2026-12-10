@@ -1,3 +1,4 @@
+import { sessionPlainText } from './sessionRecord';
 /** Fetch all pages, never silently compute totals from the first REST page. */
 export async function allRows<T>(query: {range: (from:number,to:number)=>PromiseLike<{data:T[]|null;error:{message:string}|null}>}) {
  const rows:T[]=[];
@@ -5,6 +6,5 @@ export async function allRows<T>(query: {range: (from:number,to:number)=>Promise
  return {data:null,error:{message:'Result too large. Narrow the date range before computing totals.'}};
 }
 export function sessionText(row:{session_topic?:string|null;session_content?:string|null;trainer_note?:string|null}){
- const topic=row.session_topic?.trim(),content=row.session_content?.trim(),note=row.trainer_note?.trim();
- return [topic,content,note&&note!==content?note:null].filter(Boolean).join('\n\n');
+ return sessionPlainText(row);
 }

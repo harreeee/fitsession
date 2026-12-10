@@ -1,3 +1,4 @@
+import { sessionPlainText } from "./sessionRecord";
 import { createServiceSupabaseClient, getUserFromRequest } from "./supabaseServer";
 import { generateAiText } from "./aiProvider";
 
@@ -131,7 +132,7 @@ export async function buildClientReview(
 
   const [{ data: packages, error: packageError }, { data: sessions, error: historyError }] = await Promise.all([
     admin.from("session_packages").select("remaining_sessions, total_sessions, used_sessions, created_at").eq("client_id", clientId).order("created_at", { ascending: false }).limit(1),
-    admin.from("session_history").select("session_type, status, message, trainer_note, created_at").eq("client_id", clientId).gte("created_at", from.toISOString()).order("created_at", { ascending: false }).limit(100),
+    admin.from("session_history").select("session_type, status, message, trainer_note, session_topic, session_content, created_at").eq("client_id", clientId).gte("created_at", from.toISOString()).order("created_at", { ascending: false }).limit(100),
   ]);
   if (packageError) throw packageError;
   if (historyError) throw historyError;
@@ -151,9 +152,9 @@ export async function buildClientReview(
     : null;
   const rows = sessions || [];
   const counts = countsFor(rows);
-  const notes = rows.filter((row) => String(row.trainer_note || row.message || "").trim()).length;
+  const notes = rows.filter((row) => String(sessionPlainText(row) || row.message || "").trim()).length;
   const concerns = rows.filter((row) => {
-    const text = `${row.trainer_note || ""} ${row.message || ""}`.toLowerCase();
+    const text = `${sessionPlainText(row)} ${row.message || ""}`.toLowerCase();
     return CONCERNS.some((keyword) => text.includes(keyword));
   }).length;
   const priority = priorityFor(remaining, counts, concerns, notes);
@@ -167,7 +168,7 @@ export async function buildClientReview(
 
   const noteText = rows
     .slice(0, 30)
-    .map((row) => `${row.created_at || ""} | ${row.session_type || "session"} | ${row.status || ""} | ${row.trainer_note || row.message || "No note"}`)
+    .map((row) => `${row.created_at || ""} | ${row.session_type || "session"} | ${row.status || ""} | ${sessionPlainText(row) || row.message || "No note"}`)
     .join("\n");
 
   try {

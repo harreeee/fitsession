@@ -1,5 +1,6 @@
 "use client";
 
+import { splitSessionText } from "@/lib/sessionRecord";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -80,10 +81,7 @@ function getSessionTypeLabel(sessionType: string | null) {
 }
 
 function hasDistinctCoachNote(record: TrainingRecord) {
-  const note = record.trainer_note?.trim() || "";
-  const content = record.session_content?.trim() || "";
-
-  return Boolean(note && note !== content);
+  return Boolean(splitSessionText(record).note);
 }
 
 export default function ClientHistoryPage() {
@@ -280,13 +278,13 @@ export default function ClientHistoryPage() {
                       </div>
                     ) : null}
 
-                    {record.session_content ? (
+                    {splitSessionText(record).content ? (
                       <div className="mt-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
                         <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-500">
                           Session Content
                         </p>
                         <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-gray-200">
-                          {record.session_content}
+                          {splitSessionText(record).content}
                         </p>
                       </div>
                     ) : (
@@ -301,7 +299,7 @@ export default function ClientHistoryPage() {
                           Coach Note
                         </p>
                         <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-yellow-100">
-                          {record.trainer_note}
+                          {splitSessionText(record).note}
                         </p>
                       </div>
                     ) : null}

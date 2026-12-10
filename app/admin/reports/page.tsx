@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionPlainText } from "@/lib/sessionRecord";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -36,6 +37,8 @@ type SessionHistoryRow = {
   status: string;
   message: string | null;
   trainer_note: string | null;
+  session_topic?: string | null;
+  session_content?: string | null;
   remaining_after: number | null;
   created_at: string | null;
 };
@@ -1094,7 +1097,7 @@ function buildSessionReportHtml(args: {
       staff ? getStaffName(staff) : "Admin / Manual",
       getStatusLabel(session.status),
       session.remaining_after ?? "",
-      session.trainer_note || session.message || "",
+      sessionPlainText(session) || session.message || "",
     ];
   });
 
@@ -1398,7 +1401,7 @@ export default function AdminReportsPage() {
   ) {
     let query = supabase
       .from("session_history")
-      .select("id, client_id, trainer_id, status, message, trainer_note, remaining_after, created_at")
+      .select("id, client_id, trainer_id, status, message, trainer_note, session_topic, session_content, remaining_after, created_at")
       .gte("created_at", range.startIso)
       .lt("created_at", range.endIso);
 
@@ -1687,7 +1690,7 @@ export default function AdminReportsPage() {
             session.status,
             session.remaining_after ?? "",
             session.message || "",
-            session.trainer_note || "",
+            sessionPlainText(session),
           ];
         })
       );

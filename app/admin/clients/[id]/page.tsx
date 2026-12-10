@@ -1,4 +1,5 @@
 "use client";
+import { splitSessionText } from "@/lib/sessionRecord";
 import { bookingFetch } from "@/lib/booking/client";
 import { sessionText } from "@/lib/dataIntegrity";
 import { businessDate, currentPackage as selectCurrentPackage } from "@/lib/businessTime";
@@ -984,7 +985,7 @@ function AdminClientDetailPageContent() {
     setEditSessionStatus(log.status || "success");
     setEditSessionDateTime(formatDateTimeInput(log.created_at));
     setEditSessionMessage(log.message || "");
-    setEditSessionNote(log.trainer_note || "");
+    setEditSessionNote(splitSessionText(log).note);
   }
 
   function cancelEditSessionHistory() {
