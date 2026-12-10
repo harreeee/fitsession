@@ -68,6 +68,10 @@ export default function AdminNewClientPage() {
   const [startDate, setStartDate] = useState("");
   const [expireDate, setExpireDate] = useState("");
   const [purchaseType, setPurchaseType] = useState<"new" | "renew">("new");
+  const [financeAccounts, setFinanceAccounts] = useState<
+    { id: string; name: string; account_type: string | null }[]
+  >([]);
+  const [accountId, setAccountId] = useState("");
 
   const roleLabel = getRoleDisplayName(userRole);
 
@@ -97,6 +101,14 @@ export default function AdminNewClientPage() {
       }
 
       setUserRole(normalizeRole(role));
+
+      const { data: accounts } = await supabase
+        .from("finance_accounts")
+        .select("id, name, account_type")
+        .eq("is_active", true)
+        .eq("currency", "CAD")
+        .order("name");
+      setFinanceAccounts(accounts || []);
       setCheckingRole(false);
     }
 
@@ -107,9 +119,10 @@ export default function AdminNewClientPage() {
     event.preventDefault();if(createLock.current||!canAddClients(userRole))return;
     const count=Number(totalSessions||0),value=Number(packageValue||0),paid=amountPaid.trim()?Number(amountPaid):value;
     if(!fullName.trim()||!Number.isInteger(count)||count<0||!Number.isFinite(value)||!Number.isFinite(paid)||paid<0||value<0||paid>value){alert("Check the name, session count and payment amounts.");return;}
+    if(count>0&&paid>0&&!accountId){alert("Select which account receives this payment.");return;}
     createLock.current=true;setSaving(true);createRequest.current ||= crypto.randomUUID();
     try{
-      const {data,error}=await supabase.rpc("fxa_create_client",{p_request_id:createRequest.current,p_client:{client_code:clientCode.trim()||createClientCode(),full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),gender,date_of_birth:dateOfBirth,client_source:clientSource,client_source_other:clientSource==="other"?clientSourceOther:""},p_package:{name:packageName,sessions:count,value,paid,starts_at:startDate,expires_at:expireDate,purchase_type:purchaseType}});
+      const {data,error}=await supabase.rpc("fxa_create_client",{p_request_id:createRequest.current,p_client:{client_code:clientCode.trim()||createClientCode(),full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),gender,date_of_birth:dateOfBirth,client_source:clientSource,client_source_other:clientSource==="other"?clientSourceOther:""},p_package:{name:packageName,sessions:count,value,paid,starts_at:startDate,expires_at:expireDate,purchase_type:purchaseType,account_id:count>0&&paid>0?accountId:""}});
       if(error)throw error;if(typeof data!=="string")throw new Error("Could not verify the saved client. Retry the same form.");
       createRequest.current="";alert("Client added successfully.");router.push(`/admin/clients/${data}`);
     }catch(error){alert(error instanceof Error?error.message:(error as {message?:string}).message||"Client could not be saved.");}
@@ -338,6 +351,27 @@ export default function AdminNewClientPage() {
                     placeholder="Leave blank if fully paid"
                     className="w-full rounded-2xl border border-yellow-500/30 bg-black/60 px-4 py-3 text-sm text-white outline-none focus:border-yellow-400"
                   />
+                </label>
+
+                <label>
+                  <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">
+                    Receive Payment Into
+                  </span>
+                  <select
+                    value={accountId}
+                    onChange={(event) => setAccountId(event.target.value)}
+                    className="w-full rounded-2xl border border-yellow-500/30 bg-white px-4 py-3 text-sm text-black outline-none focus:border-yellow-400"
+                  >
+                    <option value="">Select account</option>
+                    {financeAccounts.map((account) => (
+                      <option key={account.id} value={account.id}>
+                        {account.name}
+                      </option>
+                    ))}
+                  </select>
+                  <span className="mt-1 block text-xs text-gray-500">
+                    Required when the amount paid is greater than 0.
+                  </span>
                 </label>
 
                 <label>
