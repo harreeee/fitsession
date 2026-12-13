@@ -10,6 +10,8 @@ import {
   type FormEvent,
 } from "react";
 import { supabase } from "../../../../lib/supabaseClient";
+import { businessDate, businessMonthRange } from "../../../../lib/businessTime";
+import { fetchAllPages } from "../../../../lib/paginate";
 import { getCurrentUserRole } from "../../../../lib/checkUserRole";
 
 type AdminRole = "admin" | "manager";
@@ -81,19 +83,17 @@ type TrainerSummary = {
 };
 
 function currentMonthKey() {
-  const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
+  return businessDate().slice(0, 7);
 }
 
 function monthStart(monthKey: string) {
   return `${monthKey}-01`;
 }
 
+/** Toronto calendar month as a half-open UTC range. */
 function monthRange(monthKey: string) {
-  const [year, month] = monthKey.split("-").map(Number);
-  const start = new Date(Date.UTC(year, month - 1, 1));
-  const end = new Date(Date.UTC(year, month, 1));
-  return { startIso: start.toISOString(), endIso: end.toISOString() };
+  const { startIso, endIso } = businessMonthRange(monthKey);
+  return { startIso, endIso };
 }
 
 function monthLabel(monthKey: string) {
@@ -182,11 +182,21 @@ export default function PayrollPage() {
           .select("id, full_name, email, role")
           .in("role", ["trainer", "nutrition_coach"])
           .order("full_name"),
-        supabase
-          .from("session_history")
-          .select("id, trainer_id, status, session_type, created_at")
-          .gte("created_at", range.startIso)
-          .lt("created_at", range.endIso),
+        fetchAllPages<SessionRow>((from, to) =>
+          supabase
+            .from("session_history")
+            .select("id, trainer_id, status, session_type, created_at")
+            .gte("created_at", range.startIso)
+            .lt("created_at", range.endIso)
+            .order("created_at", { ascending: true })
+            .order("id", { ascending: true })
+            .range(from, to),
+        )
+          .then((data) => ({ data, error: null as { message: string } | null }))
+          .catch((e: unknown) => ({
+            data: null as SessionRow[] | null,
+            error: { message: e instanceof Error ? e.message : "Session history failed to load." },
+          })),
         supabase
           .from("business_payables")
           .select("id, accounting_month, payable_type, counterparty, title, total_amount, paid_amount, due_date, notes, status, category_id, trainer_id, created_at")

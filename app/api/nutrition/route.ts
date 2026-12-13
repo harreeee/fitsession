@@ -1,3 +1,4 @@
+import { fetchAllPages } from "../../../lib/paginate";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   isFollowMethod,
@@ -188,17 +189,21 @@ export async function GET(request: Request) {
     let nutritionSessions: unknown[] = [];
 
     if (historyClientKeys.length > 0) {
-      const sessionsResult = await admin
-        .from("session_history")
-        .select(
-          "id, client_id, trainer_id, session_type, status, message, session_topic, session_content, trainer_note, photo_path, created_at",
-        )
-        .eq("session_type", "nutrition_follow_up")
-        .in("client_id", historyClientKeys)
-        .order("created_at", { ascending: false })
-        .limit(1000);
-
-      if (sessionsResult.error) throw sessionsResult.error;
+      // Page through all nutrition follow-ups (a single request is capped at 1000 rows).
+      const sessionsResult = {
+        data: await fetchAllPages<Record<string, unknown> & { id: string }>((from, to) =>
+          admin
+            .from("session_history")
+            .select(
+              "id, client_id, trainer_id, session_type, status, message, session_topic, session_content, trainer_note, photo_path, created_at",
+            )
+            .eq("session_type", "nutrition_follow_up")
+            .in("client_id", historyClientKeys)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .range(from, to),
+        ),
+      };
       nutritionSessions = (sessionsResult.data || [])
         .map((row) => ({
           ...row,

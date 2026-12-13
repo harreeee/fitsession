@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
+import { fetchAllPages } from "../../../lib/paginate";
+import { businessDate, businessMonthRange } from "../../../lib/businessTime";
 
 type StaffRole =
   | "trainer"
@@ -87,6 +89,7 @@ function formatDate(value: string | null) {
   if (Number.isNaN(date.getTime())) return "-";
 
   return date.toLocaleDateString("en-CA", {
+    timeZone: "America/Toronto",
     year: "2-digit",
     month: "2-digit",
     day: "2-digit",
@@ -104,8 +107,7 @@ function getTime(value: string | null) {
 }
 
 function getCurrentMonthStartIso() {
-  const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  return businessMonthRange(businessDate().slice(0, 7)).startIso;
 }
 
 function isStaffRole(value: unknown): value is StaffRole {
@@ -205,10 +207,19 @@ export default function AdminTrainersPage() {
         .in("role", STAFF_ROLES)
         .order("created_at", { ascending: false }),
 
-      supabase
-        .from("session_history")
-        .select("id, trainer_id, created_at")
-        .order("created_at", { ascending: false }),
+      fetchAllPages<SessionHistoryRow>((from, to) =>
+        supabase
+          .from("session_history")
+          .select("id, trainer_id, created_at")
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to),
+      )
+        .then((data) => ({ data, error: null as { message: string } | null }))
+        .catch((e: unknown) => ({
+          data: null as SessionHistoryRow[] | null,
+          error: { message: e instanceof Error ? e.message : "Session history failed to load." },
+        })),
     ]);
 
     if (staffResult.error) {

@@ -1,3 +1,4 @@
+import { fetchAllPages } from "../../../../lib/paginate";
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 
@@ -135,15 +136,24 @@ export async function GET(request: NextRequest) {
       ),
     );
 
-    const { data: sessionHistoryData, error: sessionHistoryError } =
-      await supabaseAdmin
-        .from("session_history")
-        .select(
-          "id, client_id, trainer_id, package_id, session_type, status, message, session_topic, session_content, trainer_note, photo_path, remaining_after, created_at",
-        )
-        .in("client_id", lookupClientIds)
-        .order("created_at", { ascending: false })
-        .limit(100);
+    // Read the client's complete history page by page (a single request is capped at 1000 rows).
+    let sessionHistoryData: unknown[] = [];
+    let sessionHistoryError: { message: string } | null = null;
+    try {
+      sessionHistoryData = await fetchAllPages<{ id: string }>((from, to) =>
+        supabaseAdmin
+          .from("session_history")
+          .select(
+            "id, client_id, trainer_id, package_id, session_type, status, message, session_topic, session_content, trainer_note, photo_path, remaining_after, created_at",
+          )
+          .in("client_id", lookupClientIds)
+          .order("created_at", { ascending: false })
+          .order("id", { ascending: false })
+          .range(from, to),
+      );
+    } catch (error) {
+      sessionHistoryError = { message: error instanceof Error ? error.message : "Query failed" };
+    }
 
     if (sessionHistoryError) {
       return NextResponse.json(
