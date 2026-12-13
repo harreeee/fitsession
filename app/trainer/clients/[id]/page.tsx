@@ -1,11 +1,14 @@
 "use client";
-import { splitSessionText, sessionStatusInfo, type SessionStatusKind } from "@/lib/sessionRecord";
-import { businessDate, currentPackage as selectCurrentPackage } from "@/lib/businessTime";
+import { splitSessionText, sessionStatusInfo } from "@/lib/sessionRecord";
+import { businessDate, currentPackage as selectCurrentPackage, formatBusinessDate, formatBusinessDateTime } from "@/lib/businessTime";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../lib/supabaseClient";
+import { SessionHistoryFilterBar, SessionHistoryFooter, SessionHistorySummary } from "../../../../components/SessionHistoryControls";
+import { useSessionHistory } from "../../../../lib/useSessionHistory";
+import { fetchAllPages } from "../../../../lib/paginate";
 import { getCurrentUserRole } from "../../../../lib/checkUserRole";
 import {
   getRoleDisplayName,
@@ -79,11 +82,14 @@ type StaffProfile = {
   role: string | null;
 };
 
-const HISTORY_LIMIT = 500;
-const PAGE_SIZE = 15;
 
 type WorkTab = "sessions" | "notes" | "packages";
-type SessionFilter = "all" | SessionStatusKind;
+type StatsRow = {
+  id: string;
+  status: string;
+  session_type: string | null;
+  created_at: string | null;
+};
 
 const CLIENT_SOURCE_LABELS: Record<string, string> = {
   coach: "Coach",
@@ -96,33 +102,11 @@ const CLIENT_SOURCE_LABELS: Record<string, string> = {
 };
 
 function formatDate(value: string | null | undefined) {
-  if (!value) return "-";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return date.toLocaleDateString("en-CA", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return formatBusinessDate(value);
 }
 
 function formatDateTime(value: string | null | undefined) {
-  if (!value) return "-";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return date.toLocaleString("en-CA", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return formatBusinessDateTime(value);
 }
 
 function getStatusClass(status: string | null) {
@@ -189,9 +173,37 @@ export default function TrainerClientDetailPage() {
   const idParam = params?.id;
   const clientId = Array.isArray(idParam) ? idParam[0] : idParam;
 
+  const [searchInput, setSearchInput] = useState("");
+  const history = useSessionHistory<SessionHistoryRaw, SessionHistory>({
+    clientId,
+    columns:
+      "id, trainer_id, session_type, status, message, session_topic, session_content, trainer_note, remaining_after, created_at",
+    enrich: async (rawRows) => {
+      const ids = Array.from(new Set(rawRows.map((log) => log.trainer_id).filter((id): id is string => Boolean(id))));
+      const names = new Map<string, string>();
+      if (ids.length > 0) {
+        const { data } = await supabase.from("profiles").select("id, full_name, email").in("id", ids);
+        ((data || []) as { id: string; full_name: string | null; email: string | null }[]).forEach((profile) =>
+          names.set(profile.id, profile.full_name || profile.email || "Unknown Staff"),
+        );
+      }
+      return rawRows.map((log) => ({
+        ...log,
+        trainer_name: (log.trainer_id && names.get(log.trainer_id)) || "Admin / Manual",
+      }));
+    },
+  });
+  const { setFilters: setHistoryFilters } = history;
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setHistoryFilters({ search: searchInput }), 400);
+    return () => window.clearTimeout(timer);
+  }, [searchInput, setHistoryFilters]);
+
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [packages, setPackages] = useState<SessionPackage[]>([]);
-  const [sessionHistory, setSessionHistory] = useState<SessionHistory[]>([]);
+  // Lightweight rows of the COMPLETE history, used only for the summary counters.
+  const [sessionHistory, setSessionHistory] = useState<StatsRow[]>([]);
   const [clientNotes, setClientNotes] = useState<ClientNote[]>([]);
   const [staffProfiles, setStaffProfiles] = useState<StaffProfile[]>([]);
 
@@ -204,9 +216,6 @@ export default function TrainerClientDetailPage() {
   const [pageError, setPageError] = useState<string | null>(null);
 
   const [tab, setTab] = useState<WorkTab>("sessions");
-  const [filter, setFilter] = useState<SessionFilter>("all");
-  const [search, setSearch] = useState("");
-  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [nextBooking, setNextBooking] = useState<string | null>(null);
 
@@ -264,16 +273,6 @@ export default function TrainerClientDetailPage() {
     return result;
   }, [sessionHistory]);
 
-  const filteredHistory = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return sessionHistory.filter((log) => {
-      if (filter !== "all" && sessionStatusInfo(log.status).kind !== filter) return false;
-      if (!q) return true;
-      const t = splitSessionText(log);
-      return [t.topic, t.content, t.note, log.message, log.trainer_name].join(" ").toLowerCase().includes(q);
-    });
-  }, [sessionHistory, filter, search]);
-
   function toggleExpanded(id: string) {
     setExpanded((prev) => {
       const next = new Set(prev);
@@ -305,14 +304,20 @@ export default function TrainerClientDetailPage() {
           .eq("client_id", targetClientId)
           .order("created_at", { ascending: false }),
 
-        supabase
-          .from("session_history")
-          .select(
-            "id, trainer_id, session_type, status, message, session_topic, session_content, trainer_note, remaining_after, created_at",
-          )
-          .eq("client_id", targetClientId)
-          .order("created_at", { ascending: false })
-          .limit(HISTORY_LIMIT),
+        fetchAllPages<StatsRow>((from, to) =>
+          supabase
+            .from("session_history")
+            .select("id, status, session_type, created_at")
+            .eq("client_id", targetClientId)
+            .order("created_at", { ascending: false })
+            .order("id", { ascending: false })
+            .range(from, to),
+        )
+          .then((data) => ({ data, error: null as { message: string } | null }))
+          .catch((e: unknown) => ({
+            data: null as StatsRow[] | null,
+            error: { message: e instanceof Error ? e.message : "History counters failed." },
+          })),
 
         supabase
           .from("client_notes")
@@ -362,7 +367,7 @@ export default function TrainerClientDetailPage() {
     }
 
     const cleanStaffProfiles = (staffResult.data || []) as StaffProfile[];
-    const cleanHistory = (historyResult.data || []) as SessionHistoryRaw[];
+    const cleanHistory = historyResult.data || [];
     const cleanNotes = (notesResult.data || []) as ClientNoteRaw[];
 
     const nameMap = new Map(
@@ -386,15 +391,7 @@ export default function TrainerClientDetailPage() {
     setPackages((packageResult.data || []) as SessionPackage[]);
     setStaffProfiles(cleanStaffProfiles);
 
-    setSessionHistory(
-      cleanHistory.map((log) => ({
-        ...log,
-        trainer_name:
-          log.trainer_id && nameMap.get(log.trainer_id)
-            ? nameMap.get(log.trainer_id)!
-            : "Admin / Manual",
-      })),
-    );
+    setSessionHistory(cleanHistory);
 
     setClientNotes(
       cleanNotes.map((note) => ({
@@ -711,11 +708,6 @@ export default function TrainerClientDetailPage() {
               <MetricCard label="No-show / late cancel" value={String(stats.deducted)} tone="orange" />
               <MetricCard label="Manual adjustments" value={String(stats.adjustments)} tone="gray" />
             </div>
-            {sessionHistory.length >= HISTORY_LIMIT ? (
-              <p className="mt-2 text-xs text-gray-500">
-                Counts use the latest {HISTORY_LIMIT} records.
-              </p>
-            ) : null}
           </section>
 
           <div className="mb-4 flex gap-2">
@@ -746,51 +738,42 @@ export default function TrainerClientDetailPage() {
               <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
                 <h2 className="text-xl font-semibold text-white">Training History</h2>
                 <input
-                  value={search}
-                  onChange={(event) => {
-                    setSearch(event.target.value);
-                    setVisibleCount(PAGE_SIZE);
-                  }}
+                  value={searchInput}
+                  onChange={(event) => setSearchInput(event.target.value)}
                   placeholder="Search topic, content, note..."
-                  className="w-full rounded-2xl border border-white/10 bg-black/60 px-4 py-2 text-sm text-white outline-none placeholder:text-gray-500 focus:border-yellow-300 md:w-72"
+                  className="w-full rounded-2xl border border-white/10 bg-black/60 px-4 py-2 text-sm text-white outline-none placeholder:text-gray-500 focus:border-yellow-400 md:max-w-sm"
                 />
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-2">
-                {(
-                  [
-                    ["all", "All"],
-                    ["completed", "Completed"],
-                    ["deducted", "No-show / late"],
-                    ["adjustment", "Adjustments"],
-                    ["failed", "Failed"],
-                  ] as [SessionFilter, string][]
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => {
-                      setFilter(key);
-                      setVisibleCount(PAGE_SIZE);
-                    }}
-                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${
-                      filter === key
-                        ? "border-yellow-400 bg-yellow-400/20 text-yellow-200"
-                        : "border-white/10 text-gray-400 hover:border-yellow-400/40"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <SessionHistoryFilterBar
+                filters={history.filters}
+                onChange={history.setFilters}
+                onClear={() => {
+                  setSearchInput("");
+                  history.clearFilters();
+                }}
+                staffOptions={staffProfiles.map((staff) => ({
+                  id: staff.id,
+                  name: staff.full_name || staff.email || "Unknown staff",
+                }))}
+              />
+              <SessionHistorySummary
+                loaded={history.rows.length}
+                total={history.total}
+                loading={history.loading}
+              />
 
-              {filteredHistory.length === 0 ? (
-                <p className="mt-4 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm text-gray-400">
-                  No sessions match.
+              {history.loading && history.rows.length === 0 ? (
+                <p className="mt-3 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm text-gray-400">
+                  Loading session history...
+                </p>
+              ) : history.rows.length === 0 ? (
+                <p className="mt-3 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm text-gray-400">
+                  {history.error ? "Session history could not be loaded." : "No sessions match."}
                 </p>
               ) : (
                 <div className="mt-4 space-y-3">
-                  {filteredHistory.slice(0, visibleCount).map((log) => {
+                  {history.rows.map((log) => {
                     const info = sessionStatusInfo(log.status);
                     const text = splitSessionText(log);
                     const hasDetail = Boolean(text.content || text.note || log.message);
@@ -857,15 +840,15 @@ export default function TrainerClientDetailPage() {
                 </div>
               )}
 
-              {filteredHistory.length > visibleCount ? (
-                <button
-                  type="button"
-                  onClick={() => setVisibleCount((count) => count + PAGE_SIZE)}
-                  className="mt-4 w-full rounded-2xl border border-yellow-400/40 py-3 text-sm font-semibold text-yellow-300 hover:bg-yellow-400/10"
-                >
-                  Show more ({filteredHistory.length - visibleCount} left)
-                </button>
-              ) : null}
+              <SessionHistoryFooter
+                loaded={history.rows.length}
+                total={history.total}
+                loadingMore={history.loadingMore}
+                error={history.error}
+                onLoadMore={history.loadMore}
+                onLoadAll={history.loadAll}
+                onRetry={() => void history.reload(true)}
+              />
             </section>
           ) : null}
 

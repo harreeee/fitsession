@@ -1,16 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '../../../../../lib/supabaseClient';
 import { toCsv } from '@/lib/csv';
-
-function getMonthRange(year: number, month: number) {
-  const start = new Date(Date.UTC(year, month - 1, 1));
-  const end = new Date(Date.UTC(year, month, 1));
-
-  return {
-    start: start.toISOString(),
-    end: end.toISOString(),
-  };
-}
+import { businessYearMonthRange, formatBusinessDateTime } from '@/lib/businessTime';
+import { fetchAllPages } from '@/lib/paginate';
 
 export async function GET(request: NextRequest) {
   
@@ -41,11 +33,15 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Invalid year or month' }, { status: 400 });
   }
 
-  const { start, end } = getMonthRange(year, month);
+  // Month boundaries are Toronto (business timezone) midnights, converted to UTC.
+  const { startIso: start, endIso: end } = businessYearMonthRange(year, month);
 
-  const { data, error } = await supabase
-    .from('session_history')
-    .select(`
+  let data: any[];
+  try {
+    data = await fetchAllPages<any>((from, to) =>
+      supabase
+        .from('session_history')
+        .select(`
       id,
       created_at,
       check_in_time,
@@ -61,17 +57,20 @@ export async function GET(request: NextRequest) {
         email
       )
     `)
-    .gte('created_at', start)
-    .lt('created_at', end)
-    .order('created_at', { ascending: true });
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+        .gte('created_at', start)
+        .lt('created_at', end)
+        .order('created_at', { ascending: true })
+        .order('id', { ascending: true })
+        .range(from, to),
+    );
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : 'Query failed' }, { status: 500 });
   }
 
   const rows =
     data?.map((item: any) => ({
       Date: item.created_at,
+      'Date (Toronto)': formatBusinessDateTime(item.created_at),
       'Check-in Time': item.check_in_time ?? '',
       'Client Name': item.client?.full_name ?? '',
       'Client Email': item.client?.email ?? '',

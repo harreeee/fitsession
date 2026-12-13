@@ -30,6 +30,7 @@ function formatDateTime(value: string | null) {
   if (Number.isNaN(date.getTime())) return "-";
 
   return date.toLocaleString("en-CA", {
+    timeZone: "America/Toronto",
     year: "numeric",
     month: "short",
     day: "numeric",

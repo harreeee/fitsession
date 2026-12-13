@@ -1,11 +1,13 @@
 "use client";
 
 import AccountSelect from "../../../../components/AccountSelect";
+import { SessionHistoryFilterBar, SessionHistoryFooter, SessionHistorySummary } from "../../../../components/SessionHistoryControls";
+import { useSessionHistory } from "../../../../lib/useSessionHistory";
 import { useCadAccounts } from "../../../../lib/useFinanceAccounts";
 import { splitSessionText } from "@/lib/sessionRecord";
 import { bookingFetch } from "@/lib/booking/client";
 import { sessionText } from "@/lib/dataIntegrity";
-import { businessDate, currentPackage as selectCurrentPackage } from "@/lib/businessTime";
+import { businessDate, businessInputToIso, currentPackage as selectCurrentPackage, formatBusinessDate, formatBusinessDateTime, toBusinessInputValue } from "@/lib/businessTime";
 
 import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "../../../../lib/supabaseClient";
@@ -111,33 +113,11 @@ function generateActivationCode() {
 }
 
 function formatDate(value: string | null | undefined) {
-  if (!value) return "-";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return date.toLocaleDateString("en-CA", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return formatBusinessDate(value);
 }
 
 function formatDateTime(value: string | null) {
-  if (!value) return "-";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return date.toLocaleString("en-CA", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return formatBusinessDateTime(value);
 }
 
 function formatDateInput(value: string | null | undefined) {
@@ -151,14 +131,7 @@ function formatDateInput(value: string | null | undefined) {
 }
 
 function formatDateTimeInput(value: string | null | undefined) {
-  if (!value) return "";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "";
-
-  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return localDate.toISOString().slice(0, 16);
+  return toBusinessInputValue(value);
 }
 
 function getTodayInputDate() {
@@ -327,12 +300,33 @@ function AdminClientDetailPageContent() {
   const searchParams = useSearchParams();
 
   const clientId = params.id as string;
+  const history = useSessionHistory<Omit<SessionHistory, "trainer_name">, SessionHistory>({
+    clientId,
+    columns:
+      "id, trainer_id, session_type, status, message, session_topic, session_content, trainer_note, remaining_after, created_at",
+    enrich: async (rawRows) => {
+      const trainerIds = Array.from(
+        new Set(rawRows.map((log) => log.trainer_id).filter((id): id is string => Boolean(id))),
+      );
+      const nameMap = new Map<string, string>();
+      if (trainerIds.length > 0) {
+        const { data: profiles } = await supabase.from("profiles").select("id, full_name").in("id", trainerIds);
+        ((profiles || []) as TrainerProfile[]).forEach((profile) =>
+          nameMap.set(profile.id, profile.full_name || "Unknown Trainer"),
+        );
+      }
+      return rawRows.map((log) => ({
+        ...log,
+        trainer_name: (log.trainer_id && nameMap.get(log.trainer_id)) || "Admin / Manual",
+      }));
+    },
+  });
+  const sessionHistory = history.rows;
   const action = searchParams.get("action");
 
   const [client, setClient] = useState<ClientDetail | null>(null);
   const [packages, setPackages] = useState<SessionPackage[]>([]);
   const [purchases, setPurchases] = useState<ClientPurchase[]>([]);
-  const [sessionHistory, setSessionHistory] = useState<SessionHistory[]>([]);
   const [qrCode, setQrCode] = useState("");
 
   const [salesPeople, setSalesPeople] = useState<TrainerProfile[]>([]);
@@ -463,65 +457,7 @@ function AdminClientDetailPageContent() {
   }
 
   async function fetchSessionHistory() {
-    const { data: historyData, error: historyError } = await supabase
-      .from("session_history")
-      .select(
-        "id, trainer_id, session_type, status, message, session_topic, session_content, trainer_note, remaining_after, created_at",
-      )
-      .eq("client_id", clientId)
-      .order("created_at", { ascending: false })
-      .limit(20);
-
-    if (historyError) {
-      console.error(historyError.message);
-      setSessionHistory([]);
-      return;
-    }
-
-    const rawHistory = (historyData || []) as Omit<
-      SessionHistory,
-      "trainer_name"
-    >[];
-
-    const trainerIds = Array.from(
-      new Set(
-        rawHistory
-          .map((log) => log.trainer_id)
-          .filter((trainerId): trainerId is string => Boolean(trainerId)),
-      ),
-    );
-
-    if (trainerIds.length === 0) {
-      setSessionHistory(
-        rawHistory.map((log) => ({
-          ...log,
-          trainer_name: "Admin / Manual",
-        })),
-      );
-      return;
-    }
-
-    const { data: trainerProfiles } = await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .in("id", trainerIds);
-
-    const trainerNameMap = new Map(
-      ((trainerProfiles || []) as TrainerProfile[]).map((profile) => [
-        profile.id,
-        profile.full_name || "Unknown Trainer",
-      ]),
-    );
-
-    setSessionHistory(
-      rawHistory.map((log) => ({
-        ...log,
-        trainer_name:
-          log.trainer_id && trainerNameMap.get(log.trainer_id)
-            ? trainerNameMap.get(log.trainer_id)!
-            : "Admin / Manual",
-      })),
-    );
+    await history.reload(true);
   }
 
   async function fetchClientDetail() {
@@ -1009,9 +945,12 @@ function AdminClientDetailPageContent() {
 
   async function saveSessionHistoryEdit(log:SessionHistory){
     if(!isAdmin||mutationLock.current||!editSessionDateTime)return;
+    const unchanged=editSessionDateTime===toBusinessInputValue(log.created_at);
+    const editedCreatedAt=unchanged&&log.created_at?log.created_at:businessInputToIso(editSessionDateTime);
+    if(!editedCreatedAt){alert("Invalid date/time. Times are in Toronto time; a time skipped or repeated by the daylight-saving change cannot be saved.");return;}
     if(!window.confirm("Save session history and reconcile its original package balance?"))return;
     mutationLock.current=true;setSavingSessionHistoryId(log.id);
-    try{const {error}=await supabase.rpc("fxa_edit_session_history",{p_history_id:log.id,p_client_id:clientId,p_trainer_id:editSessionTrainerId||null,p_status:editSessionStatus,p_created_at:new Date(editSessionDateTime).toISOString(),p_message:editSessionMessage.trim()||null,p_note:editSessionNote.trim()||null});if(error)throw error;
+    try{const {error}=await supabase.rpc("fxa_edit_session_history",{p_history_id:log.id,p_client_id:clientId,p_trainer_id:editSessionTrainerId||null,p_status:editSessionStatus,p_created_at:editedCreatedAt,p_message:editSessionMessage.trim()||null,p_note:editSessionNote.trim()||null});if(error)throw error;
       cancelEditSessionHistory();await fetchClientDetail();alert("Session history and package balance saved.");
     }catch(e){alert(errorText(e));}finally{mutationLock.current=false;setSavingSessionHistoryId(null);}
   }
@@ -2730,7 +2669,7 @@ function AdminClientDetailPageContent() {
                 <p className="text-xs font-semibold uppercase tracking-widest text-yellow-400">
                   Session History
                 </p>
-                <h2 className="mt-1 text-2xl font-semibold">Recent Sessions</h2>
+                <h2 className="mt-1 text-2xl font-semibold">Sessions</h2>
               </div>
 
               {isAdmin ? (
@@ -2740,9 +2679,32 @@ function AdminClientDetailPageContent() {
               ) : null}
             </div>
 
-            {sessionHistory.length === 0 ? (
-              <p className="mt-5 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm font-normal text-gray-400">
-                No session history yet.
+            <SessionHistoryFilterBar
+              filters={history.filters}
+              onChange={history.setFilters}
+              onClear={history.clearFilters}
+              staffOptions={trainerOptions.map((staff) => ({
+                id: staff.id,
+                name: staff.full_name || "Unknown staff",
+              }))}
+            />
+            <SessionHistorySummary
+              loaded={sessionHistory.length}
+              total={history.total}
+              loading={history.loading}
+            />
+
+            {history.loading && sessionHistory.length === 0 ? (
+              <p className="mt-3 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm font-normal text-gray-400">
+                Loading session history...
+              </p>
+            ) : sessionHistory.length === 0 ? (
+              <p className="mt-3 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm font-normal text-gray-400">
+                {history.error
+                  ? "Session history could not be loaded."
+                  : history.total === 0 && history.filters.sessionType === "all" && !history.filters.year && !history.filters.startDate && !history.filters.endDate && !history.filters.staffId && !history.filters.status
+                    ? "No session history yet."
+                    : "No sessions match the selected filters."}
               </p>
             ) : (
               <div className="mt-5 space-y-3">
@@ -2947,6 +2909,16 @@ function AdminClientDetailPageContent() {
                 })}
               </div>
             )}
+
+            <SessionHistoryFooter
+              loaded={sessionHistory.length}
+              total={history.total}
+              loadingMore={history.loadingMore}
+              error={history.error}
+              onLoadMore={history.loadMore}
+              onLoadAll={history.loadAll}
+              onRetry={() => void history.reload(true)}
+            />
           </section>
         </div>
       </div>

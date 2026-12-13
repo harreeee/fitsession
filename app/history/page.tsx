@@ -6,6 +6,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
+import { addDays, businessDate, businessRangeIso, formatBusinessDateTime } from "../../lib/businessTime";
+import { fetchAllPages } from "../../lib/paginate";
 
 type HistoryLog = {
   id: string;
@@ -43,56 +45,22 @@ type DateFilter = {
 };
 
 function formatDateTime(value: string | null) {
-  if (!value) return "-";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return date.toLocaleString("en-CA", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return formatBusinessDateTime(value);
 }
 
-function formatDateInput(date: Date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-
-  return `${year}-${month}-${day}`;
-}
-
+// All "today / week / month" boundaries are Toronto calendar days, independent of the device timezone.
 function getStartOfToday() {
-  return formatDateInput(new Date());
+  return businessDate();
 }
 
 function getStartOfWeek() {
-  const date = new Date();
-  const day = date.getDay();
-  const diff = day === 0 ? 6 : day - 1;
-
-  date.setDate(date.getDate() - diff);
-
-  return formatDateInput(date);
+  const today = businessDate();
+  const weekday = new Date(`${today}T12:00:00Z`).getUTCDay();
+  return addDays(today, -(weekday === 0 ? 6 : weekday - 1));
 }
 
 function getStartOfMonth() {
-  const date = new Date();
-  date.setDate(1);
-
-  return formatDateInput(date);
-}
-
-function dateToStartIso(value: string) {
-  return new Date(`${value}T00:00:00`).toISOString();
-}
-
-function dateToEndIso(value: string) {
-  return new Date(`${value}T23:59:59.999`).toISOString();
+  return `${businessDate().slice(0, 8)}01`;
 }
 
 function getStatusClass(status: string | null) {
@@ -254,33 +222,31 @@ export default function HistoryPage() {
     const cleanStartDate = filter?.startDate ?? startDate;
     const cleanEndDate = filter?.endDate ?? endDate;
 
-    let historyQuery = supabase
-      .from("session_history")
-      .select(
-        "id, client_id, trainer_id, package_id, status, message, session_topic, session_content, trainer_note, photo_path, remaining_after, created_at"
-      )
-      .order("created_at", { ascending: false })
-      .limit(1000);
+    const { startIso, endIso } = businessRangeIso(cleanStartDate || null, cleanEndDate || null);
+    const staffScope = currentUserId && role !== "admin" && role !== "manager" ? currentUserId : null;
 
-    if (cleanStartDate) {
-      historyQuery = historyQuery.gte("created_at", dateToStartIso(cleanStartDate));
-    }
+    // Page through the whole result (PostgREST caps a single request at 1000 rows).
+    const historyResult = await fetchAllPages<HistoryLog>((from, to) => {
+      let historyQuery = supabase
+        .from("session_history")
+        .select(
+          "id, client_id, trainer_id, package_id, status, message, session_topic, session_content, trainer_note, photo_path, remaining_after, created_at"
+        );
+      if (startIso) historyQuery = historyQuery.gte("created_at", startIso);
+      if (endIso) historyQuery = historyQuery.lt("created_at", endIso);
+      if (staffScope) historyQuery = historyQuery.eq("trainer_id", staffScope);
+      return historyQuery
+        .order("created_at", { ascending: false })
+        .order("id", { ascending: false })
+        .range(from, to);
+    })
+      .then((data) => ({ data, error: null as { message: string } | null }))
+      .catch((e: unknown) => ({
+        data: null as HistoryLog[] | null,
+        error: { message: e instanceof Error ? e.message : "Session history failed to load." },
+      }));
 
-    if (cleanEndDate) {
-      historyQuery = historyQuery.lte("created_at", dateToEndIso(cleanEndDate));
-    }
-
-    if (
-      currentUserId &&
-      role !== "admin" &&
-      role !== "manager"
-    ) {
-      historyQuery = historyQuery.eq("trainer_id", currentUserId);
-    }
-
-    const [historyResult, clientsResult, trainersResult] = await Promise.all([
-      historyQuery,
-
+    const [clientsResult, trainersResult] = await Promise.all([
       supabase
         .from("clients")
         .select("id, profile_id, full_name, email, phone"),

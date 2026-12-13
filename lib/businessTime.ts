@@ -47,3 +47,76 @@ export const isChargeableStatus = (status: string | null) => ['success', 'comple
 export function currentPackage<T extends { status: string | null; created_at?: string | null }>(rows: T[]): T | null {
   return [...rows].sort((a, b) => Number(b.status === 'active') - Number(a.status === 'active') || Date.parse(b.created_at || '1970-01-01') - Date.parse(a.created_at || '1970-01-01'))[0] || null;
 }
+
+/* ---------- Business-timezone (America/Toronto) display & filter helpers ---------- */
+
+function toDate(value: string | Date | null | undefined): Date | null {
+  if (!value) return null;
+  const date = typeof value === 'string' ? new Date(value) : value;
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+/** e.g. "Sep 14, 2026" in Toronto time, independent of the device timezone. */
+export function formatBusinessDate(value: string | Date | null | undefined): string {
+  // Calendar dates (YYYY-MM-DD, e.g. a Postgres date column) carry no instant: never shift them by timezone.
+  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC', year: 'numeric', month: 'short', day: 'numeric' }).format(new Date(`${value}T12:00:00Z`));
+  }
+  const date = toDate(value);
+  if (!date) return '-';
+  return new Intl.DateTimeFormat('en-CA', { timeZone: BUSINESS_TIME_ZONE, year: 'numeric', month: 'short', day: 'numeric' }).format(date);
+}
+
+/** e.g. "Sep 14, 2026, 6:30 p.m." in Toronto time, independent of the device timezone. */
+export function formatBusinessDateTime(value: string | Date | null | undefined): string {
+  const date = toDate(value);
+  if (!date) return '-';
+  return new Intl.DateTimeFormat('en-CA', { timeZone: BUSINESS_TIME_ZONE, year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date);
+}
+
+/** Value for <input type="datetime-local"> showing Toronto wall-clock time. */
+export function toBusinessInputValue(value: string | Date | null | undefined): string {
+  const date = toDate(value);
+  if (!date) return '';
+  const p = localParts(date);
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`;
+}
+
+/**
+ * Converts a datetime-local value entered as Toronto wall-clock time to a UTC ISO string.
+ * Returns null for invalid input or for wall times that do not exist / are ambiguous (DST changes).
+ */
+export function businessInputToIso(value: string): string | null {
+  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(value || '');
+  if (!match) return null;
+  try {
+    return torontoInstant(match[1], Number(match[2]) * 60 + Number(match[3]));
+  } catch {
+    return null;
+  }
+}
+
+/** UTC instant of Toronto midnight at the start of `day` (YYYY-MM-DD). */
+export function businessDayStartIso(day: string): string {
+  const iso = torontoInstant(day, 0);
+  if (!iso) throw new Error('Invalid business day.');
+  return iso;
+}
+
+/** Half-open [startIso, endIso) UTC range for an optional Toronto start day and end day (inclusive). */
+export function businessRangeIso(startDay?: string | null, endDay?: string | null): { startIso?: string; endIso?: string } {
+  const range: { startIso?: string; endIso?: string } = {};
+  if (startDay) range.startIso = businessDayStartIso(startDay);
+  if (endDay) range.endIso = businessDayStartIso(addDays(endDay, 1));
+  return range;
+}
+
+/** Half-open UTC range for a Toronto calendar year, or a single month of it when `month` (1-12) is given. */
+export function businessYearMonthRange(year: number, month?: number | null): { startIso: string; endIso: string } {
+  if (!Number.isInteger(year) || year < 2000 || year > 2100) throw new Error('Invalid year.');
+  if (month == null) {
+    return { startIso: businessDayStartIso(`${year}-01-01`), endIso: businessDayStartIso(`${year + 1}-01-01`) };
+  }
+  const range = businessMonthRange(`${year}-${String(month).padStart(2, '0')}`);
+  return { startIso: range.startIso, endIso: range.endIso };
+}

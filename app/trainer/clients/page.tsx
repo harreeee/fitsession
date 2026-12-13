@@ -155,6 +155,7 @@ function formatDate(value: string | null) {
   if (Number.isNaN(date.getTime())) return "-";
 
   return date.toLocaleDateString("en-CA", {
+    timeZone: "America/Toronto",
     year: "2-digit",
     month: "2-digit",
     day: "2-digit",

@@ -1,6 +1,8 @@
 "use client";
 
 import { sessionPlainText } from "@/lib/sessionRecord";
+import { businessDate, businessDayStartIso, formatBusinessDate, formatBusinessDateTime } from "@/lib/businessTime";
+import { fetchAllPages } from "@/lib/paginate";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -177,8 +179,9 @@ function addDays(value: string, days: number) {
   return date.toISOString().slice(0, 10);
 }
 
+/** UTC instant of Toronto midnight for the given business day. */
 function localDateStartIso(value: string) {
-  return new Date(`${value}T00:00:00`).toISOString();
+  return businessDayStartIso(value);
 }
 
 function getPeriodRange(
@@ -270,30 +273,11 @@ function percent(value: number | null | undefined) {
 
 function formatDate(value: string | null | undefined) {
   if (!value) return "-";
-
-  const date = new Date(value.length <= 10 ? `${value}T00:00:00` : value);
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return date.toLocaleDateString("en-CA", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+  return formatBusinessDate(value.length <= 10 ? value.slice(0, 10) : value);
 }
 
 function formatDateTime(value: string | null | undefined) {
-  if (!value) return "-";
-
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return date.toLocaleString("en-CA", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return formatBusinessDateTime(value);
 }
 
 function getTime(value: string | null | undefined) {
@@ -321,7 +305,7 @@ function getDateKey(value: string | null | undefined) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
 
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  return businessDate(date);
 }
 
 function cleanText(value: unknown) {
@@ -1263,9 +1247,9 @@ function PeriodFields(props: {
 
 export default function AdminReportsPage() {
   const router = useRouter();
-  const now = new Date();
-  const currentDate = dateString(now.getFullYear(), now.getMonth() + 1, now.getDate());
-  const currentMonthStart = dateString(now.getFullYear(), now.getMonth() + 1, 1);
+  const currentDate = businessDate();
+  const now = new Date(`${currentDate}T12:00:00`);
+  const currentMonthStart = `${currentDate.slice(0, 8)}01`;
 
   const [checkingRole, setCheckingRole] = useState(true);
   const [currentRole, setCurrentRole] = useState<string | null>(null);
@@ -1399,19 +1383,19 @@ export default function AdminReportsPage() {
     staffId = "all",
     status: SessionStatusFilter = "all"
   ) {
-    let query = supabase
-      .from("session_history")
-      .select("id, client_id, trainer_id, status, message, trainer_note, session_topic, session_content, remaining_after, created_at")
-      .gte("created_at", range.startIso)
-      .lt("created_at", range.endIso);
+    // Page through the full result: PostgREST truncates single requests at max-rows (1000).
+    return fetchAllPages<SessionHistoryRow>((from, to) => {
+      let query = supabase
+        .from("session_history")
+        .select("id, client_id, trainer_id, status, message, trainer_note, session_topic, session_content, remaining_after, created_at")
+        .gte("created_at", range.startIso)
+        .lt("created_at", range.endIso);
 
-    if (staffId !== "all") query = query.eq("trainer_id", staffId);
-    if (status !== "all") query = query.eq("status", status);
+      if (staffId !== "all") query = query.eq("trainer_id", staffId);
+      if (status !== "all") query = query.eq("status", status);
 
-    const { data, error: fetchError } = await query.order("created_at", { ascending: true });
-
-    if (fetchError) throw new Error(fetchError.message);
-    return (data || []) as SessionHistoryRow[];
+      return query.order("created_at", { ascending: true }).order("id", { ascending: true }).range(from, to);
+    });
   }
 
   async function fetchClients(range?: PeriodRange | null) {
