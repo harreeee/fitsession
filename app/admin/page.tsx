@@ -6,7 +6,6 @@ import FXABrandLogo from "@/components/FXABrandLogo";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
-import AdminAiAssistant from "./AdminAiAssistant";
 
 type AdminRole = "admin" | "manager";
 type ClientRow = {
@@ -365,13 +364,6 @@ export default function AdminDashboardPage() {
       adminOnly: false,
     },
     {
-      href: "/admin/ai/clients-summary",
-      label: "AI Client Review",
-      icon: "✨",
-      primary: false,
-      adminOnly: false,
-    },
-    {
       href: "/admin/clients/inactive",
       label: "Inactive Clients",
       icon: "🚫",
@@ -450,7 +442,6 @@ export default function AdminDashboardPage() {
             ) : null}
             <Link href="/admin/leads" className="hidden rounded-xl border border-cyan-400/30 bg-cyan-400/10 px-4 py-2 text-xs font-bold text-cyan-300 transition hover:bg-cyan-400 hover:text-black sm:inline-block">Leads & Demos</Link>
             <Link href="/admin/marketing" className="hidden rounded-xl border border-fuchsia-400/30 bg-fuchsia-400/10 px-4 py-2 text-xs font-bold text-fuchsia-300 transition hover:bg-fuchsia-400 hover:text-black md:inline-block">Marketing</Link>
-            <Link href="/admin/ai/clients-summary" className="hidden rounded-xl border border-violet-400/30 bg-violet-400/10 px-4 py-2 text-xs font-bold text-violet-300 transition hover:bg-violet-400 hover:text-black lg:inline-block">AI Client Review</Link>
             <Link href="/admin/clients" className="rounded-xl bg-yellow-400 px-4 py-2 text-xs font-bold text-black transition hover:bg-yellow-300 active:scale-[0.97]">Client Directory</Link>
             <Link href="/admin/clients/inactive" className="hidden rounded-xl border border-rose-400/30 bg-rose-400/10 px-4 py-2 text-xs font-bold text-rose-300 transition hover:bg-rose-400 hover:text-black sm:inline-block">Inactive</Link>
             <button type="button" onClick={handleLogout} className="rounded-xl border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-zinc-400 transition hover:border-white/20 hover:text-white active:scale-[0.97]">Log out</button>
@@ -618,7 +609,6 @@ export default function AdminDashboardPage() {
           </>
         )}
       </div>
-      <AdminAiAssistant />
     </main>
   );
 }

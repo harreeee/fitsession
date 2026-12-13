@@ -14,7 +14,6 @@ import { supabase } from "../../../../lib/supabaseClient";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import QRCode from "qrcode";
-import ClientAiSummary from "./ClientAiSummary";
 
 import { getCurrentUserRole } from "../../../../lib/checkUserRole";
 import {
@@ -285,6 +284,9 @@ function isDebtPurchase(purchase: ClientPurchase) {
   );
 }
 
+type ClientTab = "overview" | "sessions" | "package" | "debt" | "staff";
+const CLIENT_TAB_KEYS: ClientTab[] = ["overview", "sessions", "package", "debt", "staff"];
+
 function AdminClientDetailPageContent() {
   const params = useParams();
   const router = useRouter();
@@ -298,6 +300,11 @@ function AdminClientDetailPageContent() {
   }
 
   const searchParams = useSearchParams();
+  const [activeTab, setActiveTab] = useState<ClientTab>(() => {
+    const requested = searchParams.get("tab") as ClientTab | null;
+    if (requested && CLIENT_TAB_KEYS.includes(requested)) return requested;
+    return searchParams.get("action") === "renew" ? "package" : "overview";
+  });
 
   const clientId = params.id as string;
   const history = useSessionHistory<Omit<SessionHistory, "trainer_name">, SessionHistory>({
@@ -421,34 +428,19 @@ function AdminClientDetailPageContent() {
   const allowDebtEdit = canEditDebt(userRole);
   const isAdmin = userRole === "admin";
 
+  function scrollToSection(id: string) {
+    window.setTimeout(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  }
+
+  function goToTab(tab: ClientTab, sectionId?: string) {
+    setActiveTab(tab);
+    if (sectionId) scrollToSection(sectionId);
+  }
+
   function scrollToPackageSection() {
-    document
-      .getElementById("package-renew-section")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  function scrollToSessionControlSection() {
-    document
-      .getElementById("session-control-section")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  function scrollToDebtSection() {
-    document
-      .getElementById("debt-section")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  function scrollToSalesPersonSection() {
-    document
-      .getElementById("sales-person-section")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }
-
-  function scrollToStaffAssignmentSection() {
-    document
-      .getElementById("staff-assignment-section")
-      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    goToTab("package", "package-renew-section");
   }
 
   function startRenewPackage() {
@@ -834,11 +826,7 @@ function AdminClientDetailPageContent() {
     setDebtFixAddsRevenue(true);
     setDebtFixRevenueDate(getTodayInputDate());
 
-    window.setTimeout(() => {
-      document
-        .getElementById("debt-fix-section")
-        ?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }, 100);
+    goToTab("debt", "debt-fix-section");
   }
 
   async function addDebtRecord(event: FormEvent<HTMLFormElement>) {
@@ -1137,6 +1125,33 @@ function AdminClientDetailPageContent() {
 
   const activePackageNumbers = getPackageNumbers(activePackage);
   const purchaseHistory = packagePurchases;
+
+  const clientTabs: {
+    key: ClientTab;
+    label: string;
+    badge?: string;
+    badgeTone?: "alert";
+  }[] = [
+    { key: "overview", label: "Overview" },
+    {
+      key: "sessions",
+      label: "Sessions",
+      badge: history.total > 0 ? String(history.total) : undefined,
+    },
+    {
+      key: "package",
+      label: "Package",
+      badge: activePackage ? `${activePackageNumbers.remainingSessions} left` : undefined,
+    },
+    {
+      key: "debt",
+      label: "Debt",
+      badge: totalClientDebt > 0 ? formatMoney(totalClientDebt) : undefined,
+      badgeTone: "alert",
+    },
+    { key: "staff", label: "Staff" },
+  ];
+
   return (
     <main className="min-h-screen bg-black p-4 text-white md:p-6">
       <div className="min-h-screen rounded-[2rem] bg-[radial-gradient(circle_at_top_left,_rgba(250,180,20,0.18),_transparent_35%),linear-gradient(135deg,_#050505,_#111111_45%,_#050505)] p-4 md:p-8">
@@ -1152,8 +1167,7 @@ function AdminClientDetailPageContent() {
               </h1>
 
               <p className="mt-3 text-sm font-normal text-gray-400 md:text-base">
-                View client profile, QR code, sale person, packages, session
-                control, debt records, completed debt, and recent sessions.
+                Use the tabs below to manage this client.
               </p>
 
               <p className="mt-3 inline-flex rounded-full border border-yellow-400/25 bg-yellow-400/10 px-3 py-1 text-xs font-normal text-yellow-300">
@@ -1169,46 +1183,6 @@ function AdminClientDetailPageContent() {
                   className="rounded-2xl bg-green-400 px-5 py-3 text-center text-sm font-semibold uppercase tracking-wide text-black transition hover:bg-green-300"
                 >
                   Renew Package
-                </button>
-              )}
-
-              {allowPackageEdit && (
-                <button
-                  type="button"
-                  onClick={scrollToSessionControlSection}
-                  className="rounded-2xl bg-cyan-400 px-5 py-3 text-center text-sm font-semibold uppercase tracking-wide text-black transition hover:bg-cyan-300"
-                >
-                  Fix Sessions
-                </button>
-              )}
-
-              {allowDebtEdit && (
-                <button
-                  type="button"
-                  onClick={scrollToDebtSection}
-                  className="rounded-2xl bg-red-400 px-5 py-3 text-center text-sm font-semibold uppercase tracking-wide text-black transition hover:bg-red-300"
-                >
-                  Add Debt
-                </button>
-              )}
-
-              {allowBasicInfoEdit && (
-                <button
-                  type="button"
-                  onClick={scrollToSalesPersonSection}
-                  className="rounded-2xl bg-yellow-400 px-5 py-3 text-center text-sm font-semibold uppercase tracking-wide text-black transition hover:bg-yellow-300"
-                >
-                  Add Sale Person
-                </button>
-              )}
-
-              {allowBasicInfoEdit && (
-                <button
-                  type="button"
-                  onClick={scrollToStaffAssignmentSection}
-                  className="rounded-2xl bg-purple-400 px-5 py-3 text-center text-sm font-semibold uppercase tracking-wide text-black transition hover:bg-purple-300"
-                >
-                  Assign PT / NC
                 </button>
               )}
 
@@ -1238,7 +1212,7 @@ function AdminClientDetailPageContent() {
                   Client
                 </p>
 
-                <h2 className="mt-2 text-4xl font-semibold text-yellow-400">
+                <h2 className="mt-1 text-3xl font-semibold text-yellow-400">
                   {client.full_name}
                 </h2>
 
@@ -1285,184 +1259,89 @@ function AdminClientDetailPageContent() {
                 >
                   {debtNotice.label}
                 </span>
+
+                {activePackage ? (
+                  <span className="w-fit rounded-full border border-yellow-400/30 bg-yellow-400/10 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-yellow-300">
+                    {activePackageNumbers.remainingSessions} sessions left
+                  </span>
+                ) : null}
               </div>
             </div>
           </section>
 
-          <ClientAiSummary
-            clientId={client.id}
-            clientName={client.full_name}
-          />
-
-          <section
-            id="sales-person-section"
-            className="mb-6 rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-6 shadow-2xl backdrop-blur"
-          >
-            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-yellow-400">
-                  Sale Person
-                </p>
-
-                <h2 className="mt-2 text-2xl font-semibold text-white">
-                  Assigned Staff
-                </h2>
-
-                <p className="mt-2 text-sm font-normal text-gray-400">
-                  Choose from trainers and nutrition coaches. This name will
-                  show on the client table.
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-yellow-400/20 bg-black/40 px-4 py-3">
-                <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                  Current
-                </p>
-                <p className="mt-1 text-sm font-semibold text-yellow-300">
-                  {selectedSalesPerson?.full_name || "Not assigned"}
-                </p>
-              </div>
-            </div>
-
-            <form
-              onSubmit={saveSalesPerson}
-              className="mt-5 grid gap-4 md:grid-cols-[1fr_auto]"
-            >
-              <select
-                value={selectedSalesPersonId}
-                onChange={(event) =>
-                  setSelectedSalesPersonId(event.target.value)
-                }
-                disabled={!allowBasicInfoEdit}
-                className="w-full rounded-2xl border border-yellow-500/30 bg-white px-4 py-3 text-sm font-normal text-black outline-none focus:border-yellow-400 disabled:opacity-70"
-              >
-                <option value="">No sale person</option>
-
-                {salesPeople.map((person) => (
-                  <option key={person.id} value={person.id}>
-                    {person.full_name || "Unnamed Staff"}{" "}
-                    {person.role === "nutrition_coach"
-                      ? "(Nutrition Coach)"
-                      : "(Trainer)"}
-                  </option>
-                ))}
-              </select>
-
-              {allowBasicInfoEdit && (
+          {/* TAB BAR */}
+          <nav aria-label="Client sections" className="sticky top-0 z-30 -mx-2 mb-6 overflow-x-auto rounded-2xl border border-yellow-500/30 bg-black/85 px-2 py-2 shadow-xl backdrop-blur">
+            <div className="flex min-w-max gap-2">
+              {clientTabs.map((item) => (
                 <button
-                  type="submit"
-                  disabled={savingSalesPerson}
-                  className="rounded-2xl bg-yellow-400 px-5 py-3 text-sm font-semibold uppercase text-black transition hover:bg-yellow-300 disabled:opacity-60"
+                  key={item.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === item.key}
+                  onClick={() => goToTab(item.key)}
+                  className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold uppercase tracking-wide transition ${
+                    activeTab === item.key
+                      ? "bg-yellow-400 text-black"
+                      : "text-gray-300 hover:bg-white/10 hover:text-white"
+                  }`}
                 >
-                  {savingSalesPerson ? "Saving..." : "Save Sale Person"}
+                  <span>{item.label}</span>
+                  {item.badge ? (
+                    <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${item.badgeTone === "alert" ? "bg-red-500 text-white" : activeTab === item.key ? "bg-black/20 text-black" : "bg-white/15 text-gray-200"}`}>
+                      {item.badge}
+                    </span>
+                  ) : null}
                 </button>
-              )}
-            </form>
-          </section>
+              ))}
+            </div>
+          </nav>
 
-          <section
-            id="staff-assignment-section"
-            className="mb-6 rounded-[2rem] border border-purple-500/30 bg-purple-500/10 p-6 shadow-2xl backdrop-blur"
-          >
-            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-widest text-purple-300">
-                  Staff Assignment
-                </p>
-
-                <h2 className="mt-2 text-2xl font-semibold text-white">
-                  Assign Personal Trainer & Nutrition Coach
-                </h2>
-
-                <p className="mt-2 text-sm font-normal text-gray-300">
-                  This controls who is responsible for training and nutrition
-                  support. Staff will see these names in Client Management.
-                </p>
-              </div>
-
-              <div className="grid gap-3 md:grid-cols-2">
-                <div className="rounded-2xl border border-purple-400/20 bg-black/40 px-4 py-3">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                    Current PT
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-purple-300">
-                    {selectedTrainer?.full_name || "Not assigned"}
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-green-400/20 bg-black/40 px-4 py-3">
-                  <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                    Current NC
-                  </p>
-                  <p className="mt-1 text-sm font-semibold text-green-300">
-                    {selectedNutritionCoach?.full_name || "Not assigned"}
-                  </p>
-                </div>
-              </div>
+          <div role="tabpanel" hidden={activeTab !== "overview"}>
+          <section className="mb-6 grid gap-4 md:grid-cols-5">
+            <div className="rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-5 text-center shadow-2xl backdrop-blur">
+              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+                Current Package Sessions
+              </p>
+              <p className="mt-3 text-4xl font-semibold text-yellow-400">
+                {activePackageNumbers.totalSessions}
+              </p>
             </div>
 
-            <form
-              onSubmit={saveStaffAssignment}
-              className="mt-5 grid gap-4 md:grid-cols-2"
-            >
-              <label>
-                <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-purple-300">
-                  Personal Trainer
-                </span>
+            <div className="rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-5 text-center shadow-2xl backdrop-blur">
+              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+                Used Sessions
+              </p>
+              <p className="mt-3 text-4xl font-semibold text-yellow-400">
+                {activePackageNumbers.usedSessions}
+              </p>
+            </div>
 
-                <select
-                  value={selectedTrainerId}
-                  onChange={(event) => setSelectedTrainerId(event.target.value)}
-                  disabled={!allowBasicInfoEdit}
-                  className="w-full rounded-2xl border border-purple-400 bg-white px-4 py-3 text-sm font-normal text-black outline-none focus:border-purple-300 disabled:opacity-70"
-                >
-                  <option value="">No personal trainer</option>
+            <div className="rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-5 text-center shadow-2xl backdrop-blur">
+              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+                Remaining
+              </p>
+              <p className="mt-3 text-4xl font-semibold text-yellow-400">
+                {activePackageNumbers.remainingSessions}
+              </p>
+            </div>
 
-                  {trainerOptions.map((person) => (
-                    <option key={person.id} value={person.id}>
-                      {person.full_name || "Unnamed Trainer"}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            <div className="rounded-[2rem] border border-red-500/30 bg-red-500/10 p-5 text-center shadow-2xl backdrop-blur">
+              <p className="text-xs font-semibold uppercase tracking-widest text-gray-300">
+                Active Debt
+              </p>
+              <p className="mt-3 text-4xl font-semibold text-red-300">
+                {formatMoney(totalClientDebt)}
+              </p>
+            </div>
 
-              <label>
-                <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-green-300">
-                  Nutrition Coach
-                </span>
-
-                <select
-                  value={selectedNutritionCoachId}
-                  onChange={(event) =>
-                    setSelectedNutritionCoachId(event.target.value)
-                  }
-                  disabled={!allowBasicInfoEdit}
-                  className="w-full rounded-2xl border border-green-400 bg-white px-4 py-3 text-sm font-normal text-black outline-none focus:border-green-300 disabled:opacity-70"
-                >
-                  <option value="">No nutrition coach</option>
-
-                  {nutritionCoachOptions.map((person) => (
-                    <option key={person.id} value={person.id}>
-                      {person.full_name || "Unnamed Nutrition Coach"}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              {allowBasicInfoEdit && (
-                <div className="md:col-span-2">
-                  <button
-                    type="submit"
-                    disabled={savingStaffAssignment}
-                    className="rounded-2xl bg-purple-400 px-5 py-3 text-sm font-semibold uppercase text-black transition hover:bg-purple-300 disabled:opacity-60"
-                  >
-                    {savingStaffAssignment
-                      ? "Saving..."
-                      : "Save PT / NC Assignment"}
-                  </button>
-                </div>
-              )}
-            </form>
+            <div className="rounded-[2rem] border border-green-500/30 bg-green-500/10 p-5 text-center shadow-2xl backdrop-blur">
+              <p className="text-xs font-semibold uppercase tracking-widest text-gray-300">
+                Completed Debt
+              </p>
+              <p className="mt-3 text-4xl font-semibold text-green-300">
+                {formatMoney(totalCompletedDebt)}
+              </p>
+            </div>
           </section>
 
           <section className="mb-6 grid gap-6 lg:grid-cols-[1.35fr_0.65fr]">
@@ -1659,53 +1538,9 @@ function AdminClientDetailPageContent() {
             </section>
           </section>
 
-          <section className="mb-6 grid gap-4 md:grid-cols-5">
-            <div className="rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-5 text-center shadow-2xl backdrop-blur">
-              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                Current Package Sessions
-              </p>
-              <p className="mt-3 text-4xl font-semibold text-yellow-400">
-                {activePackageNumbers.totalSessions}
-              </p>
-            </div>
+          </div>
 
-            <div className="rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-5 text-center shadow-2xl backdrop-blur">
-              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                Used Sessions
-              </p>
-              <p className="mt-3 text-4xl font-semibold text-yellow-400">
-                {activePackageNumbers.usedSessions}
-              </p>
-            </div>
-
-            <div className="rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-5 text-center shadow-2xl backdrop-blur">
-              <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                Remaining
-              </p>
-              <p className="mt-3 text-4xl font-semibold text-yellow-400">
-                {activePackageNumbers.remainingSessions}
-              </p>
-            </div>
-
-            <div className="rounded-[2rem] border border-red-500/30 bg-red-500/10 p-5 text-center shadow-2xl backdrop-blur">
-              <p className="text-xs font-semibold uppercase tracking-widest text-gray-300">
-                Active Debt
-              </p>
-              <p className="mt-3 text-4xl font-semibold text-red-300">
-                {formatMoney(totalClientDebt)}
-              </p>
-            </div>
-
-            <div className="rounded-[2rem] border border-green-500/30 bg-green-500/10 p-5 text-center shadow-2xl backdrop-blur">
-              <p className="text-xs font-semibold uppercase tracking-widest text-gray-300">
-                Completed Debt
-              </p>
-              <p className="mt-3 text-4xl font-semibold text-green-300">
-                {formatMoney(totalCompletedDebt)}
-              </p>
-            </div>
-          </section>
-
+          <div role="tabpanel" hidden={activeTab !== "sessions"}>
           <section
             id="session-control-section"
             className="mb-6 rounded-[2rem] border border-cyan-400/40 bg-cyan-400/10 p-6 shadow-2xl backdrop-blur"
@@ -1847,6 +1682,267 @@ function AdminClientDetailPageContent() {
             </div>
           </section>
 
+          <section className="rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-6 shadow-2xl backdrop-blur">
+            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-yellow-400">
+                  Session History
+                </p>
+                <h2 className="mt-1 text-2xl font-semibold">Sessions</h2>
+              </div>
+
+              {isAdmin ? (
+                <p className="max-w-xl text-sm leading-6 text-gray-400">
+                  Admin can edit date, staff, status, message, and note. All statuses are shown here so corrected, failed, cancelled, and reversed records remain available for audit.
+                </p>
+              ) : null}
+            </div>
+
+            <SessionHistoryFilterBar
+              filters={history.filters}
+              onChange={history.setFilters}
+              onClear={history.clearFilters}
+              staffOptions={trainerOptions.map((staff) => ({
+                id: staff.id,
+                name: staff.full_name || "Unknown staff",
+              }))}
+            />
+            <SessionHistorySummary
+              loaded={sessionHistory.length}
+              total={history.total}
+              loading={history.loading}
+            />
+
+            {history.loading && sessionHistory.length === 0 ? (
+              <p className="mt-3 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm font-normal text-gray-400">
+                Loading session history...
+              </p>
+            ) : sessionHistory.length === 0 ? (
+              <p className="mt-3 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm font-normal text-gray-400">
+                {history.error
+                  ? "Session history could not be loaded."
+                  : history.total === 0 && history.filters.sessionType === "all" && !history.filters.year && !history.filters.startDate && !history.filters.endDate && !history.filters.staffId && !history.filters.status
+                    ? "No session history yet."
+                    : "No sessions match the selected filters."}
+              </p>
+            ) : (
+              <div className="mt-5 space-y-3">
+                {sessionHistory.map((log) => {
+                  const isEditing = editingSessionId === log.id;
+
+                  return (
+                    <div
+                      key={log.id}
+                      className={`rounded-2xl border p-4 ${
+                        isEditing
+                          ? "border-cyan-400/50 bg-cyan-400/10"
+                          : "border-white/10 bg-black/40"
+                      }`}
+                    >
+                      {isEditing ? (
+                        <div>
+                          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                            <h3 className="text-lg font-semibold text-cyan-300">
+                              Edit Session
+                            </h3>
+                            <p className="text-xs text-gray-400">Session ID: {log.id}</p>
+                          </div>
+
+                          <div className="mt-4 grid gap-4 md:grid-cols-2">
+                            <label>
+                              <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-300">
+                                Date & Time
+                              </span>
+                              <input
+                                type="datetime-local"
+                                value={editSessionDateTime}
+                                onChange={(event) =>
+                                  setEditSessionDateTime(event.target.value)
+                                }
+                                className="w-full rounded-2xl border border-cyan-400/40 bg-black/70 px-4 py-3 text-sm text-white outline-none focus:border-cyan-300"
+                              />
+                            </label>
+
+                            <label>
+                              <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-300">
+                                Trainer / Nutrition Coach
+                              </span>
+                              <select
+                                value={editSessionTrainerId}
+                                onChange={(event) =>
+                                  setEditSessionTrainerId(event.target.value)
+                                }
+                                className="w-full rounded-2xl border border-cyan-400/40 bg-white px-4 py-3 text-sm text-black outline-none focus:border-cyan-300"
+                              >
+                                <option value="">Admin / Manual</option>
+                                {salesPeople.map((person) => (
+                                  <option key={person.id} value={person.id}>
+                                    {person.full_name || "Unnamed Staff"}
+                                    {person.role === "nutrition_coach"
+                                      ? " (Nutrition Coach)"
+                                      : " (Trainer)"}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+
+                            <label>
+                              <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-300">
+                                Status
+                              </span>
+                              <select
+                                value={editSessionStatus}
+                                onChange={(event) =>
+                                  setEditSessionStatus(event.target.value)
+                                }
+                                className="w-full rounded-2xl border border-cyan-400/40 bg-white px-4 py-3 text-sm text-black outline-none focus:border-cyan-300"
+                              >
+                                <option value="success">Completed</option>
+                                <option value="reversed">Reverse Duplicate</option>
+                                <option value="cancelled">Cancelled</option>
+                                <option value="failed">Failed</option>
+                              </select>
+                            </label>
+
+                            <label>
+                              <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-300">
+                                Message
+                              </span>
+                              <input
+                                value={editSessionMessage}
+                                onChange={(event) =>
+                                  setEditSessionMessage(event.target.value)
+                                }
+                                className="w-full rounded-2xl border border-cyan-400/40 bg-black/70 px-4 py-3 text-sm text-white outline-none focus:border-cyan-300"
+                                placeholder="Optional system message"
+                              />
+                            </label>
+                          </div>
+
+                          <label className="mt-4 block">
+                            <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-300">
+                              Session Note
+                            </span>
+                            <textarea
+                              value={editSessionNote}
+                              onChange={(event) =>
+                                setEditSessionNote(event.target.value)
+                              }
+                              className="min-h-28 w-full rounded-2xl border border-cyan-400/40 bg-black/70 px-4 py-3 text-sm leading-6 text-white outline-none focus:border-cyan-300"
+                              placeholder="Optional trainer note"
+                            />
+                          </label>
+
+                          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                            <button
+                              type="button"
+                              onClick={() => saveSessionHistoryEdit(log)}
+                              disabled={savingSessionHistoryId === log.id}
+                              className="rounded-2xl bg-cyan-400 px-5 py-3 text-sm font-semibold uppercase text-black transition hover:bg-cyan-300 disabled:opacity-60"
+                            >
+                              {savingSessionHistoryId === log.id
+                                ? "Saving..."
+                                : "Save Session"}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={cancelEditSessionHistory}
+                              disabled={savingSessionHistoryId === log.id}
+                              className="rounded-2xl border border-white/20 px-5 py-3 text-sm font-semibold uppercase text-white transition hover:bg-white/10 disabled:opacity-60"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+                            <div>
+                              <span
+                                className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide ${getStatusClass(
+                                  log.status,
+                                )}`}
+                              >
+                                {log.status === "success" ? "Completed" : log.status}
+                              </span>
+                              <span className={`ml-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold uppercase ${
+                                (log.session_type || "training") === "nutrition_follow_up"
+                                  ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
+                                  : "border-yellow-400/30 bg-yellow-400/10 text-yellow-300"
+                              }`}>
+                                {(log.session_type || "training") === "nutrition_follow_up"
+                                  ? "Nutrition Follow-up"
+                                  : "Training"}
+                              </span>
+
+                              <p className="mt-2 text-sm text-gray-400">
+                                Staff: {log.trainer_name}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-col items-start gap-3 md:items-end">
+                              <p className="text-sm text-gray-400">
+                                {formatDateTime(log.created_at)}
+                              </p>
+
+                              {isAdmin ? (
+                                <button
+                                  type="button"
+                                  onClick={() => startEditSessionHistory(log)}
+                                  className="rounded-xl border border-cyan-400 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-cyan-300 transition hover:bg-cyan-400 hover:text-black"
+                                >
+                                  Edit Session
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
+
+                          <p className="mt-3 text-sm text-gray-300">
+                            Remaining After: {" "}
+                            <span className="font-semibold text-yellow-400">
+                              {log.remaining_after ?? "-"}
+                            </span>
+                          </p>
+
+                          {log.message ? (
+                            <p className="mt-2 text-sm text-gray-400">
+                              {log.message}
+                            </p>
+                          ) : null}
+
+                          {sessionText(log) ? (
+                            <div className="mt-3 rounded-2xl border border-yellow-400/20 bg-yellow-400/10 p-3">
+                              <p className="text-xs font-semibold uppercase tracking-widest text-yellow-400">
+                                Session Note
+                              </p>
+                              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-yellow-100">
+                                {sessionText(log)}
+                              </p>
+                            </div>
+                          ) : null}
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            <SessionHistoryFooter
+              loaded={sessionHistory.length}
+              total={history.total}
+              loadingMore={history.loadingMore}
+              error={history.error}
+              onLoadMore={history.loadMore}
+              onLoadAll={history.loadAll}
+              onRetry={() => void history.reload(true)}
+            />
+          </section>
+
+          </div>
+
+          <div role="tabpanel" hidden={activeTab !== "package"}>
           <section
             id="package-renew-section"
             className={`mb-6 rounded-[2rem] border p-6 shadow-2xl backdrop-blur ${
@@ -2071,6 +2167,91 @@ function AdminClientDetailPageContent() {
             </div>
           </section>
 
+          {purchaseHistory.length > 0 ? (
+            <section className="mb-6 rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-6 shadow-2xl backdrop-blur">
+              <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-widest text-yellow-400">
+                    Purchase History
+                  </p>
+                  <h2 className="mt-1 text-2xl font-semibold">
+                    New / Renew Purchases Only
+                  </h2>
+                </div>
+
+                <p className="text-sm text-gray-400">
+                  Debt-only records are hidden here and shown in Debt History.
+                </p>
+              </div>
+
+              <div className="mt-5 space-y-3">
+                {purchaseHistory.map((purchase) => (
+                  <div
+                    key={purchase.id}
+                    className="grid gap-3 rounded-2xl border border-white/10 bg-black/40 p-4 md:grid-cols-[1.2fr_0.7fr_0.7fr_0.8fr_0.8fr_0.8fr]"
+                  >
+                    <div>
+                      <p className="font-semibold text-white">
+                        {purchase.plan_name || "Package Purchase"}
+                      </p>
+                      <p className="mt-1 text-xs text-gray-400">
+                        {formatDate(purchase.created_at)}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+                        Type
+                      </p>
+                      <p className="mt-1 text-sm text-yellow-300">
+                        {getPurchaseTypeLabel(purchase.purchase_type)}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+                        Sessions
+                      </p>
+                      <p className="mt-1 text-sm text-cyan-300">
+                        {purchase.session_count ?? "-"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+                        Price
+                      </p>
+                      <p className="mt-1 text-sm text-green-300">
+                        {formatMoney(purchase.price)}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+                        Paid
+                      </p>
+                      <p className="mt-1 text-sm text-green-300">
+                        {formatMoney(purchase.amount_paid)}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+                        Balance
+                      </p>
+                      <p className="mt-1 text-sm text-red-300">
+                        {formatMoney(purchase.balance_due)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          </div>
+
+          <div role="tabpanel" hidden={activeTab !== "debt"}>
           <section
             id="debt-section"
             className="mb-6 rounded-[2rem] border border-red-500/30 bg-red-500/10 p-6 shadow-2xl backdrop-blur"
@@ -2581,345 +2762,182 @@ function AdminClientDetailPageContent() {
             </div>
           </section>
 
-          {purchaseHistory.length > 0 ? (
-            <section className="mb-6 rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-6 shadow-2xl backdrop-blur">
-              <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                <div>
-                  <p className="text-xs font-semibold uppercase tracking-widest text-yellow-400">
-                    Purchase History
-                  </p>
-                  <h2 className="mt-1 text-2xl font-semibold">
-                    New / Renew Purchases Only
-                  </h2>
-                </div>
+          </div>
 
-                <p className="text-sm text-gray-400">
-                  Debt-only records are hidden here and shown in Debt History.
-                </p>
-              </div>
-
-              <div className="mt-5 space-y-3">
-                {purchaseHistory.map((purchase) => (
-                  <div
-                    key={purchase.id}
-                    className="grid gap-3 rounded-2xl border border-white/10 bg-black/40 p-4 md:grid-cols-[1.2fr_0.7fr_0.7fr_0.8fr_0.8fr_0.8fr]"
-                  >
-                    <div>
-                      <p className="font-semibold text-white">
-                        {purchase.plan_name || "Package Purchase"}
-                      </p>
-                      <p className="mt-1 text-xs text-gray-400">
-                        {formatDate(purchase.created_at)}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                        Type
-                      </p>
-                      <p className="mt-1 text-sm text-yellow-300">
-                        {getPurchaseTypeLabel(purchase.purchase_type)}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                        Sessions
-                      </p>
-                      <p className="mt-1 text-sm text-cyan-300">
-                        {purchase.session_count ?? "-"}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                        Price
-                      </p>
-                      <p className="mt-1 text-sm text-green-300">
-                        {formatMoney(purchase.price)}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                        Paid
-                      </p>
-                      <p className="mt-1 text-sm text-green-300">
-                        {formatMoney(purchase.amount_paid)}
-                      </p>
-                    </div>
-
-                    <div>
-                      <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
-                        Balance
-                      </p>
-                      <p className="mt-1 text-sm text-red-300">
-                        {formatMoney(purchase.balance_due)}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          <section className="rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-6 shadow-2xl backdrop-blur">
+          <div role="tabpanel" hidden={activeTab !== "staff"}>
+          <section
+            id="sales-person-section"
+            className="mb-6 rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-6 shadow-2xl backdrop-blur"
+          >
             <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-yellow-400">
-                  Session History
+                  Sale Person
                 </p>
-                <h2 className="mt-1 text-2xl font-semibold">Sessions</h2>
+
+                <h2 className="mt-2 text-2xl font-semibold text-white">
+                  Assigned Staff
+                </h2>
+
+                <p className="mt-2 text-sm font-normal text-gray-400">
+                  Choose from trainers and nutrition coaches. This name will
+                  show on the client table.
+                </p>
               </div>
 
-              {isAdmin ? (
-                <p className="max-w-xl text-sm leading-6 text-gray-400">
-                  Admin can edit date, staff, status, message, and note. All statuses are shown here so corrected, failed, cancelled, and reversed records remain available for audit.
+              <div className="rounded-2xl border border-yellow-400/20 bg-black/40 px-4 py-3">
+                <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+                  Current
                 </p>
-              ) : null}
+                <p className="mt-1 text-sm font-semibold text-yellow-300">
+                  {selectedSalesPerson?.full_name || "Not assigned"}
+                </p>
+              </div>
             </div>
 
-            <SessionHistoryFilterBar
-              filters={history.filters}
-              onChange={history.setFilters}
-              onClear={history.clearFilters}
-              staffOptions={trainerOptions.map((staff) => ({
-                id: staff.id,
-                name: staff.full_name || "Unknown staff",
-              }))}
-            />
-            <SessionHistorySummary
-              loaded={sessionHistory.length}
-              total={history.total}
-              loading={history.loading}
-            />
+            <form
+              onSubmit={saveSalesPerson}
+              className="mt-5 grid gap-4 md:grid-cols-[1fr_auto]"
+            >
+              <select
+                value={selectedSalesPersonId}
+                onChange={(event) =>
+                  setSelectedSalesPersonId(event.target.value)
+                }
+                disabled={!allowBasicInfoEdit}
+                className="w-full rounded-2xl border border-yellow-500/30 bg-white px-4 py-3 text-sm font-normal text-black outline-none focus:border-yellow-400 disabled:opacity-70"
+              >
+                <option value="">No sale person</option>
 
-            {history.loading && sessionHistory.length === 0 ? (
-              <p className="mt-3 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm font-normal text-gray-400">
-                Loading session history...
-              </p>
-            ) : sessionHistory.length === 0 ? (
-              <p className="mt-3 rounded-2xl border border-white/10 bg-black/40 p-4 text-sm font-normal text-gray-400">
-                {history.error
-                  ? "Session history could not be loaded."
-                  : history.total === 0 && history.filters.sessionType === "all" && !history.filters.year && !history.filters.startDate && !history.filters.endDate && !history.filters.staffId && !history.filters.status
-                    ? "No session history yet."
-                    : "No sessions match the selected filters."}
-              </p>
-            ) : (
-              <div className="mt-5 space-y-3">
-                {sessionHistory.map((log) => {
-                  const isEditing = editingSessionId === log.id;
+                {salesPeople.map((person) => (
+                  <option key={person.id} value={person.id}>
+                    {person.full_name || "Unnamed Staff"}{" "}
+                    {person.role === "nutrition_coach"
+                      ? "(Nutrition Coach)"
+                      : "(Trainer)"}
+                  </option>
+                ))}
+              </select>
 
-                  return (
-                    <div
-                      key={log.id}
-                      className={`rounded-2xl border p-4 ${
-                        isEditing
-                          ? "border-cyan-400/50 bg-cyan-400/10"
-                          : "border-white/10 bg-black/40"
-                      }`}
-                    >
-                      {isEditing ? (
-                        <div>
-                          <div className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-                            <h3 className="text-lg font-semibold text-cyan-300">
-                              Edit Session
-                            </h3>
-                            <p className="text-xs text-gray-400">Session ID: {log.id}</p>
-                          </div>
-
-                          <div className="mt-4 grid gap-4 md:grid-cols-2">
-                            <label>
-                              <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-300">
-                                Date & Time
-                              </span>
-                              <input
-                                type="datetime-local"
-                                value={editSessionDateTime}
-                                onChange={(event) =>
-                                  setEditSessionDateTime(event.target.value)
-                                }
-                                className="w-full rounded-2xl border border-cyan-400/40 bg-black/70 px-4 py-3 text-sm text-white outline-none focus:border-cyan-300"
-                              />
-                            </label>
-
-                            <label>
-                              <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-300">
-                                Trainer / Nutrition Coach
-                              </span>
-                              <select
-                                value={editSessionTrainerId}
-                                onChange={(event) =>
-                                  setEditSessionTrainerId(event.target.value)
-                                }
-                                className="w-full rounded-2xl border border-cyan-400/40 bg-white px-4 py-3 text-sm text-black outline-none focus:border-cyan-300"
-                              >
-                                <option value="">Admin / Manual</option>
-                                {salesPeople.map((person) => (
-                                  <option key={person.id} value={person.id}>
-                                    {person.full_name || "Unnamed Staff"}
-                                    {person.role === "nutrition_coach"
-                                      ? " (Nutrition Coach)"
-                                      : " (Trainer)"}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-
-                            <label>
-                              <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-300">
-                                Status
-                              </span>
-                              <select
-                                value={editSessionStatus}
-                                onChange={(event) =>
-                                  setEditSessionStatus(event.target.value)
-                                }
-                                className="w-full rounded-2xl border border-cyan-400/40 bg-white px-4 py-3 text-sm text-black outline-none focus:border-cyan-300"
-                              >
-                                <option value="success">Completed</option>
-                                <option value="reversed">Reverse Duplicate</option>
-                                <option value="cancelled">Cancelled</option>
-                                <option value="failed">Failed</option>
-                              </select>
-                            </label>
-
-                            <label>
-                              <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-300">
-                                Message
-                              </span>
-                              <input
-                                value={editSessionMessage}
-                                onChange={(event) =>
-                                  setEditSessionMessage(event.target.value)
-                                }
-                                className="w-full rounded-2xl border border-cyan-400/40 bg-black/70 px-4 py-3 text-sm text-white outline-none focus:border-cyan-300"
-                                placeholder="Optional system message"
-                              />
-                            </label>
-                          </div>
-
-                          <label className="mt-4 block">
-                            <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-300">
-                              Session Note
-                            </span>
-                            <textarea
-                              value={editSessionNote}
-                              onChange={(event) =>
-                                setEditSessionNote(event.target.value)
-                              }
-                              className="min-h-28 w-full rounded-2xl border border-cyan-400/40 bg-black/70 px-4 py-3 text-sm leading-6 text-white outline-none focus:border-cyan-300"
-                              placeholder="Optional trainer note"
-                            />
-                          </label>
-
-                          <div className="mt-4 flex flex-col gap-3 sm:flex-row">
-                            <button
-                              type="button"
-                              onClick={() => saveSessionHistoryEdit(log)}
-                              disabled={savingSessionHistoryId === log.id}
-                              className="rounded-2xl bg-cyan-400 px-5 py-3 text-sm font-semibold uppercase text-black transition hover:bg-cyan-300 disabled:opacity-60"
-                            >
-                              {savingSessionHistoryId === log.id
-                                ? "Saving..."
-                                : "Save Session"}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={cancelEditSessionHistory}
-                              disabled={savingSessionHistoryId === log.id}
-                              className="rounded-2xl border border-white/20 px-5 py-3 text-sm font-semibold uppercase text-white transition hover:bg-white/10 disabled:opacity-60"
-                            >
-                              Cancel
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <>
-                          <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-                            <div>
-                              <span
-                                className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide ${getStatusClass(
-                                  log.status,
-                                )}`}
-                              >
-                                {log.status === "success" ? "Completed" : log.status}
-                              </span>
-                              <span className={`ml-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold uppercase ${
-                                (log.session_type || "training") === "nutrition_follow_up"
-                                  ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
-                                  : "border-yellow-400/30 bg-yellow-400/10 text-yellow-300"
-                              }`}>
-                                {(log.session_type || "training") === "nutrition_follow_up"
-                                  ? "Nutrition Follow-up"
-                                  : "Training"}
-                              </span>
-
-                              <p className="mt-2 text-sm text-gray-400">
-                                Staff: {log.trainer_name}
-                              </p>
-                            </div>
-
-                            <div className="flex flex-col items-start gap-3 md:items-end">
-                              <p className="text-sm text-gray-400">
-                                {formatDateTime(log.created_at)}
-                              </p>
-
-                              {isAdmin ? (
-                                <button
-                                  type="button"
-                                  onClick={() => startEditSessionHistory(log)}
-                                  className="rounded-xl border border-cyan-400 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-cyan-300 transition hover:bg-cyan-400 hover:text-black"
-                                >
-                                  Edit Session
-                                </button>
-                              ) : null}
-                            </div>
-                          </div>
-
-                          <p className="mt-3 text-sm text-gray-300">
-                            Remaining After: {" "}
-                            <span className="font-semibold text-yellow-400">
-                              {log.remaining_after ?? "-"}
-                            </span>
-                          </p>
-
-                          {log.message ? (
-                            <p className="mt-2 text-sm text-gray-400">
-                              {log.message}
-                            </p>
-                          ) : null}
-
-                          {sessionText(log) ? (
-                            <div className="mt-3 rounded-2xl border border-yellow-400/20 bg-yellow-400/10 p-3">
-                              <p className="text-xs font-semibold uppercase tracking-widest text-yellow-400">
-                                Session Note
-                              </p>
-                              <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-yellow-100">
-                                {sessionText(log)}
-                              </p>
-                            </div>
-                          ) : null}
-                        </>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            <SessionHistoryFooter
-              loaded={sessionHistory.length}
-              total={history.total}
-              loadingMore={history.loadingMore}
-              error={history.error}
-              onLoadMore={history.loadMore}
-              onLoadAll={history.loadAll}
-              onRetry={() => void history.reload(true)}
-            />
+              {allowBasicInfoEdit && (
+                <button
+                  type="submit"
+                  disabled={savingSalesPerson}
+                  className="rounded-2xl bg-yellow-400 px-5 py-3 text-sm font-semibold uppercase text-black transition hover:bg-yellow-300 disabled:opacity-60"
+                >
+                  {savingSalesPerson ? "Saving..." : "Save Sale Person"}
+                </button>
+              )}
+            </form>
           </section>
+
+          <section
+            id="staff-assignment-section"
+            className="mb-6 rounded-[2rem] border border-purple-500/30 bg-purple-500/10 p-6 shadow-2xl backdrop-blur"
+          >
+            <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-purple-300">
+                  Staff Assignment
+                </p>
+
+                <h2 className="mt-2 text-2xl font-semibold text-white">
+                  Assign Personal Trainer & Nutrition Coach
+                </h2>
+
+                <p className="mt-2 text-sm font-normal text-gray-300">
+                  This controls who is responsible for training and nutrition
+                  support. Staff will see these names in Client Management.
+                </p>
+              </div>
+
+              <div className="grid gap-3 md:grid-cols-2">
+                <div className="rounded-2xl border border-purple-400/20 bg-black/40 px-4 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+                    Current PT
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-purple-300">
+                    {selectedTrainer?.full_name || "Not assigned"}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-green-400/20 bg-black/40 px-4 py-3">
+                  <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">
+                    Current NC
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-green-300">
+                    {selectedNutritionCoach?.full_name || "Not assigned"}
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <form
+              onSubmit={saveStaffAssignment}
+              className="mt-5 grid gap-4 md:grid-cols-2"
+            >
+              <label>
+                <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-purple-300">
+                  Personal Trainer
+                </span>
+
+                <select
+                  value={selectedTrainerId}
+                  onChange={(event) => setSelectedTrainerId(event.target.value)}
+                  disabled={!allowBasicInfoEdit}
+                  className="w-full rounded-2xl border border-purple-400 bg-white px-4 py-3 text-sm font-normal text-black outline-none focus:border-purple-300 disabled:opacity-70"
+                >
+                  <option value="">No personal trainer</option>
+
+                  {trainerOptions.map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {person.full_name || "Unnamed Trainer"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label>
+                <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-green-300">
+                  Nutrition Coach
+                </span>
+
+                <select
+                  value={selectedNutritionCoachId}
+                  onChange={(event) =>
+                    setSelectedNutritionCoachId(event.target.value)
+                  }
+                  disabled={!allowBasicInfoEdit}
+                  className="w-full rounded-2xl border border-green-400 bg-white px-4 py-3 text-sm font-normal text-black outline-none focus:border-green-300 disabled:opacity-70"
+                >
+                  <option value="">No nutrition coach</option>
+
+                  {nutritionCoachOptions.map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {person.full_name || "Unnamed Nutrition Coach"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {allowBasicInfoEdit && (
+                <div className="md:col-span-2">
+                  <button
+                    type="submit"
+                    disabled={savingStaffAssignment}
+                    className="rounded-2xl bg-purple-400 px-5 py-3 text-sm font-semibold uppercase text-black transition hover:bg-purple-300 disabled:opacity-60"
+                  >
+                    {savingStaffAssignment
+                      ? "Saving..."
+                      : "Save PT / NC Assignment"}
+                  </button>
+                </div>
+              )}
+            </form>
+          </section>
+
+          </div>
+
         </div>
       </div>
     </main>
