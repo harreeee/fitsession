@@ -1,6 +1,7 @@
 "use client";
 
 import AccountSelect from "../../../../components/AccountSelect";
+import DateQuickPicks from "../../../../components/DateQuickPicks";
 import { SessionHistoryFilterBar, SessionHistoryFooter, SessionHistorySummary } from "../../../../components/SessionHistoryControls";
 import { useSessionHistory } from "../../../../lib/useSessionHistory";
 import { useCadAccounts } from "../../../../lib/useFinanceAccounts";
@@ -378,7 +379,7 @@ function AdminClientDetailPageContent() {
   const [renewAccountId, setRenewAccountId] = useState("");
   const [debtPayAccounts, setDebtPayAccounts] = useState<Record<string, string>>({});
   const [debtFixAccountId, setDebtFixAccountId] = useState("");
-  const [packageStartDate, setPackageStartDate] = useState("");
+  const [packageStartDate, setPackageStartDate] = useState(() => getTodayInputDate());
   const [packageExpireDate, setPackageExpireDate] = useState("");
 
   const [uploadedPurchaseType, setUploadedPurchaseType] = useState("");
@@ -562,7 +563,7 @@ function AdminClientDetailPageContent() {
     setPackageTotalSessions("");
     setPackageValue("");
     setPackageAmountPaid("");
-    setPackageStartDate("");
+    setPackageStartDate(getTodayInputDate());
     setPackageExpireDate("");
     setUploadedPurchaseType(latestPurchase?.purchase_type || "");
     setRenewPackageMode(action === "renew");
@@ -2136,6 +2137,12 @@ function AdminClientDetailPageContent() {
                       disabled={!allowPackageEdit}
                       className="w-full rounded-2xl border border-yellow-500/30 bg-black/60 px-4 py-3 text-sm font-normal text-white outline-none focus:border-yellow-400 disabled:opacity-70"
                     />
+                    <DateQuickPicks
+                      kind="start"
+                      startDate={packageStartDate}
+                      onPick={setPackageStartDate}
+                      disabled={!allowPackageEdit}
+                    />
                   </label>
 
                   <label>
@@ -2145,11 +2152,18 @@ function AdminClientDetailPageContent() {
                     <input
                       type="date"
                       value={packageExpireDate}
+                      min={packageStartDate || undefined}
                       onChange={(event) =>
                         setPackageExpireDate(event.target.value)
                       }
                       disabled={!allowPackageEdit}
                       className="w-full rounded-2xl border border-yellow-500/30 bg-black/60 px-4 py-3 text-sm font-normal text-white outline-none focus:border-yellow-400 disabled:opacity-70"
+                    />
+                    <DateQuickPicks
+                      kind="expiry"
+                      startDate={packageStartDate}
+                      onPick={setPackageExpireDate}
+                      disabled={!allowPackageEdit}
                     />
                   </label>
                 </div>

@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "../../../../lib/supabaseClient";
+import DateQuickPicks from "../../../../components/DateQuickPicks";
+import { businessDate } from "../../../../lib/businessTime";
 import { getCurrentUserRole } from "../../../../lib/checkUserRole";
 import {
   canAddClients,
@@ -65,7 +67,7 @@ export default function AdminNewClientPage() {
   const [totalSessions, setTotalSessions] = useState("");
   const [packageValue, setPackageValue] = useState("");
   const [amountPaid, setAmountPaid] = useState("");
-  const [startDate, setStartDate] = useState("");
+  const [startDate, setStartDate] = useState(() => businessDate());
   const [expireDate, setExpireDate] = useState("");
   const [purchaseType, setPurchaseType] = useState<"new" | "renew">("new");
   const [financeAccounts, setFinanceAccounts] = useState<
@@ -384,6 +386,7 @@ export default function AdminNewClientPage() {
                     onChange={(event) => setStartDate(event.target.value)}
                     className="w-full rounded-2xl border border-yellow-500/30 bg-black/60 px-4 py-3 text-sm text-white outline-none focus:border-yellow-400"
                   />
+                  <DateQuickPicks kind="start" startDate={startDate} onPick={setStartDate} />
                 </label>
 
                 <label>
@@ -393,9 +396,11 @@ export default function AdminNewClientPage() {
                   <input
                     type="date"
                     value={expireDate}
+                    min={startDate || undefined}
                     onChange={(event) => setExpireDate(event.target.value)}
                     className="w-full rounded-2xl border border-yellow-500/30 bg-black/60 px-4 py-3 text-sm text-white outline-none focus:border-yellow-400"
                   />
+                  <DateQuickPicks kind="expiry" startDate={startDate} onPick={setExpireDate} />
                 </label>
 
                 <label>
