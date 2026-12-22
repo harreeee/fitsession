@@ -42,29 +42,6 @@ export function getRoleDisplayName(role: AppRoleValue): string {
   }
 }
 
-export function getDashboardPathForRole(role: AppRoleValue): string {
-  switch (role) {
-    case "admin":
-      return "/admin";
-    case "manager":
-      return "/admin";
-    case "marketing_manager":
-      return "/admin/marketing";
-    case "trainer":
-      return "/trainer/scan";
-    case "nutrition_coach":
-      return "/nutrition";
-    case "client":
-      return "/client";
-    default:
-      return "/login";
-  }
-}
-
-export function getDefaultRedirectPath(role: AppRoleValue): string {
-  return getDashboardPathForRole(role);
-}
-
 /**
  * Basic role checks
  */

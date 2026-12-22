@@ -43,3 +43,7 @@ next-env.d.ts
 # android signing keys
 *.jks
 *.keystore
+
+# IDE and local tooling
+.idea/
+tests/node_modules/
