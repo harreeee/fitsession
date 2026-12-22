@@ -107,8 +107,14 @@ const CLIENT_SOURCE_OPTIONS = [
   { value: "other", label: "Other" },
 ];
 
+// 8 characters from an alphabet without look-alikes (no 0/O, 1/I/L):
+// 31^8 ≈ 8.5e11 combinations, generated with a cryptographic RNG.
+const ACTIVATION_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+
 function generateActivationCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  const bytes = new Uint32Array(8);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (value) => ACTIVATION_CODE_ALPHABET[value % ACTIVATION_CODE_ALPHABET.length]).join("");
 }
 
 function formatDate(value: string | null | undefined) {
