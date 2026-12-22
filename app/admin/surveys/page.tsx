@@ -24,6 +24,9 @@ type SurveyRow = {
   q4_score: number;
   q4_options: string[];
   q5_text: string | null;
+  wants_contact: boolean;
+  safety_concern: boolean;
+  trainer_visible: boolean;
   submitted_at: string;
   clients: { full_name: string | null; client_code: string | null } | { full_name: string | null; client_code: string | null }[] | null;
 };
@@ -45,12 +48,24 @@ type FlagRow = {
   trainer_id: string | null;
   is_anonymous: boolean;
   reasons: string[];
-  status: "open" | "resolved";
+  status: FlagStatus;
+  assigned_to: string | null;
+  assigned_at: string | null;
+  started_at: string | null;
   resolution_note: string | null;
   resolved_at: string | null;
   notified_at: string | null;
   created_at: string;
   clients: SurveyRow["clients"];
+};
+
+type FlagStatus = "new" | "assigned" | "in_progress" | "resolved";
+
+const FLAG_STATUS_LABELS: Record<FlagStatus, string> = {
+  new: "Mới",
+  assigned: "Đã giao",
+  in_progress: "Đang xử lý",
+  resolved: "Đã xử lý",
 };
 
 type Person = { id: string; full_name: string | null; email: string | null; role: string | null };
@@ -96,6 +111,7 @@ export default function AdminSurveysPage() {
   const [people, setPeople] = useState<Person[]>([]);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [savingFlag, setSavingFlag] = useState("");
+  const [assignees, setAssignees] = useState<Record<string, string>>({});
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -105,7 +121,7 @@ export default function AdminSurveysPage() {
     const [surveyResult, anonymousResult, flagResult, peopleResult] = await Promise.all([
       supabase
         .from("client_surveys")
-        .select("id, client_id, trainer_id, nutrition_coach_id, q1q3_anonymous, q1_rating, q1_options, q2_rating, q2_options, q3_rating, q3_options, q4_score, q4_options, q5_text, submitted_at, clients(full_name, client_code)")
+        .select("id, client_id, trainer_id, nutrition_coach_id, q1q3_anonymous, q1_rating, q1_options, q2_rating, q2_options, q3_rating, q3_options, q4_score, q4_options, q5_text, wants_contact, safety_concern, trainer_visible, submitted_at, clients(full_name, client_code)")
         .gte("submitted_at", since)
         .order("submitted_at", { ascending: false })
         .limit(1000),
@@ -116,7 +132,7 @@ export default function AdminSurveysPage() {
         .limit(1000),
       supabase
         .from("survey_red_flags")
-        .select("id, survey_id, client_id, trainer_id, is_anonymous, reasons, status, resolution_note, resolved_at, notified_at, created_at, clients(full_name, client_code)")
+        .select("id, survey_id, client_id, trainer_id, is_anonymous, reasons, status, assigned_to, assigned_at, started_at, resolution_note, resolved_at, notified_at, created_at, clients(full_name, client_code)")
         .order("status", { ascending: true })
         .order("created_at", { ascending: false })
         .limit(200),
@@ -128,7 +144,7 @@ export default function AdminSurveysPage() {
 
     const firstError = [surveyResult.error, anonymousResult.error, flagResult.error, peopleResult.error].find(Boolean);
     if (firstError) {
-      setMessage(`${firstError.message}. Hãy chạy migration 20261207120000_client_surveys.sql trước.`);
+      setMessage(`${firstError.message}. Hãy chạy migration 20261222130000_survey_checkin_cycle.sql trước.`);
       setLoading(false);
       return;
     }
@@ -220,8 +236,33 @@ export default function AdminSurveysPage() {
     }));
   }, [surveys]);
 
-  const openFlags = flags.filter((flag) => flag.status === "open");
+  const openFlags = flags.filter((flag) => flag.status !== "resolved");
+  const staffPeople = people.filter((person) => person.role !== "client");
   const feedback = surveys.filter((row) => row.q5_text);
+
+  async function runFlagAction(flag: FlagRow, action: "assign" | "start") {
+    setSavingFlag(flag.id);
+    const { error } =
+      action === "assign"
+        ? await supabase.rpc("assign_survey_red_flag", { p_flag_id: flag.id, p_assignee: assignees[flag.id] || flag.assigned_to || "" })
+        : await supabase.rpc("start_survey_red_flag", { p_flag_id: flag.id });
+    setSavingFlag("");
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+    setMessage(action === "assign" ? "Đã giao người xử lý." : "Đã chuyển sang Đang xử lý.");
+    await fetchData();
+  }
+
+  async function toggleTrainerVisible(row: SurveyRow) {
+    const { error } = await supabase.rpc("set_survey_trainer_visibility", { p_survey_id: row.id, p_visible: !row.trainer_visible });
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
+    await fetchData();
+  }
 
   async function resolveFlag(flag: FlagRow) {
     const note = (notes[flag.id] || "").trim();
@@ -236,7 +277,7 @@ export default function AdminSurveysPage() {
       setMessage(error.message);
       return;
     }
-    setMessage("Đã đóng cờ đỏ.");
+    setMessage("Đã đánh dấu đã xử lý.");
     await fetchData();
   }
 
@@ -288,11 +329,12 @@ export default function AdminSurveysPage() {
             {flags.map((flag) => {
               const client = clientOf(flag.clients);
               return (
-                <div key={flag.id} className={`rounded-3xl border p-5 ${flag.status === "open" ? "border-rose-400/40 bg-rose-400/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
+                <div key={flag.id} className={`rounded-3xl border p-5 ${flag.status !== "resolved" ? "border-rose-400/40 bg-rose-400/[0.06]" : "border-white/10 bg-white/[0.03]"}`}>
                   <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                     <div>
                       <div className="flex flex-wrap items-center gap-2 text-xs">
-                        <span className={`rounded-full px-2 py-0.5 font-semibold uppercase ${flag.status === "open" ? "bg-rose-400 text-black" : "bg-zinc-700 text-zinc-200"}`}>{flag.status === "open" ? "Cần xử lý" : "Đã xử lý"}</span>
+                        <span className={`rounded-full px-2 py-0.5 font-semibold uppercase ${flag.status === "new" ? "bg-rose-400 text-black" : flag.status === "resolved" ? "bg-zinc-700 text-zinc-200" : "bg-amber-300 text-black"}`}>{FLAG_STATUS_LABELS[flag.status] || flag.status}</span>
+                        {flag.assigned_to ? <span className="text-zinc-400">· phụ trách: {nameOf(flag.assigned_to)}</span> : null}
                         <span className="text-zinc-500">{formatDateTime(flag.created_at)}</span>
                         <span className="text-zinc-500">{flag.notified_at ? "· đã gửi email" : "· chưa gửi email"}</span>
                       </div>
@@ -306,8 +348,19 @@ export default function AdminSurveysPage() {
                       </ul>
                       {flag.resolution_note ? <p className="mt-3 text-sm text-emerald-300">Đã xử lý: {flag.resolution_note}</p> : null}
                     </div>
-                    {flag.status === "open" ? (
+                    {flag.status !== "resolved" ? (
                       <div className="grid w-full gap-2 md:w-80">
+                        <div className="flex gap-2">
+                          <label className="sr-only" htmlFor={`assignee-${flag.id}`}>Người xử lý</label>
+                          <select id={`assignee-${flag.id}`} value={assignees[flag.id] || flag.assigned_to || ""} onChange={(event) => setAssignees((current) => ({ ...current, [flag.id]: event.target.value }))} className="min-h-11 flex-1 rounded-xl border border-white/15 bg-black px-3 text-sm">
+                            <option value="">Chọn người xử lý</option>
+                            {staffPeople.map((person) => <option key={person.id} value={person.id}>{person.full_name || person.email}</option>)}
+                          </select>
+                          <button type="button" disabled={savingFlag === flag.id || !(assignees[flag.id] || flag.assigned_to)} onClick={() => void runFlagAction(flag, "assign")} className="min-h-11 rounded-xl border border-white/15 px-3 text-sm text-zinc-200 hover:border-yellow-400 disabled:opacity-50">Giao</button>
+                        </div>
+                        {flag.status === "new" || flag.status === "assigned" ? (
+                          <button type="button" disabled={savingFlag === flag.id} onClick={() => void runFlagAction(flag, "start")} className="min-h-11 rounded-xl border border-amber-300/50 text-sm text-amber-200 hover:bg-amber-300/10 disabled:opacity-50">Bắt đầu xử lý</button>
+                        ) : null}
                         <label className="sr-only" htmlFor={`note-${flag.id}`}>Ghi chú xử lý</label>
                         <textarea id={`note-${flag.id}`} value={notes[flag.id] || ""} onChange={(event) => setNotes((current) => ({ ...current, [flag.id]: event.target.value }))} placeholder="Đã gọi khách lúc..., kết quả..." className="min-h-20 rounded-xl border border-white/15 bg-black px-3 py-2 text-sm outline-none focus:border-yellow-400" />
                         <button type="button" disabled={savingFlag === flag.id} onClick={() => void resolveFlag(flag)} className="min-h-11 rounded-xl bg-yellow-400 text-sm font-semibold text-black disabled:opacity-50">Đánh dấu đã xử lý</button>
@@ -373,7 +426,16 @@ export default function AdminSurveysPage() {
               const client = clientOf(row.clients);
               return (
                 <div key={row.id} className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
+                  <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
                   <p className="text-base leading-7">“{row.q5_text}”</p>
+                  <button type="button" onClick={() => void toggleTrainerVisible(row)} aria-pressed={row.trainer_visible} className={`min-h-10 shrink-0 rounded-xl px-3 text-xs font-semibold ${row.trainer_visible ? "bg-emerald-400 text-black" : "border border-white/15 text-zinc-300 hover:border-yellow-400"}`}>{row.trainer_visible ? "HLV đang xem được" : "Cho HLV xem"}</button>
+                  </div>
+                  {row.wants_contact || row.safety_concern ? (
+                    <p className="mt-2 flex gap-2 text-xs">
+                      {row.wants_contact ? <span className="rounded-full bg-sky-400/15 px-2 py-0.5 text-sky-200">Muốn quản lý liên hệ</span> : null}
+                      {row.safety_concern ? <span className="rounded-full bg-rose-400/15 px-2 py-0.5 text-rose-200">Vấn đề an toàn</span> : null}
+                    </p>
+                  ) : null}
                   <p className="mt-2 text-xs text-zinc-500">
                     {client?.full_name || "Khách hàng"} · HLV {nameOf(row.trainer_id)} · câu 4: {row.q4_score}/10 · {formatDateTime(row.submitted_at)}
                   </p>

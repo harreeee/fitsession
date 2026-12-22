@@ -108,4 +108,8 @@ export const RED_FLAG_LABELS: Record<string, string> = {
   personal_phone: "HLV dùng điện thoại việc riêng",
   impolite: "Giao tiếp chưa lịch sự",
   q5_keyword: "Câu 5 có từ khóa rời bỏ (không thoải mái / bỏ buổi / hủy gói)",
+  q5_safety_keyword: "Câu 5 có từ khóa an toàn (đau / chấn thương / nguy hiểm)",
+  contact_request: "Khách muốn quản lý liên hệ",
+  safety_concern: "Khách báo vấn đề an toàn",
+  repeated_low: "HLV bị chấm thấp lặp lại (2+ lần trong 30 ngày)",
 };

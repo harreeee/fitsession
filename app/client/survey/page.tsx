@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { formatBusinessDate } from "@/lib/businessTime";
 import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import {
@@ -19,6 +20,17 @@ import {
   type SurveyLanguage,
   type SurveyOption,
 } from "@/lib/clientSurvey";
+
+type SurveyHistoryItem = {
+  id: string;
+  submitted_at: string;
+  trainer_name: string | null;
+  anonymous: boolean;
+  q1_rating: number | null;
+  q2_rating: number;
+  q4_score: number;
+  q5_text: string | null;
+};
 
 type SurveyStatus = {
   eligible: boolean;
@@ -49,12 +61,16 @@ const UI = {
     invite: "Mời bạn đi cùng",
     google: "Chia sẻ lên Google",
     q5Placeholder: "Ví dụ: muốn HLV gửi thực đơn mẫu cho tuần tới",
+    wantsContact: "Tôi muốn quản lý FxA liên hệ với tôi",
+    safetyConcern: "Tôi có lo ngại về an toàn hoặc chấn thương",
+    history: "Các lần đánh giá trước",
     question: "Câu",
     of: "/",
     notEligible: {
       monthly_limit: "Bạn đã làm đủ 2 khảo sát trong tháng này. Hẹn bạn tháng sau nhé 💛",
       recently_submitted: "Bạn vừa làm khảo sát gần đây. Cảm ơn bạn 💛",
       no_recent_session: "Khảo sát sẽ mở sau khi bạn có buổi tập trong tuần.",
+      not_due_yet: "Lần đánh giá tiếp theo sẽ mở sau 2 tuần tập (khoảng 6 buổi). Cảm ơn bạn 💛",
       no_trainer: "Bạn chưa được gán HLV nên chưa làm khảo sát được.",
     } as Record<string, string>,
     home: "Về trang chính",
@@ -81,12 +97,16 @@ const UI = {
     invite: "Invite a friend",
     google: "Share on Google",
     q5Placeholder: "e.g. a sample meal plan for next week",
+    wantsContact: "I would like FxA management to contact me",
+    safetyConcern: "I have a safety or injury concern",
+    history: "Previous check-ins",
     question: "Question",
     of: "/",
     notEligible: {
       monthly_limit: "You have completed 2 surveys this month. See you next month 💛",
       recently_submitted: "You completed a survey recently. Thank you 💛",
       no_recent_session: "The survey opens after you have a session this week.",
+      not_due_yet: "Your next check-in opens after 2 weeks of training (about 6 sessions). Thank you 💛",
       no_trainer: "You do not have a coach assigned yet.",
     } as Record<string, string>,
     home: "Back to home",
@@ -225,6 +245,9 @@ export default function ClientSurveyPage() {
   const [q4, setQ4] = useState<number | null>(null);
   const [q4Opts, setQ4Opts] = useState<string[]>([]);
   const [q5, setQ5] = useState("");
+  const [history, setHistory] = useState<SurveyHistoryItem[]>([]);
+  const [wantsContact, setWantsContact] = useState(false);
+  const [safetyConcern, setSafetyConcern] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -254,6 +277,8 @@ export default function ClientSurveyPage() {
       } else {
         setStatus(data as SurveyStatus);
       }
+      const { data: historyData } = await supabase.rpc("get_my_survey_history");
+      setHistory(Array.isArray(historyData) ? (historyData as SurveyHistoryItem[]) : []);
       setLoading(false);
     }
     void load();
@@ -288,6 +313,8 @@ export default function ClientSurveyPage() {
       p_q4_options: q4 > 6 ? [] : q4Opts,
       p_q5_text: q5.trim() || null,
       p_language: language,
+      p_wants_contact: wantsContact,
+      p_safety_concern: safetyConcern,
     });
     setSending(false);
 
@@ -400,6 +427,25 @@ export default function ClientSurveyPage() {
             <p className="mt-4 text-zinc-500">
               {t.points}: <span className="font-semibold text-yellow-300">{status.points_balance}</span>
             </p>
+            {history.length > 0 ? (
+              <section className="mt-6 border-t border-white/10 pt-4">
+                <h2 className="text-sm font-semibold text-white">{t.history}</h2>
+                <ul className="mt-3 space-y-2">
+                  {history.map((item) => (
+                    <li key={item.id} className="rounded-2xl bg-black/40 p-3">
+                      <div className="flex justify-between gap-2 text-xs text-zinc-400">
+                        <span>{formatBusinessDate(item.submitted_at)}</span>
+                        <span>{item.trainer_name || ""}</span>
+                      </div>
+                      <p className="mt-1 text-sm text-zinc-200">
+                        {item.anonymous ? t.anonymousBadge : `${item.q1_rating ?? "–"}★`} · {item.q2_rating}★ · {item.q4_score}/10
+                      </p>
+                      {item.q5_text ? <p className="mt-1 text-sm text-zinc-400">“{item.q5_text}”</p> : null}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
           </div>
         ) : step === 0 ? (
           <section className="mt-12 flex flex-1 flex-col">
@@ -469,6 +515,14 @@ export default function ClientSurveyPage() {
                 <>
                   <label htmlFor="q5" className="text-sm text-zinc-400">{t.optional}</label>
                   <textarea id="q5" value={q5} onChange={(event) => setQ5(event.target.value.slice(0, 500))} placeholder={t.q5Placeholder} rows={4} className="mt-2 w-full rounded-2xl border border-white/15 bg-black px-4 py-3 text-base text-white outline-none placeholder:text-zinc-600 focus:border-yellow-400" />
+                  <label className="mt-4 flex min-h-11 items-center gap-3 text-sm text-zinc-200">
+                    <input type="checkbox" checked={wantsContact} onChange={(event) => setWantsContact(event.target.checked)} className="h-5 w-5 accent-yellow-400" />
+                    {t.wantsContact}
+                  </label>
+                  <label className="flex min-h-11 items-center gap-3 text-sm text-zinc-200">
+                    <input type="checkbox" checked={safetyConcern} onChange={(event) => setSafetyConcern(event.target.checked)} className="h-5 w-5 accent-yellow-400" />
+                    {t.safetyConcern}
+                  </label>
                   <p className="mt-1 text-right text-[11px] text-zinc-600">{q5.length}/500</p>
                 </>
               ) : null}

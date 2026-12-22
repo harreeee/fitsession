@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { staffFetch } from "@/lib/staffFetch";
 import type { StaffAccessSnapshot } from "@/lib/staffAccess";
+import MyFeedbackCard from "@/components/MyFeedbackCard";
 
 const card = "rounded-3xl border border-white/10 bg-white/[0.06] p-5 transition hover:border-yellow-400/40";
 
@@ -92,6 +93,10 @@ export default function StaffToolsPage() {
                   <h2 className="text-2xl font-black">My Schedule</h2>
                   <p className="mt-2 text-sm text-gray-400">Manage your availability and your own bookings.</p>
                 </Link>
+              ) : null}
+
+              {(access.role === "trainer" || access.role === "nutrition_coach") ? (
+                <MyFeedbackCard className={card} />
               ) : null}
 
               {(access.role === "trainer" || access.role === "nutrition_coach") ? (
