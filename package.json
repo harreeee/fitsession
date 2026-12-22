@@ -11,17 +11,16 @@
     "android": "npm run cap:sync && npx cap open android",
     "ios": "npm run cap:sync && npx cap open ios",
     "test:repair": "node --test tests/*.test.cjs",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:setup": "npm ci --prefix tests --no-audit --no-fund"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.115.0",
     "@capacitor/android": "^8.7.2",
     "@capacitor/core": "^8.7.2",
     "@capacitor/ios": "^8.7.2",
     "@supabase/supabase-js": "^2.108.1",
     "html5-qrcode": "^2.3.8",
     "next": "16.5.3",
-    "openai": "^7.4.0",
     "qrcode": "^1.5.4",
     "react": "19.2.4",
     "react-dom": "19.2.4",
