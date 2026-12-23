@@ -197,7 +197,10 @@ export default function ClientWorkoutsPage() {
               ))}
             </ul>
 
-            <h2 className="mt-8 text-lg font-semibold">{t("workout.history")}</h2>
+            <div className="mt-8 flex items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold">{t("workout.history")}</h2>
+              <Link href="/client/history" className="text-sm font-semibold text-yellow-300">{t("workout.trainingHistory")} →</Link>
+            </div>
             <div className="mt-3">
               <WorkoutHistory sessions={sessions} titles={titles} names={names} />
             </div>

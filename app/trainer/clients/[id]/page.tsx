@@ -555,6 +555,12 @@ export default function TrainerClientDetailPage() {
                 >
                   Workouts / Giáo án →
                 </Link>
+                <Link
+                  href={`/coaching/clients/${client.id}/progress`}
+                  className="ml-2 mt-3 inline-flex min-h-11 items-center rounded-xl border border-white/15 px-4 text-sm font-bold text-white hover:border-yellow-400"
+                >
+                  Progress / Tiến trình →
+                </Link>
 
                 <div className="mt-3 flex flex-wrap gap-2">
                   <span className="rounded-full border border-yellow-400/25 bg-yellow-400/10 px-3 py-1 text-xs font-normal text-yellow-300">

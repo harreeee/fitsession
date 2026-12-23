@@ -13,9 +13,9 @@ type NavItem = { href: string; label: MessageKey; icon: string; match: (path: st
 
 const NAV: NavItem[] = [
   { href: "/client", label: "nav.home", icon: "M3.75 10.5 12 3.75l8.25 6.75v8.25a1.5 1.5 0 0 1-1.5 1.5h-13.5a1.5 1.5 0 0 1-1.5-1.5V10.5Z", match: (p, tab) => p === "/client" && tab !== "account" },
-  { href: "/client/workouts", label: "nav.training", icon: "M4 9v6M8 7v10M16 7v10M20 9v6M8 12h8", match: (p) => p.startsWith("/client/workouts") },
+  { href: "/client/workouts", label: "nav.training", icon: "M4 9v6M8 7v10M16 7v10M20 9v6M8 12h8", match: (p) => p.startsWith("/client/workouts") || p.startsWith("/client/history") },
+  { href: "/client/progress", label: "nav.progress", icon: "M4 19h16M6 15l4-5 3 3 5-7", match: (p) => p.startsWith("/client/progress") },
   { href: "/client/book", label: "nav.book", icon: "M6.75 3.75v3M17.25 3.75v3M4.5 8.25h15M5.25 5.25h13.5A1.5 1.5 0 0 1 20.25 6.75v12a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5v-12a1.5 1.5 0 0 1 1.5-1.5Z", match: (p) => p.startsWith("/client/book") },
-  { href: "/client/history", label: "nav.history", icon: "M4.5 12a7.5 7.5 0 1 0 2.2-5.3L4.5 9M4.5 4.5V9H9M12 7.5V12l3 2", match: (p) => p.startsWith("/client/history") },
   { href: "/client?tab=account", label: "nav.account", icon: "M12 11.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5ZM5 20c.7-4.1 3.1-6.15 7-6.15S18.3 15.9 19 20", match: (p, tab) => (p === "/client" && tab === "account") || p.startsWith("/client/membership") },
 ];
 

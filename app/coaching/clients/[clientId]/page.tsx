@@ -194,7 +194,10 @@ export default function ClientWorkoutsPage() {
         ) : (
           <TrainerNav active="Library" />
         )}
-        <h1 className="text-2xl font-semibold">{t("workout.clientWorkouts", { name: clientName || t("common.client") })}</h1>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h1 className="text-2xl font-semibold">{t("workout.clientWorkouts", { name: clientName || t("common.client") })}</h1>
+          <Link href={`/coaching/clients/${clientId}/progress`} className="text-sm font-semibold text-yellow-300">{t("progress.openProgress")} →</Link>
+        </div>
 
         {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
         {message ? <p role="status" className="mt-4 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}
