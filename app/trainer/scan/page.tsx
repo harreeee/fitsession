@@ -343,7 +343,10 @@ export default function TrainerScanPage() {
   const [result, setResult] = useState<ScanResult>({ type: "", message: "" });
   const [scannerStarted, setScannerStarted] = useState(false);
   const [cameraOpening, setCameraOpening] = useState(false);
-  const [activeMobileTab, setActiveMobileTab] = useState<MobileTab>("home");
+  // ?tab=scan opens the scanner directly (used after a workout is recorded).
+  const [activeMobileTab, setActiveMobileTab] = useState<MobileTab>(() =>
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "scan" ? "scan" : "home",
+  );
 
   const [trainerId, setTrainerId] = useState<string | null>(null);
   const [trainerName, setTrainerName] = useState("");
@@ -1320,6 +1323,25 @@ export default function TrainerScanPage() {
     } finally { cameraStartRef.current=false; }
   }
 
+  async function todaysWorkoutRecord(clientId:string):Promise<{topic:string;content:string}|null>{
+    try{
+      const start=torontoInstant(businessDate());
+      if(!start)return null;
+      const {data,error}=await supabase.from("workout_sessions")
+        .select("performed_at, client_workouts(title), workout_set_logs(exercise_name, set_no, weight_kg, reps)")
+        .eq("client_id",clientId).eq("mode","pt").gte("performed_at",start)
+        .order("performed_at",{ascending:false}).limit(1).maybeSingle();
+      if(error||!data)return null;
+      const row=data as unknown as {client_workouts:{title:string}|null;workout_set_logs:{exercise_name:string;set_no:number;weight_kg:number|null;reps:number|null}[]};
+      const groups=new Map<string,string[]>();
+      for(const log of [...row.workout_set_logs].sort((a,b)=>a.set_no-b.set_no)){
+        groups.set(log.exercise_name,[...(groups.get(log.exercise_name)||[]),`${log.weight_kg??"-"}kg x ${log.reps??"-"}`]);
+      }
+      const content=[...groups.entries()].map(([name,sets])=>`${name}: ${sets.join(", ")}`).join("\n");
+      return content?{topic:row.client_workouts?.title||"Workout",content}:null;
+    }catch{return null;}
+  }
+
   async function markSession(qrToken:string,sessionType:SessionType,sessionStatus:SessionStatus) {
     if(pendingScanRef.current)return;
     try {
@@ -1333,6 +1355,11 @@ export default function TrainerScanPage() {
       setLastScannedClientId(data.client_id);setLastScannedClientName(data.client_name);setLastScannedRemaining(data.remaining_after);setLastScannedAt(new Date().toISOString());
       setSessionTopic("");setSessionContent("");setTrainerNote("");setNoteMessage("");setShowNoteBox(true);
       setResult({type:"success",message:`QR VERIFIED - ${data.client_name}. No session has been deducted. Add Topic and Content, then tap Save & Finish.`});
+      if(sessionType==="training"){
+        // The PT recorded the workout before scanning: reuse it as the session record.
+        const prefill=await todaysWorkoutRecord(data.client_id);
+        if(prefill){setSessionTopic(current=>current||prefill.topic);setSessionContent(current=>current||prefill.content);}
+      }
     }catch(error){setResult({type:"error",message:`${getErrorMessage(error)} No session was deducted.`});}
   }
 
@@ -1576,11 +1603,14 @@ export default function TrainerScanPage() {
                 {performanceLabel} · {performanceMessage}
               </p>
               <div className="mt-4 grid max-w-md grid-cols-2 gap-2">
+                <Link href="/coaching/session" className="col-span-2 flex min-h-14 items-center justify-center rounded-2xl bg-yellow-400 px-3 text-base font-black text-black">
+                  {t("session.start")}
+                </Link>
                 <Link href="/trainer/today" className="flex min-h-12 items-center justify-center rounded-2xl border border-white/15 bg-[#111] px-3 text-sm font-bold text-white">
                   {t("trainer.today")}
                 </Link>
-                <Link href="/coaching/library" className="flex min-h-12 items-center justify-center rounded-2xl bg-yellow-400 px-3 text-sm font-bold text-black">
-                  {t("workout.openWorkouts")}
+                <Link href="/coaching/library" className="flex min-h-12 items-center justify-center rounded-2xl border border-white/15 bg-[#111] px-3 text-sm font-bold text-white">
+                  {t("workout.library")}
                 </Link>
               </div>
             </div>
@@ -2707,11 +2737,11 @@ export default function TrainerScanPage() {
             );
           })}
           <Link
-            href="/coaching/library"
+            href="/coaching/session"
             className="flex min-h-[58px] flex-col items-center justify-center rounded-xl px-1 py-1.5 text-center text-zinc-400 transition active:scale-[0.97]"
           >
             <div className="text-xl leading-none">☰</div>
-            <div className="mt-1.5 text-[10px] font-black">{t("workout.openWorkouts")}</div>
+            <div className="mt-1.5 text-[10px] font-black">{t("session.tab")}</div>
           </Link>
         </div>
       </nav>

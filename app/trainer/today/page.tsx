@@ -249,8 +249,8 @@ export default function TrainerTodayPage() {
               )}
 
               <div className="mt-4 grid grid-cols-3 gap-2">
-                <Link href={`/coaching/clients/${selected.id}`} className="flex min-h-12 items-center justify-center rounded-xl border border-yellow-400/50 px-2 text-center text-sm font-bold text-yellow-300">
-                  {t("workout.openWorkouts")}
+                <Link href={`/coaching/session?client=${selected.id}`} className="flex min-h-12 items-center justify-center rounded-xl border border-yellow-400/50 px-2 text-center text-sm font-bold text-yellow-300">
+                  {t("session.start")}
                 </Link>
                 <Link href="/trainer/scan" className="flex min-h-12 items-center justify-center rounded-xl bg-yellow-400 px-4 text-sm font-bold text-black hover:bg-yellow-300">
                   {t("trainer.checkIn")}

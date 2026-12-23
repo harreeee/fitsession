@@ -1,0 +1,260 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import WorkoutLogger from "@/components/workouts/WorkoutLogger";
+import { supabase } from "@/lib/supabaseClient";
+import { useI18n } from "@/lib/i18n";
+import { useCoachingAccess } from "@/lib/useCoachingAccess";
+import { addDays, businessDate, torontoInstant } from "@/lib/businessTime";
+import {
+  isMissingWorkoutSchema,
+  lastSetsByItem,
+  loadClientWorkouts,
+  loadWorkoutSessions,
+  sortItems,
+  type ClientWorkout,
+  type WorkoutSession,
+} from "@/lib/workouts";
+
+type ClientRow = { id: string; full_name: string; assigned_trainer_id: string | null; assigned_nutrition_coach_id: string | null };
+type Step = "client" | "workout" | "log" | "done";
+
+const input = "min-h-12 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
+
+// Studio flow: client arrives -> PT picks the client and the workout ->
+// PT records the weights -> PT scans the client's QR on the scanner.
+export default function StartSessionPage() {
+  const access = useCoachingAccess();
+  const { t, time: formatClock } = useI18n();
+  const [step, setStep] = useState<Step>("client");
+  const [clients, setClients] = useState<ClientRow[]>([]);
+  const [booked, setBooked] = useState<{ client_id: string; starts_at: string }[]>([]);
+  const [search, setSearch] = useState("");
+  const [client, setClient] = useState<ClientRow | null>(null);
+  const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
+  const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  const [templates, setTemplates] = useState<{ id: string; title: string }[]>([]);
+  const [templateId, setTemplateId] = useState("");
+  const [workout, setWorkout] = useState<ClientWorkout | null>(null);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const chooseClient = useCallback(async (picked: ClientRow) => {
+    setClient(picked);
+    setWorkout(null);
+    setError("");
+    setBusy(true);
+    const [workoutRes, sessionRes] = await Promise.all([loadClientWorkouts(picked.id), loadWorkoutSessions(picked.id, 20)]);
+    setBusy(false);
+    const failure = workoutRes.error || sessionRes.error;
+    if (failure) {
+      setError(isMissingWorkoutSchema(failure) ? t("workout.migrationMissing") : failure.message);
+      return;
+    }
+    const active = ((workoutRes.data || []) as ClientWorkout[]).filter((w) => w.status === "active");
+    setWorkouts(active);
+    setSessions((sessionRes.data || []) as WorkoutSession[]);
+    setStep("workout");
+  }, [t]);
+
+  useEffect(() => {
+    if (!access.ready || !access.userId) return;
+    const today = businessDate();
+    void Promise.all([
+      supabase.from("clients").select("id, full_name, assigned_trainer_id, assigned_nutrition_coach_id").eq("status", "active").order("full_name"),
+      supabase
+        .from("bookings")
+        .select("client_id, starts_at")
+        .eq("trainer_id", access.userId)
+        .eq("status", "booked")
+        .gte("starts_at", torontoInstant(today)!)
+        .lt("starts_at", torontoInstant(addDays(today, 1))!)
+        .order("starts_at"),
+      supabase.from("workout_templates").select("id, title").eq("is_active", true).order("title"),
+    ]).then(([clientRes, bookingRes, templateRes]) => {
+      if (templateRes.error && isMissingWorkoutSchema(templateRes.error)) setError(t("workout.migrationMissing"));
+      setClients((clientRes.data || []) as ClientRow[]);
+      setBooked((bookingRes.data || []) as { client_id: string; starts_at: string }[]);
+      setTemplates((templateRes.data || []) as { id: string; title: string }[]);
+      // Opened from another screen with ?client=<id>: skip to the workout step.
+      const preset = new URLSearchParams(window.location.search).get("client");
+      const found = ((clientRes.data || []) as ClientRow[]).find((c) => c.id === preset);
+      if (found) void chooseClient(found);
+    });
+  }, [access.ready, access.userId, chooseClient, t]);
+
+
+  async function assignAndStart() {
+    if (!client || !templateId) return;
+    setBusy(true);
+    const { data, error: rpcError } = await supabase.rpc("assign_workout_template", { p_client_id: client.id, p_template_id: templateId, p_mode: "pt", p_title: null });
+    if (rpcError) {
+      setBusy(false);
+      setError(rpcError.message);
+      return;
+    }
+    const { data: rows } = await loadClientWorkouts(client.id);
+    setBusy(false);
+    const active = ((rows || []) as ClientWorkout[]).filter((w) => w.status === "active");
+    setWorkouts(active);
+    const created = active.find((w) => w.id === data);
+    if (created) {
+      setWorkout(created);
+      setStep("log");
+    }
+  }
+
+  const lastSets = useMemo(() => lastSetsByItem(sessions), [sessions]);
+  const query = search.trim().toLowerCase();
+  const bookedIds = new Map(booked.map((b) => [b.client_id, b.starts_at]));
+  const todayClients = clients.filter((c) => bookedIds.has(c.id));
+  const mine = clients.filter((c) => !bookedIds.has(c.id) && (c.assigned_trainer_id === access.userId || c.assigned_nutrition_coach_id === access.userId));
+  const matches = query ? clients.filter((c) => c.full_name.toLowerCase().includes(query)).slice(0, 30) : [];
+
+  const steps: { id: Step; label: string }[] = [
+    { id: "client", label: t("session.step1") },
+    { id: "workout", label: t("session.step2") },
+    { id: "log", label: t("session.step3") },
+    { id: "done", label: t("session.step4") },
+  ];
+  const stepIndex = steps.findIndex((s) => s.id === step);
+
+  function clientButton(row: ClientRow) {
+    const startsAt = bookedIds.get(row.id);
+    return (
+      <li key={row.id}>
+        <button type="button" onClick={() => chooseClient(row)} disabled={busy} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] px-4 text-left disabled:opacity-50">
+          <span className="font-semibold text-white">{row.full_name}</span>
+          {startsAt ? <span className="text-sm text-yellow-300">{formatClock(startsAt)}</span> : null}
+        </button>
+      </li>
+    );
+  }
+
+  if (!access.ready) {
+    return <main className="flex min-h-screen items-center justify-center bg-black text-sm text-zinc-400">{t("common.checkingAccess")}</main>;
+  }
+
+  return (
+    <main className="min-h-screen bg-black px-3 pb-28 pt-5 text-white">
+      <div className="mx-auto max-w-xl">
+        <div className="flex items-center justify-between gap-3">
+          <Link href="/trainer/scan" className="text-sm font-semibold text-yellow-300">← {t("workout.back")}</Link>
+          <Link href="/coaching/library" className="text-sm text-zinc-400 underline">{t("workout.library")}</Link>
+        </div>
+        <h1 className="mt-3 text-3xl font-semibold">{t("session.start")}</h1>
+
+        <ol className="mt-4 grid grid-cols-4 gap-1" aria-label={t("session.start")}>
+          {steps.map((s, index) => (
+            <li
+              key={s.id}
+              aria-current={index === stepIndex ? "step" : undefined}
+              className={`rounded-xl px-1 py-2 text-center text-[11px] font-semibold leading-tight ${
+                index === stepIndex ? "bg-yellow-400 text-black" : index < stepIndex ? "bg-yellow-400/15 text-yellow-200" : "bg-white/[0.05] text-zinc-500"
+              }`}
+            >
+              {s.label}
+            </li>
+          ))}
+        </ol>
+
+        {client && step !== "client" ? (
+          <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] px-4 py-3">
+            <p className="truncate text-lg font-semibold">{client.full_name}</p>
+            {step !== "done" ? (
+              <button type="button" onClick={() => { setStep("client"); setClient(null); setWorkout(null); }} className="shrink-0 text-sm text-zinc-300 underline">
+                {t("session.changeClient")}
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {error ? <p role="alert" className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
+
+        {step === "client" ? (
+          <section className="mt-4 space-y-4">
+            <input aria-label={t("session.searchClient")} placeholder={t("session.searchClient")} value={search} onChange={(e) => setSearch(e.target.value)} className={input} />
+            {query ? (
+              matches.length ? <ul className="space-y-2">{matches.map(clientButton)}</ul> : <p className="text-sm text-zinc-400">{t("session.noMatch")}</p>
+            ) : (
+              <>
+                {todayClients.length ? (
+                  <div>
+                    <h2 className="mb-2 text-sm font-semibold text-zinc-400">{t("session.todayBookings")}</h2>
+                    <ul className="space-y-2">{[...todayClients].sort((a, b) => (bookedIds.get(a.id) || "").localeCompare(bookedIds.get(b.id) || "")).map(clientButton)}</ul>
+                  </div>
+                ) : null}
+                {mine.length ? (
+                  <div>
+                    <h2 className="mb-2 text-sm font-semibold text-zinc-400">{t("session.myClients")}</h2>
+                    <ul className="space-y-2">{mine.map(clientButton)}</ul>
+                  </div>
+                ) : null}
+              </>
+            )}
+          </section>
+        ) : null}
+
+        {step === "workout" && client ? (
+          <section className="mt-4 space-y-3">
+            {workouts.length ? (
+              <ul className="space-y-2">
+                {workouts.map((w) => (
+                  <li key={w.id}>
+                    <button type="button" onClick={() => { setWorkout(w); setStep("log"); }} className="w-full rounded-2xl border border-white/10 bg-[#111] p-4 text-left hover:border-yellow-400/50">
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="font-semibold">{w.title}</span>
+                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${w.mode === "pt" ? "bg-yellow-400/10 text-yellow-300" : "bg-emerald-400/10 text-emerald-300"}`}>
+                          {w.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-zinc-400">{sortItems(w.client_workout_items).map((i) => i.exercise_name).join(" · ")}</p>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="rounded-2xl border border-white/10 bg-[#111] p-4">
+                <p className="text-sm text-zinc-300">{t("session.noWorkout")}</p>
+                <select aria-label={t("workout.assignFrom")} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${input} mt-3`}>
+                  <option value="">{t("workout.assignFrom")}…</option>
+                  {templates.map((tpl) => (
+                    <option key={tpl.id} value={tpl.id}>{tpl.title}</option>
+                  ))}
+                </select>
+                <button type="button" onClick={assignAndStart} disabled={!templateId || busy} className="mt-3 min-h-12 w-full rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-40">
+                  {t("session.assignAndStart")}
+                </button>
+              </div>
+            )}
+            <Link href={`/coaching/clients/${client.id}`} className="block text-center text-sm text-zinc-400 underline">{t("session.editWorkouts")}</Link>
+          </section>
+        ) : null}
+
+        {step === "log" && workout ? (
+          <div className="mt-4">
+            <WorkoutLogger workout={workout} lastSets={lastSets} onCancel={() => setStep("workout")} onSaved={() => setStep("done")} />
+          </div>
+        ) : null}
+
+        {step === "done" && client ? (
+          <section className="mt-6 rounded-3xl border border-emerald-400/30 bg-emerald-400/[0.07] p-5 text-center">
+            <p className="text-xl font-semibold text-emerald-200">{t("session.doneTitle", { name: client.full_name })}</p>
+            <p className="mt-2 text-sm text-zinc-300">{t("session.doneBody")}</p>
+            <Link href="/trainer/scan?tab=scan" className="mt-5 flex min-h-14 items-center justify-center rounded-2xl bg-yellow-400 text-base font-black text-black">
+              {t("session.scanNow")}
+            </Link>
+            <button
+              type="button"
+              onClick={() => { setStep("client"); setClient(null); setWorkout(null); setSearch(""); }}
+              className="mt-3 min-h-12 w-full rounded-2xl border border-white/15 text-sm font-semibold text-white"
+            >
+              {t("session.nextClient")}
+            </button>
+          </section>
+        ) : null}
+      </div>
+    </main>
+  );
+}
