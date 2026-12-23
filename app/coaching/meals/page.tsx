@@ -1,0 +1,142 @@
+"use client";
+
+import { Suspense, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import TrainerNav from "@/components/TrainerNav";
+import MealCard from "@/components/meals/MealCard";
+import { PageSkeleton } from "@/components/ui/PageTitle";
+import { supabase } from "@/lib/supabaseClient";
+import { useI18n, type MessageKey } from "@/lib/i18n";
+import { useCoachingAccess } from "@/lib/useCoachingAccess";
+import { addDays } from "@/lib/businessTime";
+import { dayRange, isMissingNutritionSchema, MEAL_SELECT, signedPhotoUrls, today, type Meal, type ReviewStatus } from "@/lib/meals";
+
+type Row = Meal & { clients: { full_name: string } | null };
+const FILTERS = ["pending", "needs_changes", "reviewed"] as const;
+
+export default function MealReviewPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <MealReview />
+    </Suspense>
+  );
+}
+
+// Review queue for PTs, nutrition coaches and admins. Row-level security limits the list
+// to clients the staff member coaches; managers read only.
+function MealReview() {
+  const access = useCoachingAccess();
+  const { t, date } = useI18n();
+  const clientFilter = useSearchParams().get("client");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]>("pending");
+  const [rows, setRows] = useState<Row[]>([]);
+  const [photos, setPhotos] = useState<Map<string, string>>(new Map());
+  const [feedback, setFeedback] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  const load = useCallback(async () => {
+    let query = supabase
+      .from("meals")
+      .select(`${MEAL_SELECT}, clients(full_name)`)
+      .eq("review_status", filter)
+      .gte("eaten_at", dayRange(addDays(today(), -30)).from)
+      .order("eaten_at", { ascending: filter !== "reviewed" })
+      .limit(60);
+    if (clientFilter) query = query.eq("client_id", clientFilter);
+    const { data, error: loadError } = await query;
+    if (loadError) {
+      setError(isMissingNutritionSchema(loadError) ? t("meal.migrationMissing") : loadError.message);
+      return;
+    }
+    const list = (data || []) as unknown as Row[];
+    setError("");
+    setRows(list);
+    setFeedback(Object.fromEntries(list.map((m) => [m.id, m.coach_feedback || ""])));
+    setPhotos(await signedPhotoUrls(list.flatMap((m) => (m.photo_path ? [m.photo_path] : []))));
+  }, [filter, clientFilter, t]);
+
+  useEffect(() => {
+    if (!access.ready) return;
+    void Promise.resolve().then(load);
+  }, [access.ready, load]);
+
+  async function review(meal: Row, status: ReviewStatus) {
+    const text = (feedback[meal.id] || "").trim();
+    if (status === "needs_changes" && !text) return setMessage(t("meal.feedbackRequired"));
+    setBusy(meal.id);
+    const { error: updateError } = await supabase.from("meals").update({ review_status: status, coach_feedback: text || null }).eq("id", meal.id);
+    setBusy(null);
+    if (updateError) return setMessage(updateError.message);
+    setMessage(t("meal.reviewSaved", { name: meal.clients?.full_name || "" }));
+    void load();
+  }
+
+  if (!access.ready) return <PageSkeleton />;
+  const readOnly = access.role === "manager";
+  const adminSide = access.role === "admin" || access.role === "manager";
+
+  return (
+    <main className="min-h-screen bg-black p-3 pb-28 text-white md:p-5">
+      <div className="mx-auto max-w-3xl">
+        {adminSide ? <Link href="/admin" className="mb-4 inline-block text-sm font-semibold text-yellow-300">← Admin</Link> : <TrainerNav active="Meals" />}
+        <h1 className="text-3xl font-black">{t("meal.reviewTitle")}</h1>
+        <p className="mt-1 text-sm text-zinc-400">{t("meal.reviewHint")}</p>
+        {clientFilter && rows[0]?.clients ? (
+          <p className="mt-2 text-sm text-yellow-200">
+            {rows[0].clients.full_name} · <Link href="/coaching/meals" className="underline">{t("meal.allClients")}</Link>
+          </p>
+        ) : null}
+
+        <div role="tablist" className="mt-4 grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.05] p-1">
+          {FILTERS.map((f) => (
+            <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => setFilter(f)} className={`min-h-11 rounded-xl text-sm font-bold ${filter === f ? "bg-yellow-400 text-black" : "text-zinc-300"}`}>
+              {t(`meal.status.${f}` as MessageKey)}
+            </button>
+          ))}
+        </div>
+
+        {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
+        {message ? <p role="status" className="mt-4 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}
+        {!error && rows.length === 0 ? <p className="mt-6 text-sm text-zinc-400">{t("meal.queueEmpty")}</p> : null}
+
+        <div className="mt-4 space-y-4">
+          {rows.map((meal) => (
+            <div key={meal.id}>
+              <p className="mb-1 text-sm font-bold text-zinc-200">
+                <Link href={`/coaching/clients/${meal.client_id}`} className="hover:text-yellow-300">{meal.clients?.full_name || "—"}</Link>
+                <span className="font-normal text-zinc-500"> · {date(meal.eaten_at)}</span>
+              </p>
+              <MealCard
+                meal={meal}
+                photoUrl={meal.photo_path ? photos.get(meal.photo_path) : null}
+                actions={
+                  readOnly ? null : (
+                    <div className="w-full space-y-2">
+                      <label className="block text-xs text-zinc-400">
+                        {t("meal.feedback")}
+                        <textarea
+                          rows={2}
+                          maxLength={2000}
+                          value={feedback[meal.id] ?? ""}
+                          onChange={(e) => setFeedback({ ...feedback, [meal.id]: e.target.value })}
+                          className="mt-1 w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-base text-white outline-none focus:border-yellow-400"
+                        />
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button type="button" disabled={busy === meal.id} onClick={() => review(meal, "needs_changes")} className="min-h-12 rounded-2xl border border-amber-300/40 text-sm font-bold text-amber-200 disabled:opacity-50">{t("meal.markNeedsChanges")}</button>
+                        <button type="button" disabled={busy === meal.id} onClick={() => review(meal, "reviewed")} className="min-h-12 rounded-2xl bg-yellow-400 text-sm font-black text-black disabled:opacity-50">{t("meal.markReviewed")}</button>
+                      </div>
+                    </div>
+                  )
+                }
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}

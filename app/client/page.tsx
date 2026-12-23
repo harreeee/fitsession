@@ -860,6 +860,17 @@ function ClientPortal() {
             </div>
 
             <HomeProgressCard clientId={client.id} />
+            <nav aria-label={t("home.quickLog")} className="grid grid-cols-3 gap-2">
+              {([
+                ["/client/nutrition", "home.logMeal"],
+                ["/client/progress", "home.logWeight"],
+                ["/client/workouts", "home.logWorkout"],
+              ] as const).map(([href, label]) => (
+                <Link key={href} href={href} prefetch className="flex min-h-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-2 text-center text-xs font-bold text-white active:scale-[0.98]">
+                  + {t(label)}
+                </Link>
+              ))}
+            </nav>
 
             <section className="overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0e0e0e] p-4">
               <button

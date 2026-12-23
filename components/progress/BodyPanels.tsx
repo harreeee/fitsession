@@ -7,7 +7,7 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import { nowLocalInput, torontoDay, torontoLocalToIso } from "@/lib/progress";
 
 const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
-const card = "rounded-3xl border border-white/10 bg-zinc-950 p-4";
+const card = "rounded-3xl border border-white/10 bg-fxa-surface p-4";
 
 export const METRICS = ["waist", "hips", "chest", "neck", "left_arm", "right_arm", "left_thigh", "right_thigh", "left_calf", "right_calf"] as const;
 export type Metric = (typeof METRICS)[number];

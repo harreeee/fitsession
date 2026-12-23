@@ -14,9 +14,9 @@ type NavItem = { href: string; label: MessageKey; icon: string; match: (path: st
 const NAV: NavItem[] = [
   { href: "/client", label: "nav.home", icon: "M3.75 10.5 12 3.75l8.25 6.75v8.25a1.5 1.5 0 0 1-1.5 1.5h-13.5a1.5 1.5 0 0 1-1.5-1.5V10.5Z", match: (p, tab) => p === "/client" && tab !== "account" },
   { href: "/client/workouts", label: "nav.training", icon: "M4 9v6M8 7v10M16 7v10M20 9v6M8 12h8", match: (p) => p.startsWith("/client/workouts") || p.startsWith("/client/history") },
+  { href: "/client/nutrition", label: "nav.nutrition", icon: "M7 3v8a2 2 0 0 0 2 2v8M11 3v8M15.5 21V3c2.5 1.5 3.5 4 3.5 7.5S18 15 15.5 15", match: (p) => p.startsWith("/client/nutrition") },
   { href: "/client/progress", label: "nav.progress", icon: "M4 19h16M6 15l4-5 3 3 5-7", match: (p) => p.startsWith("/client/progress") },
-  { href: "/client/book", label: "nav.book", icon: "M6.75 3.75v3M17.25 3.75v3M4.5 8.25h15M5.25 5.25h13.5A1.5 1.5 0 0 1 20.25 6.75v12a1.5 1.5 0 0 1-1.5 1.5H5.25a1.5 1.5 0 0 1-1.5-1.5v-12a1.5 1.5 0 0 1 1.5-1.5Z", match: (p) => p.startsWith("/client/book") },
-  { href: "/client?tab=account", label: "nav.account", icon: "M12 11.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5ZM5 20c.7-4.1 3.1-6.15 7-6.15S18.3 15.9 19 20", match: (p, tab) => (p === "/client" && tab === "account") || p.startsWith("/client/membership") },
+  { href: "/client?tab=account", label: "nav.account", icon: "M12 11.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5ZM5 20c.7-4.1 3.1-6.15 7-6.15S18.3 15.9 19 20", match: (p, tab) => (p === "/client" && tab === "account") || p.startsWith("/client/membership") || p.startsWith("/client/book") },
 ];
 
 function BottomNav() {
@@ -24,7 +24,7 @@ function BottomNav() {
   const tab = useSearchParams().get("tab");
   const { t } = useI18n();
   return (
-    <nav aria-label="Client" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-black/95 pb-[max(10px,env(safe-area-inset-bottom))] backdrop-blur-xl">
+    <nav aria-label="Client" className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-fxa-ink/95 pb-[max(10px,env(safe-area-inset-bottom))] backdrop-blur-xl">
       <div className="mx-auto grid max-w-xl grid-cols-5 gap-1 px-2 pt-2">
         {NAV.map((item) => {
           const active = item.match(pathname, tab);
@@ -58,8 +58,8 @@ export default function ClientChrome({ children }: { children: React.ReactNode }
   if (BARE_PATHS.some((path) => pathname.startsWith(path))) return <>{children}</>;
 
   return (
-    <div className="min-h-screen bg-[#050505] text-white">
-      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-black/90 pt-[max(10px,env(safe-area-inset-top))] backdrop-blur-xl">
+    <div className="min-h-screen bg-fxa-ink text-white">
+      <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-fxa-ink/90 pt-[max(10px,env(safe-area-inset-top))] backdrop-blur-xl">
         <div className="mx-auto flex max-w-xl items-center justify-between px-4 pb-3 pt-1">
           <Link href="/client" className="flex flex-col py-1" aria-label={t("nav.home")}>
             <FXABrandLogo priority className="h-7 w-[132px]" />

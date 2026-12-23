@@ -5,6 +5,13 @@
   --foreground: #171717;
 }
 
+/* FxA design tokens (client app design V2): black / charcoal / yellow. */
+@theme {
+  --color-fxa-ink: #0c0c0d;
+  --color-fxa-surface: #171719;
+  --color-fxa-accent: #facc15;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -33,4 +40,10 @@ body {
 .fxa-page { animation: fxa-page-in 0.18s ease-out both; }
 @media (prefers-reduced-motion: reduce) {
   .fxa-page { animation: none; }
+}
+
+/* Visible keyboard focus everywhere (V2 accessibility). */
+:where(a, button, input, select, textarea, summary, [role="tab"]):focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 2px;
 }

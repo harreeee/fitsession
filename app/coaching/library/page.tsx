@@ -28,7 +28,7 @@ export default function WorkoutLibraryPage() {
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [newExercise, setNewExercise] = useState({ name: "", name_en: "", category: "", equipment: "", video_url: "" });
+  const [newExercise, setNewExercise] = useState({ id: null as string | null, name: "", name_en: "", category: "", equipment: "", video_url: "" });
 
   const load = useCallback(async () => {
     const [templateRes, exerciseRes, clientRes] = await Promise.all([
@@ -131,20 +131,36 @@ export default function WorkoutLibraryPage() {
     void load();
   }
 
+  // Adds a new exercise or saves changes to the one being edited.
   async function addExercise() {
     if (!newExercise.name.trim()) return;
-    const { error: insertError } = await supabase.from("workout_exercises").insert({
+    const fields = {
       name: newExercise.name.trim(),
       name_en: newExercise.name_en.trim() || null,
       category: newExercise.category.trim() || null,
       equipment: newExercise.equipment.trim() || null,
       video_url: newExercise.video_url.trim() || null,
-      created_by: access.userId,
-    });
-    if (insertError) return setMessage(insertError.message);
-    setNewExercise({ name: "", name_en: "", category: "", equipment: "", video_url: "" });
+    };
+    if (fields.video_url && !/^https:\/\//i.test(fields.video_url)) return setMessage(t("workout.videoHttps"));
+    const { error: saveError } = newExercise.id
+      ? await supabase.from("workout_exercises").update(fields).eq("id", newExercise.id)
+      : await supabase.from("workout_exercises").insert({ ...fields, created_by: access.userId });
+    if (saveError) return setMessage(saveError.message);
+    setNewExercise({ id: null, name: "", name_en: "", category: "", equipment: "", video_url: "" });
     setMessage(t("workout.saved"));
     void load();
+  }
+
+  function editExercise(exercise: Exercise) {
+    setMessage("");
+    setNewExercise({ id: exercise.id, name: exercise.name, name_en: exercise.name_en || "", category: exercise.category || "", equipment: exercise.equipment || "", video_url: exercise.video_url || "" });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  // Starts a new template from an existing one; the original stays unchanged.
+  function duplicateTemplate(template: Template) {
+    editTemplate(template);
+    setDraft((current) => current && { ...current, id: null, title: `${template.title} (${t("workout.copySuffix")})`.slice(0, 120) });
   }
 
   async function toggleExercise(exercise: Exercise) {
@@ -274,7 +290,10 @@ export default function WorkoutLibraryPage() {
                               {template.level ? ` · ${t(`workout.level.${template.level}` as MessageKey)}` : ""}
                             </p>
                           </div>
-                          <button type="button" onClick={() => editTemplate(template)} className="shrink-0 text-sm font-semibold text-yellow-300">{t("workout.edit")}</button>
+                          <div className="flex shrink-0 gap-3 text-sm font-semibold">
+                            <button type="button" onClick={() => duplicateTemplate(template)} className="min-h-11 text-zinc-300">{t("workout.duplicate")}</button>
+                            <button type="button" onClick={() => editTemplate(template)} className="min-h-11 text-yellow-300">{t("workout.edit")}</button>
+                          </div>
                         </div>
                         <p className="mt-2 line-clamp-2 text-xs text-zinc-400">
                           {sortItems(template.workout_template_items).map((item) => exerciseName.get(item.exercise_id) || "?").join(" · ")}
@@ -287,7 +306,7 @@ export default function WorkoutLibraryPage() {
             ) : (
               <section className="mt-4">
                 <div className="rounded-2xl border border-white/[0.08] bg-[#111] p-4">
-                  <p className="text-sm font-semibold">{t("workout.newExercise")}</p>
+                  <p className="text-sm font-semibold">{newExercise.id ? t("workout.editExercise") : t("workout.newExercise")}</p>
                   <div className="mt-2 grid gap-2 md:grid-cols-2">
                     <input placeholder={t("workout.exerciseName")} aria-label={t("workout.exerciseName")} value={newExercise.name} onChange={(e) => setNewExercise({ ...newExercise, name: e.target.value.slice(0, 120) })} className={input} />
                     <input placeholder={t("workout.exerciseNameEn")} aria-label={t("workout.exerciseNameEn")} value={newExercise.name_en} onChange={(e) => setNewExercise({ ...newExercise, name_en: e.target.value.slice(0, 120) })} className={input} />
@@ -295,7 +314,12 @@ export default function WorkoutLibraryPage() {
                     <input placeholder={t("workout.equipment")} aria-label={t("workout.equipment")} value={newExercise.equipment} onChange={(e) => setNewExercise({ ...newExercise, equipment: e.target.value.slice(0, 60) })} className={input} />
                     <input placeholder={t("workout.video")} aria-label={t("workout.video")} value={newExercise.video_url} onChange={(e) => setNewExercise({ ...newExercise, video_url: e.target.value.slice(0, 500) })} className={`${input} md:col-span-2`} />
                   </div>
-                  <button type="button" onClick={addExercise} disabled={!newExercise.name.trim()} className="mt-3 min-h-11 rounded-xl bg-yellow-400 px-4 text-sm font-bold text-black disabled:opacity-40">{t("workout.save")}</button>
+                  <div className="mt-3 flex gap-2">
+                    <button type="button" onClick={addExercise} disabled={!newExercise.name.trim()} className="min-h-11 rounded-xl bg-yellow-400 px-4 text-sm font-bold text-black disabled:opacity-40">{t("workout.save")}</button>
+                    {newExercise.id ? (
+                      <button type="button" onClick={() => setNewExercise({ id: null, name: "", name_en: "", category: "", equipment: "", video_url: "" })} className="min-h-11 rounded-xl border border-white/10 px-4 text-sm text-zinc-300">{t("workout.cancel")}</button>
+                    ) : null}
+                  </div>
                 </div>
                 <ul className="mt-4 divide-y divide-white/[0.06] rounded-2xl border border-white/[0.08] bg-[#111]">
                   {shownExercises.map((exercise) => (
@@ -306,7 +330,8 @@ export default function WorkoutLibraryPage() {
                       </div>
                       <div className="flex shrink-0 items-center gap-3 text-xs font-semibold">
                         {exercise.video_url ? <a href={exercise.video_url} target="_blank" rel="noreferrer" className="text-yellow-300 underline">{t("workout.watch")}</a> : null}
-                        <button type="button" onClick={() => toggleExercise(exercise)} className="text-zinc-300">{exercise.is_active ? t("workout.hide") : t("workout.restore")}</button>
+                        <button type="button" onClick={() => editExercise(exercise)} className="min-h-11 text-yellow-300">{t("workout.edit")}</button>
+                        <button type="button" onClick={() => toggleExercise(exercise)} className="min-h-11 text-zinc-300">{exercise.is_active ? t("workout.hide") : t("workout.restore")}</button>
                       </div>
                     </li>
                   ))}

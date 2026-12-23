@@ -10,6 +10,7 @@ const ITEMS = [
   { href: "/trainer/clients", id: "Clients", label: "trainer.navClients", mobile: undefined },
   { href: "/trainer/calendar", id: "Calendar", label: "trainer.navCalendar", mobile: undefined },
   { href: "/coaching/library", id: "Library", label: "nav.library", mobile: "library" },
+  { href: "/coaching/meals", id: "Meals", label: "nav.mealReview", mobile: undefined },
   { href: "/trainer/scan", id: "Scan", label: "nav.scan", mobile: "scan" },
 ] as const satisfies readonly { href: string; id: string; label: MessageKey; mobile: StaffNavId | undefined }[];
 
