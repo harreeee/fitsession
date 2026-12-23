@@ -313,6 +313,18 @@ export default function AdminDashboardPage() {
           ) : null}
         </div>
 
+        <section className="mb-6">
+          <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-zinc-600">{t("admin.workCenter")}</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            {visibleNavActions.map(({ href, label, icon }) => (
+              <Link key={href} href={href} className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-4 py-3 text-sm font-semibold text-zinc-200 transition hover:border-yellow-400/30 hover:text-white active:scale-[0.97]">
+                <span className="text-base" aria-hidden="true">{icon}</span>
+                {t(label)}
+              </Link>
+            ))}
+          </div>
+        </section>
+
         {loading ? (
           <div className="flex items-center justify-center py-24">
             <div className="relative h-10 w-10" aria-label={t("common.loading")}>
@@ -416,17 +428,6 @@ export default function AdminDashboardPage() {
           </>
         )}
 
-        <section className="mt-8">
-          <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-zinc-600">{t("admin.workCenter")}</h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
-            {visibleNavActions.map(({ href, label, icon }) => (
-              <Link key={href} href={href} className="flex min-h-12 items-center gap-2.5 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-4 py-3 text-sm font-semibold text-zinc-200 transition hover:border-yellow-400/30 hover:text-white active:scale-[0.97]">
-                <span className="text-base" aria-hidden="true">{icon}</span>
-                {t(label)}
-              </Link>
-            ))}
-          </div>
-        </section>
       </div>
     </main>
   );
