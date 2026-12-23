@@ -1092,6 +1092,17 @@ export default function ClientPortalPage() {
               ) : null}
             </section>
 
+            <Link
+              href="/client/workouts"
+              className="flex min-h-16 items-center justify-between gap-3 rounded-3xl border border-yellow-400/25 bg-yellow-400/[0.06] px-5 py-4 transition active:scale-[0.98]"
+            >
+              <div>
+                <p className="text-base font-semibold text-white">{t("workout.myWorkouts")}</p>
+                <p className="mt-0.5 text-xs text-zinc-400">{t("workout.myWorkoutsHint")}</p>
+              </div>
+              <ChevronRightIcon className="h-5 w-5 shrink-0 text-yellow-300" />
+            </Link>
+
             <section className="grid grid-cols-2 gap-3">
               <Link
                 href="/client/membership"
@@ -1172,19 +1183,29 @@ export default function ClientPortalPage() {
           <div className="fade-up">
             <div className="flex items-end justify-between gap-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-yellow-400">{t("client.scheduleEyebrow")}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-yellow-400">{t("workout.trainingTab")}</p>
                 <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">{t("client.scheduleTitle")}</h1>
                 <p className="mt-2 text-sm text-zinc-500">{t("client.scheduleBody")}</p>
               </div>
             </div>
 
-            <Link
-              href="/client/book"
-              className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-yellow-400 px-5 text-sm font-bold text-black transition active:scale-[0.98]"
-            >
-              <CalendarIcon className="h-5 w-5" />
-              {t("client.bookNew")}
-            </Link>
+            <div className="mt-5 grid grid-cols-3 gap-2">
+              {([
+                ["/client/workouts", "workout.myWorkouts"],
+                ["/client/history", "workout.trainingHistory"],
+                ["/client/book", "workout.bookPt"],
+              ] as const).map(([href, key], index) => (
+                <Link
+                  key={href}
+                  href={href}
+                  className={`flex min-h-16 items-center justify-center rounded-2xl px-2 text-center text-sm font-bold transition active:scale-[0.98] ${
+                    index === 0 ? "bg-yellow-400 text-black" : "border border-white/10 bg-white/[0.05] text-white"
+                  }`}
+                >
+                  {t(key)}
+                </Link>
+              ))}
+            </div>
 
             {upcomingBookings.length === 0 ? (
               <div className="mt-5 rounded-[28px] border border-dashed border-white/10 bg-white/[0.03] p-8 text-center">
@@ -1447,7 +1468,7 @@ export default function ClientPortalPage() {
             }`}
           >
             <CalendarIcon className="h-6 w-6" />
-            {t("client.tabSchedule")}
+            {t("workout.trainingTab")}
           </button>
 
           <button

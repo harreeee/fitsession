@@ -1575,6 +1575,14 @@ export default function TrainerScanPage() {
               <p className="mt-2 text-xs font-semibold uppercase tracking-[0.14em] text-zinc-600">
                 {performanceLabel} · {performanceMessage}
               </p>
+              <div className="mt-4 grid max-w-md grid-cols-2 gap-2">
+                <Link href="/trainer/today" className="flex min-h-12 items-center justify-center rounded-2xl border border-white/15 bg-[#111] px-3 text-sm font-bold text-white">
+                  {t("trainer.today")}
+                </Link>
+                <Link href="/coaching/library" className="flex min-h-12 items-center justify-center rounded-2xl bg-yellow-400 px-3 text-sm font-bold text-black">
+                  {t("workout.openWorkouts")}
+                </Link>
+              </div>
             </div>
 
             <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#111] p-3 lg:flex-col lg:items-stretch lg:text-center">
@@ -2042,6 +2050,14 @@ export default function TrainerScanPage() {
                       Recorded
                     </span>
                   </div>
+                  {lastScannedClientId && lastScannedType === "training" ? (
+                    <Link
+                      href={`/coaching/clients/${lastScannedClientId}?log=1`}
+                      className="mt-4 flex min-h-12 w-full items-center justify-center rounded-2xl bg-yellow-400 px-4 text-sm font-black text-black"
+                    >
+                      {t("workout.recordWeights")}
+                    </Link>
+                  ) : null}
 
                   <div className="mt-4 space-y-3 text-sm">
                     <div className="flex items-center justify-between gap-4">
@@ -2664,7 +2680,7 @@ export default function TrainerScanPage() {
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-black/95 px-2 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 shadow-[0_-10px_30px_rgba(0,0,0,0.35)] backdrop-blur md:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
           {([
             ["home", "⌂", "Home"],
             ["scan", "⌗", "Scan"],
@@ -2690,6 +2706,13 @@ export default function TrainerScanPage() {
               </button>
             );
           })}
+          <Link
+            href="/coaching/library"
+            className="flex min-h-[58px] flex-col items-center justify-center rounded-xl px-1 py-1.5 text-center text-zinc-400 transition active:scale-[0.97]"
+          >
+            <div className="text-xl leading-none">☰</div>
+            <div className="mt-1.5 text-[10px] font-black">{t("workout.openWorkouts")}</div>
+          </Link>
         </div>
       </nav>
     </main>
