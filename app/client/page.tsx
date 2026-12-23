@@ -9,7 +9,7 @@ import { PageSkeleton } from "@/components/ui/PageTitle";
 import QRCode from "qrcode";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
 import { useI18n, type MessageKey } from "@/lib/i18n";
-import { formatWeight, readUnit, torontoDay, type WeightUnit } from "@/lib/progress";
+import HomeProgressCard from "@/components/progress/HomeProgressCard";
 
 type ClientData = {
   id: string;
@@ -335,9 +335,8 @@ function ClientPortal() {
   const [homeHistoryState, setHomeHistoryState] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [checkinSnooze, setCheckinSnooze] = useState<CheckinSnooze>({ until: 0, count: 0 });
   const [checkinHidden, setCheckinHidden] = useState(false);
-  const [homeStats, setHomeStats] = useState<{ weightKg: number | null; weightAt: string | null; stepsToday: number | null; stepsGoal: number | null }>({ weightKg: null, weightAt: null, stepsToday: null, stepsGoal: null });
   const [team, setTeam] = useState<{ role: "pt" | "coach"; name: string }[]>([]);
-  const [weightUnit, setWeightUnit] = useState<WeightUnit>("kg");
+
 
   const [client, setClient] = useState<ClientData | null>(null);
   const [surveyStatus, setSurveyStatus] = useState<{
@@ -653,29 +652,16 @@ function ClientPortal() {
   // Latest weight, today's steps and the assigned coaching team. Quietly empty when
   // the progress tables are not available yet.
   async function loadHomeExtras(current: ClientData) {
-    setWeightUnit(readUnit());
-    const today = torontoDay();
     const staffIds = [current.assigned_trainer_id, current.assigned_nutrition_coach_id].filter((id): id is string => Boolean(id));
-    const [weightRes, stepsRes, goalRes, staffRes] = await Promise.all([
-      supabase.from("body_weight_entries").select("weight_kg, measured_at").eq("client_id", current.id).order("measured_at", { ascending: false }).limit(1).maybeSingle(),
-      supabase.from("activity_entries").select("steps").eq("client_id", current.id).eq("kind", "steps").eq("activity_date", today),
-      supabase.from("client_goals").select("daily_steps").eq("client_id", current.id).maybeSingle(),
-      staffIds.length ? supabase.from("profiles").select("id, full_name").in("id", staffIds) : Promise.resolve({ data: [], error: null }),
-    ]);
-    const weight = weightRes.error ? null : (weightRes.data as { weight_kg: number; measured_at: string } | null);
-    const steps = stepsRes.error ? [] : ((stepsRes.data || []) as { steps: number | null }[]);
-    setHomeStats({
-      weightKg: weight ? Number(weight.weight_kg) : null,
-      weightAt: weight?.measured_at || null,
-      stepsToday: steps.length ? steps.reduce((sum, row) => sum + Number(row.steps || 0), 0) : null,
-      stepsGoal: goalRes.error ? null : ((goalRes.data as { daily_steps: number | null } | null)?.daily_steps ?? null),
-    });
-    const names = new Map(((staffRes.data || []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name || ""]));
+    if (!staffIds.length) return setTeam([]);
+    const { data } = await supabase.from("profiles").select("id, full_name").in("id", staffIds);
+    const names = new Map(((data || []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name || ""]));
     const members: { role: "pt" | "coach"; name: string }[] = [];
     if (current.assigned_trainer_id && names.get(current.assigned_trainer_id)) members.push({ role: "pt", name: names.get(current.assigned_trainer_id)! });
     if (current.assigned_nutrition_coach_id && names.get(current.assigned_nutrition_coach_id)) members.push({ role: "coach", name: names.get(current.assigned_nutrition_coach_id)! });
     setTeam(members);
   }
+
 
   async function fetchClientPortal() {
     setLoading(true);
@@ -863,22 +849,24 @@ function ClientPortal() {
       <div>
         {activeTab === "home" ? (
           <div className="fade-up space-y-4">
-            <section className="overflow-hidden rounded-[28px] border border-yellow-400/25 bg-[radial-gradient(circle_at_top_right,_rgba(250,204,21,0.17),_transparent_40%),linear-gradient(145deg,_#151208,_#0a0a0a_55%,_#050505)] p-5 shadow-2xl">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-zinc-400">{t("client.welcome")}</p>
-                  <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight text-white">
-                    {getFirstName(client.full_name)} <span aria-hidden="true">👋</span>
-                  </h1>
-                </div>
-                <StatusPill status={client.status} />
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-zinc-400">{t("client.welcome")}</p>
+                <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight text-white">
+                  {getFirstName(client.full_name)} <span aria-hidden="true">👋</span>
+                </h1>
               </div>
+              <StatusPill status={client.status} />
+            </div>
 
+            <HomeProgressCard clientId={client.id} />
+
+            <section className="overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0e0e0e] p-4">
               <button
                 type="button"
                 onClick={() => qrCode && setShowQrFullscreen(true)}
                 disabled={!qrCode}
-                className="mt-4 flex w-full items-center gap-4 rounded-3xl text-left disabled:cursor-default"
+                className="flex w-full items-center gap-4 rounded-3xl text-left disabled:cursor-default"
                 aria-label={`${t("client.qrTitle")} · ${t("client.qrTapFull")}`}
               >
                 <span className="block shrink-0 rounded-2xl bg-white p-2">
@@ -929,18 +917,6 @@ function ClientPortal() {
               ) : null}
             </section>
 
-            <section className="grid grid-cols-2 gap-3">
-              <Link href="/client/progress" className="rounded-3xl border border-white/[0.08] bg-[#101010] p-4 transition active:scale-[0.98]">
-                <p className="text-[11px] uppercase tracking-widest text-zinc-500">{t("progress.weight")}</p>
-                <p className="mt-1 text-xl font-semibold tabular-nums">{homeStats.weightKg === null ? t("progress.noEntry") : formatWeight(homeStats.weightKg, weightUnit)}</p>
-                <p className="mt-0.5 text-[11px] text-zinc-500">{homeStats.weightAt ? formatDay(homeStats.weightAt, { day: "numeric", month: "short" }) : t("progress.addWeight")}</p>
-              </Link>
-              <Link href="/client/progress" className="rounded-3xl border border-white/[0.08] bg-[#101010] p-4 transition active:scale-[0.98]">
-                <p className="text-[11px] uppercase tracking-widest text-zinc-500">{t("progress.today")} · {t("progress.steps")}</p>
-                <p className="mt-1 text-xl font-semibold tabular-nums">{homeStats.stepsToday === null ? t("progress.noEntry") : homeStats.stepsToday.toLocaleString()}</p>
-                <p className="mt-0.5 text-[11px] text-zinc-500">{homeStats.stepsGoal ? t("progress.stepsGoal", { count: homeStats.stepsGoal.toLocaleString() }) : t("progress.addSteps")}</p>
-              </Link>
-            </section>
 
             {team.length ? (
               <section className="rounded-3xl border border-white/[0.08] bg-[#101010] p-4">
