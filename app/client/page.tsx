@@ -9,6 +9,7 @@ import { PageSkeleton } from "@/components/ui/PageTitle";
 import QRCode from "qrcode";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import HomeProgressCard from "@/components/progress/HomeProgressCard";
 
 type ClientData = {
   id: string;
@@ -17,6 +18,8 @@ type ClientData = {
   phone: string | null;
   qr_token: string | null;
   status: string | null;
+  assigned_trainer_id: string | null;
+  assigned_nutrition_coach_id: string | null;
   session_packages: {
     total_sessions: number | null;
     used_sessions: number | null;
@@ -332,6 +335,8 @@ function ClientPortal() {
   const [homeHistoryState, setHomeHistoryState] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [checkinSnooze, setCheckinSnooze] = useState<CheckinSnooze>({ until: 0, count: 0 });
   const [checkinHidden, setCheckinHidden] = useState(false);
+  const [team, setTeam] = useState<{ role: "pt" | "coach"; name: string }[]>([]);
+
 
   const [client, setClient] = useState<ClientData | null>(null);
   const [surveyStatus, setSurveyStatus] = useState<{
@@ -644,6 +649,20 @@ function ClientPortal() {
     }
   }
 
+  // Latest weight, today's steps and the assigned coaching team. Quietly empty when
+  // the progress tables are not available yet.
+  async function loadHomeExtras(current: ClientData) {
+    const staffIds = [current.assigned_trainer_id, current.assigned_nutrition_coach_id].filter((id): id is string => Boolean(id));
+    if (!staffIds.length) return setTeam([]);
+    const { data } = await supabase.from("profiles").select("id, full_name").in("id", staffIds);
+    const names = new Map(((data || []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name || ""]));
+    const members: { role: "pt" | "coach"; name: string }[] = [];
+    if (current.assigned_trainer_id && names.get(current.assigned_trainer_id)) members.push({ role: "pt", name: names.get(current.assigned_trainer_id)! });
+    if (current.assigned_nutrition_coach_id && names.get(current.assigned_nutrition_coach_id)) members.push({ role: "coach", name: names.get(current.assigned_nutrition_coach_id)! });
+    setTeam(members);
+  }
+
+
   async function fetchClientPortal() {
     setLoading(true);
 
@@ -659,7 +678,7 @@ function ClientPortal() {
     const { data: clientData, error: clientError } = await supabase
       .from("clients")
       .select(
-        `id, full_name, email, phone, qr_token, status,
+        `id, full_name, email, phone, qr_token, status, assigned_trainer_id, assigned_nutrition_coach_id,
         session_packages (total_sessions, used_sessions, remaining_sessions, status, created_at, expires_at)`
       )
       .or(`profile_id.eq.${userData.user.id},email.eq.${loginEmail}`)
@@ -708,6 +727,7 @@ function ClientPortal() {
     }
 
     await fetchUpcomingBookings(cleanClient.id);
+    await loadHomeExtras(cleanClient);
 
     // Survey invite + FxA points; stays hidden if the survey is unavailable.
     const { data: surveyData, error: surveyError } = await supabase.rpc("get_client_survey_status");
@@ -829,44 +849,55 @@ function ClientPortal() {
       <div>
         {activeTab === "home" ? (
           <div className="fade-up space-y-4">
-            <section className="overflow-hidden rounded-[28px] border border-yellow-400/25 bg-[radial-gradient(circle_at_top_right,_rgba(250,204,21,0.17),_transparent_40%),linear-gradient(145deg,_#151208,_#0a0a0a_55%,_#050505)] p-5 shadow-2xl">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <p className="text-xs font-medium text-zinc-400">{t("client.welcome")}</p>
-                  <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight text-white">
-                    {getFirstName(client.full_name)} <span aria-hidden="true">👋</span>
-                  </h1>
-                </div>
-                <StatusPill status={client.status} />
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-zinc-400">{t("client.welcome")}</p>
+                <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight text-white">
+                  {getFirstName(client.full_name)} <span aria-hidden="true">👋</span>
+                </h1>
               </div>
+              <StatusPill status={client.status} />
+            </div>
 
+            <HomeProgressCard clientId={client.id} />
+            <nav aria-label={t("home.quickLog")} className="grid grid-cols-3 gap-2">
+              {([
+                ["/client/nutrition", "home.logMeal"],
+                ["/client/progress", "home.logWeight"],
+                ["/client/workouts", "home.logWorkout"],
+              ] as const).map(([href, label]) => (
+                <Link key={href} href={href} prefetch className="flex min-h-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-2 text-center text-xs font-bold text-white active:scale-[0.98]">
+                  + {t(label)}
+                </Link>
+              ))}
+            </nav>
+
+            <section className="overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0e0e0e] p-4">
               <button
                 type="button"
                 onClick={() => qrCode && setShowQrFullscreen(true)}
                 disabled={!qrCode}
-                className="mt-4 flex w-full flex-col items-center gap-3 rounded-3xl text-center disabled:cursor-default"
+                className="flex w-full items-center gap-4 rounded-3xl text-left disabled:cursor-default"
                 aria-label={`${t("client.qrTitle")} · ${t("client.qrTapFull")}`}
               >
-                <span className="glow-pulse block rounded-[26px] bg-white p-3">
+                <span className="block shrink-0 rounded-2xl bg-white p-2">
                   {qrCode ? (
-                    <img
-                      src={qrCode}
-                      alt={t("client.qrTitle")}
-                      className="h-[min(62vw,240px)] w-[min(62vw,240px)] rounded-2xl object-contain"
-                    />
+                    <img src={qrCode} alt={t("client.qrTitle")} className="h-[104px] w-[104px] rounded-xl object-contain" />
                   ) : (
-                    <span className="flex h-[min(62vw,240px)] w-[min(62vw,240px)] items-center justify-center rounded-2xl bg-zinc-100 p-6 text-sm text-zinc-500">
+                    <span className="flex h-[104px] w-[104px] items-center justify-center rounded-xl bg-zinc-100 p-2 text-center text-[11px] text-zinc-500">
                       {t("client.qrMissing")}
                     </span>
                   )}
                 </span>
-                <span className="text-sm font-bold text-yellow-300">{t("client.qrTitle")}</span>
-                <span className="max-w-xs text-xs leading-5 text-zinc-400">
-                  {t("client.qrHint")}
-                  {qrCode ? ` · ${t("client.qrTapFull")}` : ""}
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-yellow-300">{t("client.qrTitle")}</span>
+                  <span className="mt-1 block text-xs leading-5 text-zinc-400">{t("client.qrHint")}</span>
+                  {qrCode ? <span className="mt-1 block text-xs font-semibold text-white underline">{t("client.qrTapFull")}</span> : null}
                 </span>
               </button>
 
+              {activePackage ? (
+              <>
               <div className="mt-4 flex items-center justify-between gap-4 border-t border-white/[0.08] pt-4">
                 <div>
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">{t("client.remaining")}</p>
@@ -893,7 +924,24 @@ function ClientPortal() {
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
                 <div className="h-full rounded-full bg-yellow-400 transition-all duration-700" style={{ width: `${usedPct}%` }} />
               </div>
+              </>
+              ) : null}
             </section>
+
+
+            {team.length ? (
+              <section className="rounded-3xl border border-white/[0.08] bg-[#101010] p-4">
+                <p className="text-[11px] uppercase tracking-widest text-zinc-500">{t("home.team")}</p>
+                <ul className="mt-2 space-y-1 text-sm">
+                  {team.map((member) => (
+                    <li key={member.role} className="flex justify-between gap-3">
+                      <span className="text-zinc-400">{t(member.role === "pt" ? "home.pt" : "home.coach")}</span>
+                      <span className="font-semibold text-white">{member.name}</span>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
 
             {showCheckin ? (
               <section className="rounded-[24px] border border-sky-400/35 bg-sky-400/[0.07] p-4">

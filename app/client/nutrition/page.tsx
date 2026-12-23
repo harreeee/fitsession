@@ -1,0 +1,226 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import MealCard from "@/components/meals/MealCard";
+import MealForm from "@/components/meals/MealForm";
+import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
+import { supabase } from "@/lib/supabaseClient";
+import { getCurrentUserRole } from "@/lib/checkUserRole";
+import { addDays } from "@/lib/businessTime";
+import { nowLocalInput } from "@/lib/progress";
+import { useI18n } from "@/lib/i18n";
+import {
+  dayStatus,
+  deleteMeal,
+  isMissingNutritionSchema,
+  loadMeals,
+  localInput,
+  mealDay,
+  signedPhotoUrls,
+  sortedItems,
+  today,
+  totals,
+  type Meal,
+  type MealDraft,
+} from "@/lib/meals";
+
+type Editor = { draft: MealDraft; photoUrl: string | null; copiedFrom: string | null };
+
+const fmt = (n: number) => Math.round(n).toLocaleString();
+
+// Client nutrition: log meals with food details or a photo, see coach feedback, edit, copy.
+export default function ClientNutritionPage() {
+  const router = useRouter();
+  const { t, date } = useI18n();
+  const [ids, setIds] = useState<{ clientId: string; userId: string } | null>(null);
+  const [day, setDay] = useState(today());
+  const [meals, setMeals] = useState<Meal[]>([]);
+  const [photos, setPhotos] = useState<Map<string, string>>(new Map());
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      const { user, role } = await getCurrentUserRole();
+      if (!alive) return;
+      if (!user) return router.push("/client/login");
+      if (role !== "client") return router.push("/client");
+      const { data } = await supabase.from("clients").select("id").eq("profile_id", user.id).maybeSingle();
+      if (!alive) return;
+      const clientId = (data as { id: string } | null)?.id;
+      if (!clientId) return setError(t("client.noAccount"));
+      setIds({ clientId, userId: user.id });
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [router, t]);
+
+  const weekStart = addDays(day, -6);
+  const load = useCallback(async () => {
+    if (!ids) return;
+    const { data, error: loadError } = await loadMeals(ids.clientId, weekStart, day);
+    if (loadError) {
+      setError(isMissingNutritionSchema(loadError) ? t("meal.migrationMissing") : loadError.message);
+      setLoading(false);
+      return;
+    }
+    const rows = (data || []) as unknown as Meal[];
+    setMeals(rows);
+    setLoading(false);
+    setPhotos(await signedPhotoUrls(rows.filter((m) => mealDay(m) === day).flatMap((m) => (m.photo_path ? [m.photo_path] : []))));
+  }, [ids, weekStart, day, t]);
+
+  useEffect(() => {
+    void Promise.resolve().then(load);
+  }, [load]);
+
+  const dayMeals = useMemo(() => meals.filter((m) => mealDay(m) === day), [meals, day]);
+  const week = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
+  const dayTotal = totals(dayMeals);
+
+  function newMeal() {
+    setMessage("");
+    const now = nowLocalInput();
+    const eatenAt = day === today() ? now : `${day}T12:00`;
+    setEditor({ draft: { id: null, eatenAt, mealType: "lunch", mode: "detailed", photoPath: null, notes: "", items: [] }, photoUrl: null, copiedFrom: null });
+  }
+
+  function editMeal(meal: Meal) {
+    setMessage("");
+    setEditor({
+      draft: { id: meal.id, eatenAt: localInput(meal.eaten_at), mealType: meal.meal_type, mode: meal.mode, photoPath: meal.photo_path, notes: meal.notes || "", items: sortedItems(meal.meal_items) },
+      photoUrl: meal.photo_path ? photos.get(meal.photo_path) || null : null,
+      copiedFrom: null,
+    });
+  }
+
+  // A copy is a new meal: same foods, no photo, no review status carried over.
+  function copyMeal(meal: Meal) {
+    setMessage("");
+    setDay(today());
+    setEditor({
+      draft: { id: null, eatenAt: nowLocalInput(), mealType: meal.meal_type, mode: "detailed", photoPath: null, notes: meal.notes || "", items: sortedItems(meal.meal_items).map((item) => ({ ...item, id: undefined })) },
+      photoUrl: null,
+      copiedFrom: meal.id,
+    });
+  }
+
+  async function removeMeal(meal: Meal) {
+    if (!window.confirm(t("meal.confirmDelete"))) return;
+    try {
+      await deleteMeal(meal);
+      setMessage(t("meal.deleted"));
+      void load();
+    } catch (e) {
+      setMessage((e as Error).message);
+    }
+  }
+
+  if (error) {
+    return (
+      <div>
+        <PageTitle eyebrow={t("nav.nutrition")} title={t("meal.pageTitle")} />
+        <p className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p>
+      </div>
+    );
+  }
+  if (!ids || loading) return <PageSkeleton />;
+
+  return (
+    <div className="space-y-4">
+      <PageTitle eyebrow={t("nav.nutrition")} title={t("meal.pageTitle")} subtitle={t("meal.pageSubtitle")} />
+
+      <div className="grid grid-cols-7 gap-1" role="group" aria-label={t("meal.pickDay")}>
+        {week.map((d) => {
+          const status = dayStatus(meals.filter((m) => mealDay(m) === d));
+          const active = d === day;
+          return (
+            <button
+              key={d}
+              type="button"
+              aria-pressed={active}
+              onClick={() => { setEditor(null); setDay(d); }}
+              className={`flex min-h-14 flex-col items-center justify-center rounded-2xl text-xs font-bold ${active ? "bg-yellow-400 text-black" : "border border-white/10 text-zinc-300"}`}
+            >
+              <span>{date(d + "T12:00:00", { weekday: "narrow" })}</span>
+              <span>{Number(d.slice(8))}</span>
+              <span aria-hidden="true" className={`mt-0.5 h-1.5 w-1.5 rounded-full ${status === "missing" ? "bg-transparent" : status === "complete" ? "bg-emerald-400" : "bg-amber-300"}`} />
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex justify-between text-xs">
+        <button type="button" onClick={() => setDay(addDays(day, -7))} className="min-h-11 px-1 font-bold text-zinc-400">← {t("meal.prevWeek")}</button>
+        {day !== today() ? <button type="button" onClick={() => setDay(today())} className="min-h-11 px-1 font-bold text-yellow-300">{t("meal.backToday")}</button> : null}
+        <button type="button" disabled={addDays(day, 7) > today()} onClick={() => setDay(addDays(day, 7))} className="min-h-11 px-1 font-bold text-zinc-400 disabled:opacity-30">{t("meal.nextWeek")} →</button>
+      </div>
+
+      <section className="rounded-3xl border border-yellow-400/40 bg-[linear-gradient(140deg,#171719,#0C0C0D)] p-4" aria-labelledby="day-total">
+        <p id="day-total" className="text-[11px] uppercase tracking-widest text-zinc-500">{date(day + "T12:00:00")} · {t("meal.dayTotal")}</p>
+        {dayMeals.length === 0 ? (
+          <p className="mt-2 text-sm text-zinc-400">{t("meal.noMealsDay")}</p>
+        ) : dayTotal.hasAny ? (
+          <>
+            <p className="mt-1 text-4xl font-black text-white">{fmt(dayTotal.sum.kcal)} <span className="text-base font-bold text-zinc-400">kcal</span></p>
+            <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
+              {(["protein_g", "carbs_g", "fat_g"] as const).map((key) => (
+                <div key={key} className="rounded-2xl bg-black/40 p-2">
+                  <p className="text-zinc-500">{t(`meal.${key}`)}</p>
+                  <p className="text-base font-black text-white">{fmt(dayTotal.sum[key])} g</p>
+                </div>
+              ))}
+            </div>
+            {!dayTotal.complete.kcal ? <p className="mt-2 text-xs text-amber-200">{t("meal.partialDay", { count: dayTotal.photoOnly })}</p> : null}
+          </>
+        ) : (
+          <p className="mt-2 text-sm text-zinc-300">{t("meal.photoOnlyDay", { count: dayMeals.length })}</p>
+        )}
+      </section>
+
+      {message ? <p role="status" className="rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}
+
+      {editor ? (
+        <MealForm
+          key={editor.draft.id ?? `new-${editor.copiedFrom ?? ""}`}
+          clientId={ids.clientId}
+          userId={ids.userId}
+          initial={editor.draft}
+          photoUrl={editor.photoUrl}
+          copiedFrom={editor.copiedFrom}
+          onCancel={() => setEditor(null)}
+          onSaved={() => {
+            setEditor(null);
+            setMessage(t("meal.saved"));
+            void load();
+          }}
+        />
+      ) : (
+        <button type="button" onClick={newMeal} className="min-h-14 w-full rounded-2xl bg-yellow-400 text-base font-black text-black">
+          + {t("meal.log")}
+        </button>
+      )}
+
+      <div className="space-y-3">
+        {dayMeals.map((meal) => (
+          <MealCard
+            key={meal.id}
+            meal={meal}
+            photoUrl={meal.photo_path ? photos.get(meal.photo_path) : null}
+            actions={
+              <>
+                <button type="button" onClick={() => editMeal(meal)} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-bold text-white">{t("meal.editShort")}</button>
+                {meal.meal_items.length ? <button type="button" onClick={() => copyMeal(meal)} className="min-h-11 rounded-xl border border-white/15 px-4 text-sm font-bold text-white">{t("meal.copy")}</button> : null}
+                <button type="button" onClick={() => removeMeal(meal)} className="ml-auto min-h-11 rounded-xl px-3 text-sm font-bold text-rose-300">{t("meal.delete")}</button>
+              </>
+            }
+          />
+        ))}
+      </div>
+    </div>
+  );
+}

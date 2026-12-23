@@ -1,0 +1,231 @@
+"use client";
+
+import { useState } from "react";
+import { useI18n, type MessageKey } from "@/lib/i18n";
+import { supabase } from "@/lib/supabaseClient";
+import { emptyItem, PHOTO_BUCKET, MEAL_TYPES, saveMeal, UNITS, uploadMealPhoto, type FoodUnit, type MealDraft, type MealItem, type MealType } from "@/lib/meals";
+
+const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
+
+const num = (value: string, max: number) => {
+  const cleaned = value.replace(",", ".").trim();
+  if (cleaned === "") return null;
+  const n = Number(cleaned);
+  return Number.isFinite(n) && n >= 0 && n <= max ? n : NaN;
+};
+
+/**
+ * Log or edit one meal: with food details (name, amount, unit, raw/cooked, optional
+ * nutrients) or as a photo only. Blank nutrients are saved as unknown, not zero.
+ */
+export default function MealForm({
+  clientId,
+  userId,
+  initial,
+  photoUrl,
+  copiedFrom,
+  onSaved,
+  onCancel,
+}: {
+  clientId: string;
+  userId: string;
+  initial: MealDraft;
+  photoUrl?: string | null;
+  copiedFrom?: string | null;
+  onSaved: () => void;
+  onCancel: () => void;
+}) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState<MealDraft>({ ...initial, items: initial.items.length ? initial.items : [emptyItem()] });
+  const [text, setText] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    initial.items.forEach((item, i) => {
+      for (const key of ["amount", "kcal", "protein_g", "carbs_g", "fat_g"] as const) map[`${i}.${key}`] = item[key] === null ? "" : String(item[key]);
+    });
+    return map;
+  });
+  const [preview, setPreview] = useState<string | null>(photoUrl || null);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  const editing = Boolean(draft.id);
+
+  function patchItem(index: number, patch: Partial<MealItem>) {
+    setDraft((d) => ({ ...d, items: d.items.map((item, i) => (i === index ? { ...item, ...patch } : item)) }));
+  }
+
+  function setNumber(index: number, key: "amount" | "kcal" | "protein_g" | "carbs_g" | "fat_g", value: string) {
+    setText((m) => ({ ...m, [`${index}.${key}`]: value }));
+  }
+
+  function choosePhoto(f: File | null) {
+    if (!f) return;
+    if (!f.type.startsWith("image/")) return setMessage(t("meal.photoType"));
+    setFile(f);
+    setPreview(URL.createObjectURL(f));
+  }
+
+  function removeItem(index: number) {
+    setDraft((d) => ({ ...d, items: d.items.filter((_, i) => i !== index) }));
+    setText((m) => {
+      const next: Record<string, string> = {};
+      for (const [key, value] of Object.entries(m)) {
+        const [i, field] = key.split(".");
+        const n = Number(i);
+        if (n < index) next[key] = value;
+        else if (n > index) next[`${n - 1}.${field}`] = value;
+      }
+      return next;
+    });
+  }
+
+  async function save() {
+    setMessage("");
+    const items: MealItem[] = [];
+    if (draft.mode === "detailed") {
+      for (const [index, item] of draft.items.entries()) {
+        if (!item.name.trim()) continue;
+        const parsed = {
+          amount: num(text[`${index}.amount`] ?? "", 10000),
+          kcal: num(text[`${index}.kcal`] ?? "", 10000),
+          protein_g: num(text[`${index}.protein_g`] ?? "", 1000),
+          carbs_g: num(text[`${index}.carbs_g`] ?? "", 1000),
+          fat_g: num(text[`${index}.fat_g`] ?? "", 1000),
+        };
+        if (Object.values(parsed).some((v) => Number.isNaN(v))) return setMessage(t("meal.invalidNumber", { name: item.name.trim() }));
+        items.push({ ...item, ...parsed });
+      }
+      if (!items.length) return setMessage(t("meal.needFood"));
+    } else if (!file && !draft.photoPath) {
+      return setMessage(t("meal.needPhoto"));
+    }
+
+    setBusy(true);
+    let photoPath = draft.photoPath;
+    try {
+      if (file) photoPath = await uploadMealPhoto(clientId, file);
+    } catch {
+      setBusy(false);
+      // Food entries stay in the form; the client may retry or save without a photo.
+      return setMessage(draft.mode === "photo_only" ? t("meal.uploadFailedPhotoOnly") : t("meal.uploadFailed"));
+    }
+    try {
+      await saveMeal(clientId, userId, { ...draft, photoPath, items }, copiedFrom ?? null);
+    } catch (error) {
+      setBusy(false);
+      return setMessage((error as Error).message === "invalid-time" ? t("meal.invalidTime") : `${t("meal.notSaved")} ${(error as Error).message}`);
+    }
+    // The old photo is no longer referenced once the meal points at a new one (or none).
+    if (initial.photoPath && initial.photoPath !== photoPath) await supabase.storage.from(PHOTO_BUCKET).remove([initial.photoPath]);
+    setBusy(false);
+    onSaved();
+  }
+
+  return (
+    <section className="rounded-3xl border border-yellow-400/30 bg-zinc-950 p-4" aria-labelledby="meal-form-title">
+      <h2 id="meal-form-title" className="text-lg font-black text-white">{editing ? t("meal.edit") : copiedFrom ? t("meal.copyTitle") : t("meal.log")}</h2>
+
+      <div role="group" aria-label={t("meal.mode")} className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-white/[0.05] p-1">
+        {(["detailed", "photo_only"] as const).map((mode) => (
+          <button key={mode} type="button" aria-pressed={draft.mode === mode} onClick={() => setDraft({ ...draft, mode })} className={`min-h-11 rounded-xl text-sm font-bold ${draft.mode === mode ? "bg-yellow-400 text-black" : "text-zinc-300"}`}>
+            {t(mode === "detailed" ? "meal.modeDetailed" : "meal.modePhoto")}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <label className="text-xs text-zinc-400">
+          {t("meal.when")}
+          <input type="datetime-local" value={draft.eatenAt} onChange={(e) => setDraft({ ...draft, eatenAt: e.target.value })} className={`${input} mt-1 [color-scheme:dark]`} />
+        </label>
+        <label className="text-xs text-zinc-400">
+          {t("meal.type")}
+          <select value={draft.mealType} onChange={(e) => setDraft({ ...draft, mealType: e.target.value as MealType })} className={`${input} mt-1`}>
+            {MEAL_TYPES.map((type) => (
+              <option key={type} value={type}>{t(`meal.type.${type}` as MessageKey)}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      <div className="mt-3">
+        {preview ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={preview} alt={t("meal.photoAlt")} className="max-h-60 w-full rounded-2xl object-cover" />
+        ) : null}
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-2xl bg-yellow-400 text-sm font-black text-black">
+            {t("meal.takePhoto")}
+            <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => choosePhoto(e.target.files?.[0] ?? null)} />
+          </label>
+          <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-2xl border border-white/15 text-sm font-bold text-white">
+            {t("meal.choosePhoto")}
+            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => choosePhoto(e.target.files?.[0] ?? null)} />
+          </label>
+        </div>
+        {(preview || draft.photoPath) && draft.mode === "detailed" ? (
+          <button type="button" onClick={() => { setFile(null); setPreview(null); setDraft({ ...draft, photoPath: null }); }} className="mt-2 min-h-11 text-xs font-bold text-rose-300">
+            {t("meal.removePhoto")}
+          </button>
+        ) : null}
+      </div>
+
+      {draft.mode === "detailed" ? (
+        <ol className="mt-4 space-y-3">
+          {draft.items.map((item, index) => (
+            <li key={index} className="rounded-2xl border border-white/[0.08] bg-black/40 p-3">
+              <input aria-label={t("meal.food")} placeholder={t("meal.foodPlaceholder")} value={item.name} onChange={(e) => patchItem(index, { name: e.target.value.slice(0, 120) })} className={input} />
+              <div className="mt-2 grid grid-cols-3 gap-2">
+                <label className="text-[11px] text-zinc-400">{t("meal.amount")}<input inputMode="decimal" value={text[`${index}.amount`] ?? ""} onChange={(e) => setNumber(index, "amount", e.target.value)} className={input} /></label>
+                <label className="text-[11px] text-zinc-400">{t("meal.unit")}
+                  <select value={item.unit ?? "g"} onChange={(e) => patchItem(index, { unit: e.target.value as FoodUnit })} className={input}>
+                    {UNITS.map((unit) => <option key={unit} value={unit}>{t(`meal.unit.${unit}` as MessageKey)}</option>)}
+                  </select>
+                </label>
+                <label className="text-[11px] text-zinc-400">{t("meal.state")}
+                  <select value={item.food_state ?? ""} onChange={(e) => patchItem(index, { food_state: (e.target.value || null) as MealItem["food_state"] })} className={input}>
+                    <option value="">—</option>
+                    <option value="raw">{t("meal.raw")}</option>
+                    <option value="cooked">{t("meal.cooked")}</option>
+                  </select>
+                </label>
+              </div>
+              <div className="mt-2 grid grid-cols-4 gap-2">
+                {(["kcal", "protein_g", "carbs_g", "fat_g"] as const).map((key) => (
+                  <label key={key} className="text-[11px] text-zinc-400">{t(`meal.${key}` as MessageKey)}
+                    <input inputMode="decimal" placeholder="?" value={text[`${index}.${key}`] ?? ""} onChange={(e) => setNumber(index, key, e.target.value)} className={input} />
+                  </label>
+                ))}
+              </div>
+              {draft.items.length > 1 ? (
+                <button type="button" onClick={() => removeItem(index)} className="mt-2 min-h-11 text-xs font-bold text-rose-300">{t("meal.removeFood")}</button>
+              ) : null}
+            </li>
+          ))}
+          <li>
+            <button type="button" onClick={() => setDraft({ ...draft, items: [...draft.items, emptyItem()] })} className="min-h-11 w-full rounded-xl border border-dashed border-yellow-400/40 text-sm font-bold text-yellow-300">
+              {t("meal.addFood")}
+            </button>
+          </li>
+        </ol>
+      ) : (
+        <p className="mt-3 rounded-2xl bg-yellow-400/[0.06] p-3 text-xs text-yellow-100">{t("meal.photoOnlyHint")}</p>
+      )}
+
+      <label className="mt-3 block text-xs text-zinc-400">
+        {t("meal.notes")}
+        <textarea value={draft.notes} maxLength={1000} rows={2} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-base text-white outline-none focus:border-yellow-400" />
+      </label>
+      {draft.mode === "detailed" ? <p className="mt-2 text-[11px] text-zinc-500">{t("meal.unknownHint")}</p> : null}
+      {editing ? <p className="mt-1 text-[11px] text-zinc-500">{t("meal.editReopens")}</p> : null}
+
+      {message ? <p role="alert" className="mt-3 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-100">{message}</p> : null}
+
+      <div className="mt-4 grid grid-cols-2 gap-2">
+        <button type="button" onClick={onCancel} className="min-h-12 rounded-2xl border border-white/15 text-sm font-bold text-white">{t("meal.cancel")}</button>
+        <button type="button" disabled={busy} onClick={save} className="min-h-12 rounded-2xl bg-yellow-400 text-sm font-black text-black disabled:opacity-50">{busy ? t("meal.saving") : t("meal.save")}</button>
+      </div>
+    </section>
+  );
+}

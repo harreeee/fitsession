@@ -1617,6 +1617,9 @@ export default function TrainerScanPage() {
                 <Link href="/coaching/library" className="flex min-h-12 items-center justify-center rounded-2xl border border-white/15 bg-[#111] px-3 text-sm font-bold text-white">
                   {t("workout.library")}
                 </Link>
+                <Link href="/coaching/meals" className="flex min-h-12 items-center justify-center rounded-2xl border border-white/15 bg-[#111] px-3 text-sm font-bold text-white">
+                  {t("nav.mealReview")}
+                </Link>
                 <button type="button" onClick={() => void openMobileTab("client")} className="flex min-h-12 items-center justify-center rounded-2xl border border-white/15 bg-[#111] px-3 text-sm font-bold text-white md:hidden">
                   {t("scan.clientsTab")}
                 </button>
