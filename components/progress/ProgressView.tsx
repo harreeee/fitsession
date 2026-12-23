@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import WeightPanel from "@/components/progress/WeightPanel";
 import ActivityPanel from "@/components/progress/ActivityPanel";
+import { MeasurementsPanel, RecoveryPanel } from "@/components/progress/BodyPanels";
 import { PageSkeleton } from "@/components/ui/PageTitle";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -64,6 +65,8 @@ export default function ProgressView({ clientId, viewer, userId, canWrite, canSe
       <GoalsCard goals={goals} unit={unit} clientId={clientId} userId={userId} canEdit={canSetGoals} onSaved={load} />
       <WeightPanel clientId={clientId} entries={weights} direction={goals?.weight_direction ?? null} unit={unit} onUnit={setUnit} viewer={viewer} userId={userId} canWrite={canWrite} onChanged={load} />
       <ActivityPanel clientId={clientId} entries={activity} goals={goals} viewer={viewer} userId={userId} canWrite={canWrite} onChanged={load} />
+      <MeasurementsPanel clientId={clientId} viewer={viewer} userId={userId} canWrite={canWrite} />
+      <RecoveryPanel clientId={clientId} viewer={viewer} />
     </div>
   );
 }

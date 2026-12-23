@@ -60,7 +60,10 @@ export default function ActivityPanel({
       row.cardio_type = draft.type.trim() || null;
     }
     setBusy(true);
-    const { error } = await supabase.from("activity_entries").insert(row);
+    const { error } =
+      draft.kind === "steps"
+        ? await supabase.rpc("set_daily_steps", { p_client_id: clientId, p_date: draft.day, p_steps: row.steps, p_notes: row.notes })
+        : await supabase.from("activity_entries").insert(row);
     setBusy(false);
     if (error) return setMessage(error.message);
     setDraft(null);
@@ -121,6 +124,9 @@ export default function ActivityPanel({
                 {t("progress.steps")}
                 <input inputMode="numeric" autoFocus value={draft.steps} onChange={(e) => setDraft({ ...draft, steps: e.target.value })} className={input} />
               </label>
+            ) : null}
+            {draft.kind === "steps" ? (
+              <p className="text-[11px] text-zinc-500">{t("progress.stepsTotalHint")}</p>
             ) : (
               <>
                 <input aria-label={t("progress.cardioType")} placeholder={t("progress.cardioType")} value={draft.type} onChange={(e) => setDraft({ ...draft, type: e.target.value.slice(0, 60) })} className={input} />
@@ -143,7 +149,11 @@ export default function ActivityPanel({
               <button
                 key={kind}
                 type="button"
-                onClick={() => setDraft({ kind, day: today, steps: "", duration: "", distance: "", type: "", notes: "" })}
+                onClick={() => {
+                  // Steps are one total per date: open the form on today's saved total so saving replaces it.
+                  const own = entries.find((e) => e.kind === "steps" && e.activity_date === today && e.source === editableSource);
+                  setDraft({ kind, day: today, steps: kind === "steps" && own ? String(own.steps ?? "") : "", duration: "", distance: "", type: "", notes: "" });
+                }}
                 className={`min-h-12 rounded-2xl text-sm font-bold ${kind === "steps" ? "bg-yellow-400 text-black" : "border border-white/15 text-white"}`}
               >
                 {t(kind === "steps" ? "progress.addSteps" : "progress.addCardio")}

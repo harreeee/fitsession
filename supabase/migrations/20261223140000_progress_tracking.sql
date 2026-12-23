@@ -1,4 +1,5 @@
--- Release A, part 1: body weight, daily activity and client goals.
+-- Release A, part 1 (V2 Phase 1 progress module): body weight, daily activity,
+-- body measurements, recovery logs and client goals.
 --
 -- * Clients record their own weight (kg or lb, stored in kg) and activity (steps,
 --   cardio) and may edit or delete only their own manual entries.
@@ -97,6 +98,9 @@ create table if not exists public.activity_entries (
 create index if not exists activity_entries_client_idx on public.activity_entries (client_id, activity_date desc);
 create unique index if not exists activity_entries_source_ref_unique
   on public.activity_entries (client_id, source, source_ref) where source_ref is not null;
+-- One daily step total per client, date and source: saving again replaces the total.
+create unique index if not exists activity_entries_daily_steps_unique
+  on public.activity_entries (client_id, activity_date, source) where kind = 'steps';
 
 -- 4. Goals (set by coaches; weight direction decides how a change is shown) -----------------
 
@@ -184,3 +188,110 @@ create trigger body_weight_entries_guard before update on public.body_weight_ent
 drop trigger if exists activity_entries_guard on public.activity_entries;
 create trigger activity_entries_guard before update on public.activity_entries
   for each row execute function fxa_private.progress_entry_guard();
+
+
+-- 6. Daily step total (one effective total per date and source) -----------------------------
+-- Runs with the caller's rights, so the row-level policies above still decide access.
+create or replace function public.set_daily_steps(p_client_id uuid, p_date date, p_steps integer, p_notes text default null)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $$
+declare
+  v_source text := case when public.fxa_is_own_client(p_client_id) then 'client' else 'coach' end;
+  v_id uuid;
+begin
+  if p_steps is null or p_steps < 0 or p_steps > 200000 then
+    raise exception 'Steps must be between 0 and 200000.';
+  end if;
+  insert into public.activity_entries (client_id, activity_date, kind, steps, notes, source, recorded_by)
+  values (p_client_id, p_date, 'steps', p_steps, nullif(btrim(p_notes), ''), v_source, auth.uid())
+  on conflict (client_id, activity_date, source) where kind = 'steps'
+  do update set steps = excluded.steps, notes = excluded.notes
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+revoke execute on function public.set_daily_steps(uuid, date, integer, text) from public, anon;
+grant execute on function public.set_daily_steps(uuid, date, integer, text) to authenticated, service_role;
+
+-- 7. Body measurements (tape measurements, stored in cm) -----------------------------------
+
+create table if not exists public.body_measurements (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  measured_at timestamptz not null,
+  metric text not null check (metric in ('waist', 'hips', 'chest', 'neck', 'left_arm', 'right_arm', 'left_thigh', 'right_thigh', 'left_calf', 'right_calf')),
+  value_cm numeric(5, 1) not null check (value_cm between 5 and 300),
+  entered_unit text not null default 'cm' check (entered_unit in ('cm', 'in')),
+  source text not null check (source in ('client', 'coach', 'inbody', 'integration')),
+  source_ref text check (source_ref is null or char_length(source_ref) <= 200),
+  notes text check (notes is null or char_length(notes) <= 500),
+  recorded_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (measured_at <= created_at + interval '1 day')
+);
+create index if not exists body_measurements_client_idx on public.body_measurements (client_id, metric, measured_at desc);
+create unique index if not exists body_measurements_source_ref_unique
+  on public.body_measurements (client_id, source, metric, source_ref) where source_ref is not null;
+
+alter table public.body_measurements enable row level security;
+create policy body_measurements_select on public.body_measurements for select to authenticated
+  using (public.fxa_is_own_client(client_id) or public.fxa_can_coach_client(client_id));
+create policy body_measurements_client_insert on public.body_measurements for insert to authenticated
+  with check (public.fxa_is_own_client(client_id) and source = 'client' and recorded_by = auth.uid());
+create policy body_measurements_coach_insert on public.body_measurements for insert to authenticated
+  with check (public.current_user_role() <> 'manager' and public.fxa_can_coach_client(client_id) and source = 'coach' and recorded_by = auth.uid());
+create policy body_measurements_client_update on public.body_measurements for update to authenticated
+  using (public.fxa_is_own_client(client_id) and source = 'client')
+  with check (public.fxa_is_own_client(client_id) and source = 'client');
+create policy body_measurements_coach_update on public.body_measurements for update to authenticated
+  using (public.current_user_role() <> 'manager' and public.fxa_can_coach_client(client_id) and source = 'coach')
+  with check (public.current_user_role() <> 'manager' and public.fxa_can_coach_client(client_id) and source = 'coach');
+create policy body_measurements_client_delete on public.body_measurements for delete to authenticated
+  using (public.fxa_is_own_client(client_id) and source = 'client');
+create policy body_measurements_coach_delete on public.body_measurements for delete to authenticated
+  using (public.current_user_role() <> 'manager' and public.fxa_can_coach_client(client_id) and source = 'coach');
+
+drop trigger if exists body_measurements_guard on public.body_measurements;
+create trigger body_measurements_guard before update on public.body_measurements
+  for each row execute function fxa_private.progress_entry_guard();
+
+-- 8. Recovery log (optional, client-entered, one per day; not a medical assessment) ---------
+
+create table if not exists public.recovery_logs (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  log_date date not null,
+  sleep_min integer check (sleep_min is null or sleep_min between 0 and 1440),
+  energy smallint check (energy is null or energy between 1 and 5),
+  soreness smallint check (soreness is null or soreness between 1 and 5),
+  stress smallint check (stress is null or stress between 1 and 5),
+  notes text check (notes is null or char_length(notes) <= 500),
+  source text not null default 'client' check (source in ('client', 'integration')),
+  recorded_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (client_id, log_date),
+  check (sleep_min is not null or energy is not null or soreness is not null or stress is not null or notes is not null)
+);
+
+alter table public.recovery_logs enable row level security;
+create policy recovery_logs_select on public.recovery_logs for select to authenticated
+  using (public.fxa_is_own_client(client_id) or public.fxa_can_coach_client(client_id));
+create policy recovery_logs_client_insert on public.recovery_logs for insert to authenticated
+  with check (public.fxa_is_own_client(client_id) and source = 'client' and recorded_by = auth.uid());
+create policy recovery_logs_client_update on public.recovery_logs for update to authenticated
+  using (public.fxa_is_own_client(client_id) and source = 'client')
+  with check (public.fxa_is_own_client(client_id) and source = 'client');
+create policy recovery_logs_client_delete on public.recovery_logs for delete to authenticated
+  using (public.fxa_is_own_client(client_id) and source = 'client');
+
+drop trigger if exists recovery_logs_guard on public.recovery_logs;
+create trigger recovery_logs_guard before update on public.recovery_logs
+  for each row execute function fxa_private.progress_entry_guard();
+
+revoke all on public.body_measurements, public.recovery_logs from anon;
+grant select, insert, update, delete on public.body_measurements, public.recovery_logs to authenticated;

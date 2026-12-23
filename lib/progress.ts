@@ -117,10 +117,19 @@ export function lastNDays(n: number, today = torontoDay()) {
 }
 
 /** Steps per day (summing several entries on one day); days without entries stay null, not 0. */
+const STEP_SOURCE_ORDER = ["client", "coach", "integration"];
+
+/** One effective step total per day: the client's own total wins, then a coach entry, then a device. Never summed. */
+export function effectiveSteps(entries: ActivityEntry[], day: string): ActivityEntry | null {
+  const rows = entries.filter((e) => e.kind === "steps" && e.activity_date === day);
+  rows.sort((a, b) => STEP_SOURCE_ORDER.indexOf(a.source) - STEP_SOURCE_ORDER.indexOf(b.source));
+  return rows[0] ?? null;
+}
+
 export function stepsByDay(entries: ActivityEntry[], days: string[]) {
   return days.map((day) => {
-    const rows = entries.filter((e) => e.kind === "steps" && e.activity_date === day);
-    return { day, steps: rows.length ? rows.reduce((sum, e) => sum + Number(e.steps || 0), 0) : null };
+    const row = effectiveSteps(entries, day);
+    return { day, steps: row ? Number(row.steps || 0) : null, source: row?.source ?? null };
   });
 }
 

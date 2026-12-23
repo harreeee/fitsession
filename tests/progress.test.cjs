@@ -136,3 +136,55 @@ test('goals: coach sets, client reads but cannot change', async () => {
   await actor(u.client2);
   assert.equal(await scalar('select count(*)::int as v from client_goals'), 0);
 });
+
+test('daily steps: saving again replaces the total, one row per date and source', async () => {
+  await actor(u.client);
+  const yesterday = "current_date - 1";
+  const a = await scalar(`select public.set_daily_steps($1, ${yesterday}, 6000) as v`, [c1]);
+  const b = await scalar(`select public.set_daily_steps($1, ${yesterday}, 7400, 'walk') as v`, [c1]);
+  assert.equal(a, b);
+  assert.equal(await scalar(`select steps as v from activity_entries where client_id=$1 and kind='steps' and activity_date=${yesterday} and source='client'`, [c1]), 7400);
+  await assert.rejects(db.query(`select public.set_daily_steps($1, ${yesterday}, -1)`, [c1]), /between 0 and 200000/);
+  await assert.rejects(db.query(`select public.set_daily_steps($1, ${yesterday}, 500)`, [c2]), /row-level security/);
+  // A coach total is kept separately from the client's total, never summed into it.
+  await actor(u.pt);
+  await db.query(`select public.set_daily_steps($1, ${yesterday}, 5000)`, [c1]);
+  assert.equal(await scalar(`select count(*)::int as v from activity_entries where client_id=$1 and kind='steps' and activity_date=${yesterday}`, [c1]), 2);
+  await actor(u.manager);
+  await assert.rejects(db.query(`select public.set_daily_steps($1, ${yesterday}, 5000)`, [c1]), /row-level security/);
+});
+
+test('body measurements: client owns manual rows; coach rows and other clients are protected', async () => {
+  await actor(u.client);
+  const { rows } = await db.query("insert into body_measurements(client_id,measured_at,metric,value_cm,entered_unit,source,recorded_by) values($1,now(),'waist',82.0,'cm','client',$2) returning id", [c1, u.client]);
+  await db.query('update body_measurements set value_cm=81.5 where id=$1', [rows[0].id]);
+  await assert.rejects(db.query("insert into body_measurements(client_id,measured_at,metric,value_cm,source,recorded_by) values($1,now(),'waist',82,'inbody',$2)", [c1, u.client]), /row-level security/);
+  await assert.rejects(db.query("insert into body_measurements(client_id,measured_at,metric,value_cm,source,recorded_by) values($1,now(),'height',170,'client',$2)", [c1, u.client]), /check constraint/);
+  await assert.rejects(db.query('update body_measurements set source=$2 where id=$1', [rows[0].id, 'coach']), /row-level security|cannot change/);
+  await actor(u.coach);
+  const coachRow = await db.query("insert into body_measurements(client_id,measured_at,metric,value_cm,source,recorded_by) values($1,now(),'hips',94,'coach',$2) returning id", [c1, u.coach]);
+  await actor(u.client);
+  await db.query('delete from body_measurements where id=$1', [coachRow.rows[0].id]);
+  await root();
+  assert.equal(await scalar('select count(*)::int as v from body_measurements where client_id=$1', [c1]), 2);
+  await actor(u.client2);
+  assert.equal(await scalar('select count(*)::int as v from body_measurements'), 0);
+  // The assigned PT of client A has no access to client B's rows.
+  await root();
+  await db.query("insert into body_measurements(client_id,measured_at,metric,value_cm,source) values($1,now(),'waist',70,'coach')", [c2]);
+  await actor(u.pt);
+  assert.equal(await scalar('select count(*)::int as v from body_measurements where client_id=$1', [c2]), 0);
+});
+
+test('recovery log: one per day, client-only writes, coach reads', async () => {
+  await actor(u.client);
+  await db.query("insert into recovery_logs(client_id,log_date,sleep_min,energy,soreness,stress,recorded_by) values($1,current_date,435,4,2,2,$2)", [c1, u.client]);
+  await assert.rejects(db.query("insert into recovery_logs(client_id,log_date,energy,recorded_by) values($1,current_date,3,$2)", [c1, u.client]), /duplicate key/);
+  await assert.rejects(db.query("insert into recovery_logs(client_id,log_date,energy,recorded_by) values($1,current_date - 1,9,$2)", [c1, u.client]), /check constraint/);
+  await assert.rejects(db.query("insert into recovery_logs(client_id,log_date,recorded_by) values($1,current_date - 2,$2)", [c1, u.client]), /check constraint/);
+  await actor(u.pt);
+  assert.equal(await scalar('select count(*)::int as v from recovery_logs where client_id=$1', [c1]), 1);
+  await assert.rejects(db.query("insert into recovery_logs(client_id,log_date,energy,recorded_by) values($1,current_date - 3,3,$2)", [c1, u.pt]), /row-level security/);
+  await actor(u.client2);
+  assert.equal(await scalar('select count(*)::int as v from recovery_logs'), 0);
+});
