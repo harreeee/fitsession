@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import TrainerNav from "@/components/TrainerNav";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -17,6 +18,8 @@ const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 t
 export default function WorkoutLibraryPage() {
   const access = useCoachingAccess();
   const { t } = useI18n();
+  const router = useRouter();
+  const [clients, setClients] = useState<{ id: string; full_name: string }[]>([]);
   const [view, setView] = useState<"templates" | "exercises">("templates");
   const [templates, setTemplates] = useState<Template[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -28,10 +31,12 @@ export default function WorkoutLibraryPage() {
   const [newExercise, setNewExercise] = useState({ name: "", name_en: "", category: "", equipment: "", video_url: "" });
 
   const load = useCallback(async () => {
-    const [templateRes, exerciseRes] = await Promise.all([
+    const [templateRes, exerciseRes, clientRes] = await Promise.all([
       supabase.from("workout_templates").select("id, title, description, level, is_active, updated_at, workout_template_items(id, position, exercise_id, sets, reps, rest_seconds, notes)").eq("is_active", true).order("title"),
       supabase.from("workout_exercises").select("id, name, name_en, category, equipment, video_url, is_active").order("name"),
+      supabase.from("clients").select("id, full_name").eq("status", "active").order("full_name"),
     ]);
+    setClients((clientRes.data || []) as { id: string; full_name: string }[]);
     const failure = templateRes.error || exerciseRes.error;
     if (failure) {
       setError(isMissingWorkoutSchema(failure) ? t("workout.migrationMissing") : failure.message);
@@ -164,6 +169,20 @@ export default function WorkoutLibraryPage() {
         )}
         <h1 className="text-3xl font-semibold">{t("workout.library")}</h1>
         <p className="mt-1 text-sm text-zinc-400">{t("workout.libraryHint")}</p>
+
+        <label className="mt-4 block rounded-2xl border border-yellow-400/30 bg-yellow-400/[0.06] p-3 text-sm font-semibold text-yellow-200">
+          {t("workout.pickClient")}
+          <select
+            value=""
+            onChange={(e) => e.target.value && router.push(`/coaching/clients/${e.target.value}`)}
+            className={`${input} mt-2`}
+          >
+            <option value="">{t("workout.openClient")}…</option>
+            {clients.map((client) => (
+              <option key={client.id} value={client.id}>{client.full_name}</option>
+            ))}
+          </select>
+        </label>
 
         {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
         {message ? <p role="status" className="mt-4 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}

@@ -59,7 +59,15 @@ export default function ClientWorkoutsPage() {
       return;
     }
     setClientName((clientRes.data as { full_name: string } | null)?.full_name || "");
-    setWorkouts((workoutRes.data || []) as ClientWorkout[]);
+    const loaded = (workoutRes.data || []) as ClientWorkout[];
+    setWorkouts(loaded);
+    // Opened from the scanner with ?log=1: go straight to recording when there is one PT workout.
+    if (new URLSearchParams(window.location.search).get("log") === "1") {
+      window.history.replaceState(null, "", window.location.pathname);
+      const ptWorkouts = loaded.filter((w) => w.status === "active" && w.mode === "pt");
+      if (ptWorkouts.length === 1) setLogging(ptWorkouts[0]);
+      else if (ptWorkouts.length > 1) setMessage(t("workout.chooseToStart"));
+    }
     const sessionRows = (sessionRes.data || []) as WorkoutSession[];
     setSessions(sessionRows);
     setTemplates((templateRes.data || []) as { id: string; title: string }[]);
