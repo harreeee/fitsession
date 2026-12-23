@@ -4,6 +4,7 @@ import { businessDate, currentPackage as selectCurrentPackage, formatBusinessDat
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import TrainerNav from "@/components/TrainerNav";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../lib/supabaseClient";
 import { SessionHistoryFilterBar, SessionHistoryFooter, SessionHistorySummary } from "../../../../components/SessionHistoryControls";
@@ -529,9 +530,10 @@ export default function TrainerClientDetailPage() {
   }
 
   return (
-    <main className="min-h-screen bg-black p-3 text-white md:p-5">
+    <main className="min-h-screen bg-black p-3 pb-28 text-white md:p-5">
       <div className="min-h-screen rounded-3xl bg-[radial-gradient(circle_at_top_left,_rgba(250,180,20,0.16),_transparent_30%),linear-gradient(135deg,_#050505,_#101010_45%,_#050505)] p-4">
         <div className="mx-auto max-w-7xl">
+          <TrainerNav active="Clients" />
           <header className="mb-5 rounded-3xl border border-yellow-500/25 bg-black/50 p-5 shadow-2xl">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>

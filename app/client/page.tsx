@@ -1,11 +1,11 @@
 "use client";
 import { currentPackage as selectCurrentPackage } from "@/lib/businessTime";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, Suspense, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import FXABrandLogo from "@/components/FXABrandLogo";
+import { PageSkeleton } from "@/components/ui/PageTitle";
 import QRCode from "qrcode";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -209,23 +209,7 @@ function StatusPill({ status }: { status: string | null }) {
 }
 
 
-function HomeIcon({ className = "h-6 w-6" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className} aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 10.5 12 3.75l8.25 6.75v8.25a1.5 1.5 0 0 1-1.5 1.5h-13.5a1.5 1.5 0 0 1-1.5-1.5V10.5Z" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M9 20.25v-6h6v6" />
-    </svg>
-  );
-}
 
-function QrIcon({ className = "h-6 w-6" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className} aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h6v6H4V4Zm10 0h6v6h-6V4ZM4 14h6v6H4v-6Z" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M14 14h2v2h-2v-2Zm4 0h2v2h-2v-2Zm-4 4h2v2h-2v-2Zm4 0h2v2h-2v-2Z" />
-    </svg>
-  );
-}
 
 function CalendarIcon({ className = "h-6 w-6" }: { className?: string }) {
   return (
@@ -235,14 +219,6 @@ function CalendarIcon({ className = "h-6 w-6" }: { className?: string }) {
   );
 }
 
-function UserIcon({ className = "h-6 w-6" }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className} aria-hidden="true">
-      <circle cx="12" cy="8.25" r="3.25" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M5 20c.7-4.1 3.1-6.15 7-6.15S18.3 15.9 19 20" />
-    </svg>
-  );
-}
 
 function HistoryIcon({ className = "h-6 w-6" }: { className?: string }) {
   return (
@@ -341,6 +317,14 @@ async function compressProfilePhoto(file: File): Promise<Blob> {
 }
 
 export default function ClientPortalPage() {
+  return (
+    <Suspense fallback={<PageSkeleton />}>
+      <ClientPortal />
+    </Suspense>
+  );
+}
+
+function ClientPortal() {
   const router = useRouter();
   const { t, date: formatDay, time: formatClock } = useI18n();
   const [homeSegment, setHomeSegment] = useState<"upcoming" | "history">("upcoming");
@@ -361,7 +345,8 @@ export default function ClientPortalPage() {
   const [showQrFullscreen, setShowQrFullscreen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [checkingRole, setCheckingRole] = useState(true);
-  const [activeTab, setActiveTab] = useState<"home" | "qr" | "schedule" | "account">("home");
+  const searchParams = useSearchParams();
+  const activeTab: "home" | "account" = searchParams.get("tab") === "account" ? "account" : "home";
 
   const [clientPhotoPath, setClientPhotoPath] = useState("");
   const [clientPhotoUrl, setClientPhotoUrl] = useState("");
@@ -384,10 +369,7 @@ export default function ClientPortalPage() {
     router.push("/client/login");
   }
 
-  function selectTab(tab: "home" | "qr" | "schedule" | "account") {
-    setActiveTab(tab);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
+
 
   async function loadClientProfilePhoto(path: string | null | undefined) {
     const cleanPath = String(path || "").trim();
@@ -774,38 +756,7 @@ export default function ClientPortalPage() {
   }, [router]);
 
   if (checkingRole || loading || !client) {
-    return (
-      <main className="flex min-h-screen items-center justify-center bg-[#080808]">
-        <style jsx global>{`
-          @keyframes spin-slow {
-            to {
-              transform: rotate(360deg);
-            }
-          }
-
-          .spin-slow {
-            animation: spin-slow 2s linear infinite;
-          }
-        `}</style>
-
-        <div className="flex flex-col items-center gap-5 text-center">
-          <div className="relative h-14 w-14">
-            <div className="absolute inset-0 rounded-full border-2 border-yellow-400/20" />
-            <div className="spin-slow absolute inset-0 rounded-full border-t-2 border-yellow-400" />
-          </div>
-
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-yellow-400">
-              FXA FITNESS
-            </p>
-
-            <p className="mt-1.5 text-sm text-gray-400">
-              {checkingRole ? t("client.verifying") : t("client.loadingPortal")}
-            </p>
-          </div>
-        </div>
-      </main>
-    );
+    return <PageSkeleton />;
   }
 
   const activePackage = selectCurrentPackage(client.session_packages || []);
@@ -820,7 +771,7 @@ export default function ClientPortalPage() {
   const canSnoozeCheckin = checkinSnooze.count < CHECKIN_MAX_SNOOZES;
 
   return (
-    <main className="min-h-screen bg-[#050505] text-white">
+    <div>
       <style jsx global>{`
         html,
         body {
@@ -874,47 +825,8 @@ export default function ClientPortalPage() {
         }
       `}</style>
 
-      <header className="fxa-safe-top sticky top-0 z-30 border-b border-white/[0.06] bg-black/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-xl items-center justify-between px-4 pb-3 pt-2">
-          <button
-            type="button"
-            onClick={() => selectTab("home")}
-            className="flex items-center gap-2 rounded-xl py-2 text-left"
-            aria-label="Go to home"
-          >
-            <div>
-              <FXABrandLogo
-                priority
-                className="h-8 w-[150px]"
-              />
-              <p className="mt-0.5 text-xs text-zinc-500">{t("client.portal")}</p>
-            </div>
-          </button>
 
-          <button
-            type="button"
-            onClick={() => selectTab("account")}
-            className={`flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border text-xs font-black transition active:scale-95 ${
-              activeTab === "account"
-                ? "border-yellow-400 bg-yellow-400 text-black"
-                : "border-white/10 bg-white/[0.05] text-white"
-            }`}
-            aria-label="Open account"
-          >
-            {clientPhotoUrl ? (
-              <img
-                src={clientPhotoUrl}
-                alt={`${client.full_name} profile`}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              getInitials(client.full_name) || "FX"
-            )}
-          </button>
-        </div>
-      </header>
-
-      <div className="fxa-bottom-space mx-auto max-w-xl px-4 pt-5 sm:px-5">
+      <div>
         {activeTab === "home" ? (
           <div className="fade-up space-y-4">
             <section className="overflow-hidden rounded-[28px] border border-yellow-400/25 bg-[radial-gradient(circle_at_top_right,_rgba(250,204,21,0.17),_transparent_40%),linear-gradient(145deg,_#151208,_#0a0a0a_55%,_#050505)] p-5 shadow-2xl">
@@ -1125,137 +1037,6 @@ export default function ClientPortalPage() {
           </div>
         ) : null}
 
-        {activeTab === "qr" ? (
-          <div className="fade-up">
-            <section className="text-center">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-yellow-400">
-                {t("client.qrPageEyebrow")}
-              </p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">{t("client.qrPageTitle")}</h1>
-              <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-zinc-500">
-                {t("client.qrPageBody")}
-              </p>
-            </section>
-
-            <section className="mt-5 rounded-[32px] border border-yellow-400/20 bg-[radial-gradient(circle_at_top,_rgba(250,204,21,0.13),_transparent_40%),#0c0c0c] p-5 shadow-2xl">
-              <div className="flex items-center justify-center">
-                <div className="glow-pulse rounded-[28px] border border-yellow-400/30 bg-white p-4">
-                  {qrCode ? (
-                    <img
-                      src={qrCode}
-                      alt={t("client.qrTitle")}
-                      className="h-[min(72vw,320px)] w-[min(72vw,320px)] rounded-2xl object-contain"
-                    />
-                  ) : (
-                    <div className="flex h-[min(72vw,320px)] w-[min(72vw,320px)] items-center justify-center rounded-2xl bg-zinc-100 text-sm text-zinc-400">
-                      {t("client.qrMissing")}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-5 text-center">
-                <h2 className="text-xl font-semibold text-white">{client.full_name}</h2>
-                <div className="mt-2 flex justify-center">
-                  <StatusPill status={client.status} />
-                </div>
-              </div>
-
-              {qrCode ? (
-                <button
-                  type="button"
-                  onClick={() => setShowQrFullscreen(true)}
-                  className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-yellow-400 px-5 text-sm font-bold text-black transition active:scale-[0.98]"
-                >
-                  <QrIcon className="h-5 w-5" />
-                  {t("client.openFull")}
-                </button>
-              ) : null}
-            </section>
-
-            <div className="mt-4 rounded-3xl border border-white/[0.08] bg-white/[0.03] p-4 text-center text-xs leading-5 text-zinc-500">
-              {t("client.brightness")}
-            </div>
-          </div>
-        ) : null}
-
-        {activeTab === "schedule" ? (
-          <div className="fade-up">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-yellow-400">{t("workout.trainingTab")}</p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">{t("client.scheduleTitle")}</h1>
-                <p className="mt-2 text-sm text-zinc-500">{t("client.scheduleBody")}</p>
-              </div>
-            </div>
-
-            <div className="mt-5 grid grid-cols-3 gap-2">
-              {([
-                ["/client/workouts", "workout.myWorkouts"],
-                ["/client/history", "workout.trainingHistory"],
-                ["/client/book", "workout.bookPt"],
-              ] as const).map(([href, key], index) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className={`flex min-h-16 items-center justify-center rounded-2xl px-2 text-center text-sm font-bold transition active:scale-[0.98] ${
-                    index === 0 ? "bg-yellow-400 text-black" : "border border-white/10 bg-white/[0.05] text-white"
-                  }`}
-                >
-                  {t(key)}
-                </Link>
-              ))}
-            </div>
-
-            {upcomingBookings.length === 0 ? (
-              <div className="mt-5 rounded-[28px] border border-dashed border-white/10 bg-white/[0.03] p-8 text-center">
-                <CalendarIcon className="mx-auto h-10 w-10 text-zinc-600" />
-                <p className="mt-4 text-base font-semibold text-white">{t("client.noUpcoming")}</p>
-                <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-zinc-500">
-                  {t("client.noUpcomingBody")}
-                </p>
-              </div>
-            ) : (
-              <div className="mt-5 space-y-3">
-                {upcomingBookings.map((booking) => (
-                  <article key={booking.id} className="rounded-[26px] border border-white/[0.08] bg-[#0e0e0e] p-4">
-                    <div className="flex gap-4">
-                      <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-yellow-400 text-black">
-                        <span className="text-[10px] font-bold uppercase">
-                          {formatDay(booking.starts_at, { month: "short" })}
-                        </span>
-                        <span className="text-xl font-black leading-none">{formatDay(booking.starts_at, { day: "numeric" })}</span>
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <p className="font-semibold text-white">
-                              {formatClock(booking.starts_at)} – {formatClock(booking.ends_at)}
-                            </p>
-                            <p className="mt-1 text-xs text-zinc-500">{formatDay(booking.starts_at, { weekday: "long", day: "numeric", month: "short" })}</p>
-                          </div>
-                          <StatusPill status={booking.status} />
-                        </div>
-
-                        <p className="mt-3 text-sm text-zinc-400">
-                          {t("client.trainerLabel")}: <span className="text-white">{booking.trainer_name || t("client.trainerUnassigned")}</span>
-                        </p>
-
-                        {booking.notes ? (
-                          <p className="mt-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 text-xs leading-5 text-zinc-400">
-                            {booking.notes}
-                          </p>
-                        ) : null}
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : null}
-
         {activeTab === "account" ? (
           <div className="fade-up space-y-4">
             <section>
@@ -1436,53 +1217,6 @@ export default function ClientPortalPage() {
         ) : null}
       </div>
 
-      <nav className="fxa-bottom-safe fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.07] bg-black/95 backdrop-blur-xl">
-        <div className="mx-auto grid max-w-xl grid-cols-4 gap-1 px-2 pt-2">
-          <button
-            type="button"
-            onClick={() => selectTab("home")}
-            className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium transition ${
-              activeTab === "home" ? "bg-yellow-400/[0.10] text-yellow-400" : "text-zinc-500"
-            }`}
-          >
-            <HomeIcon className="h-6 w-6" />
-            {t("client.tabHome")}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => selectTab("qr")}
-            className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium transition ${
-              activeTab === "qr" ? "bg-yellow-400/[0.10] text-yellow-400" : "text-zinc-500"
-            }`}
-          >
-            <QrIcon className="h-6 w-6" />
-            {t("client.tabQr")}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => selectTab("schedule")}
-            className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium transition ${
-              activeTab === "schedule" ? "bg-yellow-400/[0.10] text-yellow-400" : "text-zinc-500"
-            }`}
-          >
-            <CalendarIcon className="h-6 w-6" />
-            {t("workout.trainingTab")}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => selectTab("account")}
-            className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-2xl text-[11px] font-medium transition ${
-              activeTab === "account" ? "bg-yellow-400/[0.10] text-yellow-400" : "text-zinc-500"
-            }`}
-          >
-            <UserIcon className="h-6 w-6" />
-            {t("client.tabAccount")}
-          </button>
-        </div>
-      </nav>
 
       {showQrFullscreen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black p-4">
@@ -1514,6 +1248,6 @@ export default function ClientPortalPage() {
           </div>
         </div>
       ) : null}
-    </main>
+    </div>
   );
 }

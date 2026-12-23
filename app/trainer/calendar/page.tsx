@@ -2,6 +2,7 @@
 
 import { MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import TrainerNav from '@/components/TrainerNav';
 import { bookingFetch } from '@/lib/booking/client';
 import { BUSINESS_TIME_ZONE, businessDate, torontoInstant } from '@/lib/businessTime';
 import { validWindows, type Window } from '@/lib/booking/time';
@@ -500,9 +501,10 @@ export default function TrainerCalendarPage() {
   }
 
   return (
-    <main className="min-h-screen bg-black p-3 text-white md:p-6">
+    <main className="min-h-screen bg-black p-3 pb-28 text-white md:p-6">
       <div className="min-h-screen rounded-[2rem] bg-[radial-gradient(circle_at_top_left,_rgba(250,180,20,0.18),_transparent_35%),linear-gradient(135deg,_#050505,_#111111_45%,_#050505)] p-4 md:p-8">
         <div className="mx-auto max-w-7xl">
+          <TrainerNav active="Calendar" />
           <header className="mb-5 flex flex-col gap-4 rounded-[1.7rem] border border-white/10 bg-white/[0.06] p-5 shadow-2xl shadow-black/30 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="mb-2 text-xs font-black uppercase tracking-[0.45em] text-yellow-400">FXA FITNESS</p>
@@ -510,9 +512,6 @@ export default function TrainerCalendarPage() {
               <p className="mt-2 text-sm text-gray-400">Day, week and month scheduling. Toronto time.</p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Link href="/trainer/scan" className="rounded-full border border-white/15 px-4 py-2 text-sm font-bold text-zinc-200 hover:border-yellow-400 hover:text-yellow-300">
-                Back to Scanner
-              </Link>
               <button type="button" onClick={connect} disabled={busy || !activeTrainerId} className="rounded-full border border-yellow-400/60 px-4 py-2 text-sm font-black text-yellow-300 disabled:opacity-40">
                 {connection?.connected ? 'Reconnect Google' : 'Connect Google'}
               </button>
