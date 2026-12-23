@@ -372,7 +372,7 @@ export default function ClientSurveyPage() {
         ← {t.home}
       </Link>
       <div role="group" aria-label="Language" className="flex rounded-full border border-white/10 p-1">
-        {(["vi", "en"] as const).map((code) => (
+        {(["en", "vi"] as const).map((code) => (
           <button
             key={code}
             type="button"
