@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { formatBusinessDate } from "@/lib/businessTime";
+import { useI18n } from "@/lib/i18n";
 import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import {
@@ -40,7 +41,6 @@ type SurveyStatus = {
   points_balance: number;
 };
 
-const LANGUAGE_KEY = "fxa-survey-language";
 const GOOGLE_REVIEW_URL = process.env.NEXT_PUBLIC_GOOGLE_REVIEW_URL || "";
 const STEPS = 5;
 
@@ -230,7 +230,7 @@ function toggle(list: string[], key: string) {
 
 export default function ClientSurveyPage() {
   const router = useRouter();
-  const [language, setLanguage] = useState<SurveyLanguage>("vi");
+  const { lang: language, setLang } = useI18n();
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<SurveyStatus | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -254,11 +254,6 @@ export default function ClientSurveyPage() {
   const [pointsBalance, setPointsBalance] = useState<number | null>(null);
 
   const t = UI[language];
-
-  useEffect(() => {
-    const saved = window.localStorage.getItem(LANGUAGE_KEY);
-    if (saved === "vi" || saved === "en") setLanguage(saved);
-  }, []);
 
   useEffect(() => {
     async function load() {
@@ -285,8 +280,7 @@ export default function ClientSurveyPage() {
   }, [router]);
 
   function changeLanguage(next: SurveyLanguage) {
-    setLanguage(next);
-    window.localStorage.setItem(LANGUAGE_KEY, next);
+    setLang(next);
   }
 
   function canContinue() {

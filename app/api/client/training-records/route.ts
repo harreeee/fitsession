@@ -164,7 +164,12 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const sessionHistoryRows = (sessionHistoryData || []) as SessionHistoryRow[];
+    // Optional ?limit=N (1-50) for the home screen: only the latest rows, so the
+    // route signs photo URLs for those rows alone.
+    const limitParam = Number(request.nextUrl.searchParams.get("limit"));
+    const rowLimit = Number.isInteger(limitParam) && limitParam > 0 ? Math.min(limitParam, 50) : null;
+    const allHistoryRows = (sessionHistoryData || []) as SessionHistoryRow[];
+    const sessionHistoryRows = rowLimit ? allHistoryRows.slice(0, rowLimit) : allHistoryRows;
 
     const trainerIds = Array.from(
       new Set(
