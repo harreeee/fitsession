@@ -12,9 +12,9 @@ const BUSINESS_TIME_ZONE = "America/Toronto";
 function readStoredLanguage(): Language {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored === "en" ? "en" : "vi";
+    return stored === "vi" ? "vi" : "en";
   } catch {
-    return "vi";
+    return "en";
   }
 }
 
@@ -39,7 +39,7 @@ export function setLanguage(next: Language) {
 }
 
 export function translate(language: Language, key: MessageKey, values?: Record<string, string | number>) {
-  const template = MESSAGES[language][key] ?? MESSAGES.vi[key] ?? key;
+  const template = MESSAGES[language][key] ?? MESSAGES.en[key] ?? key;
   if (!values) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
     values[name] === undefined ? match : String(values[name]),
@@ -62,9 +62,9 @@ type I18n = {
 const I18nContext = createContext<I18n | null>(null);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  // Server render and first client render use Vietnamese; the stored choice
-  // applies right after hydration without a mismatch.
-  const lang = useSyncExternalStore(subscribe, readStoredLanguage, () => "vi" as Language);
+  // English is the default. Server render and first client render use English;
+  // a stored choice of Vietnamese applies right after hydration without a mismatch.
+  const lang = useSyncExternalStore(subscribe, readStoredLanguage, () => "en" as Language);
   const locale = lang === "vi" ? "vi-VN" : "en-CA";
 
   const t = useCallback<I18n["t"]>((key, values) => translate(lang, key, values), [lang]);

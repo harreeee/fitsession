@@ -26,8 +26,8 @@ export default function LanguageToggle() {
 
   return (
     <div className="fixed bottom-24 right-4 z-[90] flex rounded-full border border-yellow-400/25 bg-black/85 p-1 text-[11px] font-black uppercase tracking-[0.12em] shadow-2xl shadow-black/50 backdrop-blur md:bottom-4">
-      {option("vi", "VI", t("lang.useVi"))}
       {option("en", "EN", t("lang.useEn"))}
+      {option("vi", "VI", t("lang.useVi"))}
     </div>
   );
 }
