@@ -60,7 +60,7 @@ export async function POST(request: Request) {
     .from("survey_red_flags")
     .select("id, survey_id, client_id, trainer_id, is_anonymous, reasons, created_at")
     .is("notified_at", null)
-    .eq("status", "open")
+    .eq("status", "new")
     .gte("created_at", since)
     .order("created_at", { ascending: true })
     .limit(20);

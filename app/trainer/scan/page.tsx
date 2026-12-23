@@ -9,6 +9,7 @@ import { Html5Qrcode } from "html5-qrcode";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
+import { useI18n } from "@/lib/i18n";
 
 type ScanResult = {
   type: "success" | "error" | "";
@@ -328,6 +329,9 @@ function getLeadSourceLabel(source: string | null, detail: string | null) {
 }
 
 export default function TrainerScanPage() {
+  const { t } = useI18n();
+  // Nutrition coaches also train clients online: they pick the session type first.
+  const [scanType, setScanType] = useState<SessionType>("training");
   const router = useRouter();
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scanningLockRef = useRef(false);
@@ -1476,12 +1480,6 @@ export default function TrainerScanPage() {
   const canUseNutrition =
     trainerRole === "nutrition_coach" || trainerRole === "admin";
 
-  const selectedStatusDescription =
-    selectedSessionStatus === "no_show"
-      ? "Client did not show up. Deducts 1 training session."
-      : selectedSessionStatus === "late_cancel"
-        ? "Client cancelled late. Deducts 1 training session."
-        : "Client attended successfully. Deducts 1 training session.";
 
   return (
     <main className="min-h-screen bg-black pb-24 text-white md:pb-8">
@@ -1793,17 +1791,55 @@ export default function TrainerScanPage() {
                     ▣
                   </div>
                   <h2 className="mt-5 text-2xl font-black md:text-3xl">
-                    Scan Client QR
+                    {t("scan.title")}
                   </h2>
-                  <p className="mx-auto mt-3 max-w-md text-sm leading-6 text-zinc-400">
-                    Choose the training result before scanning. Each training option
-                    deducts 1 training session.
-                  </p>
                 </div>
 
-                <div className="mt-8">
+                {canUseNutrition ? (
+                  <div className="mt-6">
+                    <p className="mb-2 text-xs font-black uppercase tracking-[0.13em] text-zinc-400">
+                      {t("scan.typeLabel")}
+                    </p>
+                    <div role="radiogroup" aria-label={t("scan.typeLabel")} className="grid grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
+                      {(["training", "nutrition_follow_up"] as const).map((type) => (
+                        <button
+                          key={type}
+                          type="button"
+                          role="radio"
+                          aria-checked={scanType === type}
+                          onClick={() => setScanType(type)}
+                          className={`min-h-12 rounded-xl text-sm font-black transition ${
+                            scanType === type
+                              ? type === "training"
+                                ? "bg-yellow-400 text-black"
+                                : "bg-emerald-400 text-black"
+                              : "text-zinc-300"
+                          }`}
+                        >
+                          {type === "training" ? t("scan.typeTraining") : t("scan.typeNutrition")}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                <p className="mx-auto mt-4 max-w-md text-center text-sm leading-6 text-zinc-400">
+                  {scanType === "nutrition_follow_up" && canUseNutrition ? t("scan.nutritionBody") : t("scan.trainingBody")}
+                </p>
+
+                {scanType === "nutrition_follow_up" && canUseNutrition ? (
+                  <button
+                    type="button"
+                    onClick={() => startScanner("nutrition_follow_up", "success")}
+                    className="mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-emerald-400 px-5 py-4 text-sm font-black uppercase tracking-[0.08em] text-black transition hover:bg-emerald-300 active:scale-[0.99]"
+                  >
+                    <span className="text-xl">⌗</span>
+                    {t("scan.startNutrition")}
+                  </button>
+                ) : (
+                <div className="mt-6">
                   <p className="mb-3 text-xs font-black uppercase tracking-[0.13em] text-zinc-400">
-                    Select Training Result
+                    {t("scan.resultLabel")}
                   </p>
 
                   <div className="space-y-3">
@@ -1823,14 +1859,14 @@ export default function TrainerScanPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className={`text-base font-black ${selectedSessionStatus === "success" ? "text-yellow-400" : "text-white"}`}>
-                              Success
+                              {t("scan.success")}
                             </p>
                             <span className="rounded-full bg-yellow-400/10 px-2 py-1 text-[9px] font-black uppercase text-yellow-400">
-                              Default
+                              {t("scan.default")}
                             </span>
                           </div>
                           <p className="mt-1 text-xs text-zinc-400">
-                            Client attended successfully.
+                            {t("scan.successSub")}
                           </p>
                         </div>
                         <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${selectedSessionStatus === "success" ? "border-yellow-400 bg-yellow-400 shadow-[inset_0_0_0_4px_#000]" : "border-zinc-500"}`} />
@@ -1851,9 +1887,9 @@ export default function TrainerScanPage() {
                           ✓
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-base font-black text-white">No-Show</p>
+                          <p className="text-base font-black text-white">{t("scan.noShow")}</p>
                           <p className="mt-1 text-xs text-zinc-400">
-                            Client did not show up.
+                            {t("scan.noShowSub")}
                           </p>
                         </div>
                         <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${selectedSessionStatus === "no_show" ? "border-orange-400 bg-orange-400 shadow-[inset_0_0_0_4px_#000]" : "border-zinc-500"}`} />
@@ -1874,41 +1910,19 @@ export default function TrainerScanPage() {
                           ◷
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-base font-black text-white">Late Cancel</p>
+                          <p className="text-base font-black text-white">{t("scan.lateCancel")}</p>
                           <p className="mt-1 text-xs text-zinc-400">
-                            Client cancelled late.
+                            {t("scan.lateCancelSub")}
                           </p>
                         </div>
                         <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${selectedSessionStatus === "late_cancel" ? "border-orange-500 bg-orange-500 shadow-[inset_0_0_0_4px_#000]" : "border-zinc-500"}`} />
                       </div>
                     </button>
 
-                    {canUseNutrition ? (
-                      <button
-                        type="button"
-                        onClick={() => startScanner("nutrition_follow_up", "success")}
-                        className="w-full rounded-2xl border border-emerald-400/35 bg-emerald-400/[0.06] p-4 text-left transition hover:border-emerald-400/70"
-                      >
-                        <div className="flex items-center gap-4">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-emerald-400/40 text-lg text-emerald-300">
-                            ◇
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-base font-black text-emerald-300">
-                              Nutrition Follow-Up
-                            </p>
-                            <p className="mt-1 text-xs text-zinc-400">
-                              Does not deduct a training session. Tap to scan now.
-                            </p>
-                          </div>
-                          <span className="text-lg text-emerald-300">›</span>
-                        </div>
-                      </button>
-                    ) : null}
                   </div>
 
                   <div className="mt-4 rounded-xl border border-white/10 bg-[#0c0c0c] p-3 text-xs leading-5 text-zinc-500">
-                    Selected: <span className="font-bold text-white">{getSessionStatusLabel(selectedSessionStatus)}</span> · {selectedStatusDescription}
+                    {t("scan.selected")}: <span className="font-bold text-white">{selectedSessionStatus === "no_show" ? t("scan.noShow") : selectedSessionStatus === "late_cancel" ? t("scan.lateCancel") : t("scan.success")}</span> · {t("scan.deducts")}
                   </div>
 
                   <button
@@ -1917,9 +1931,10 @@ export default function TrainerScanPage() {
                     className="mt-5 flex w-full items-center justify-center gap-3 rounded-2xl bg-yellow-400 px-5 py-4 text-sm font-black uppercase tracking-[0.08em] text-black transition hover:bg-yellow-300 active:scale-[0.99]"
                   >
                     <span className="text-xl">⌗</span>
-                    Start Scan
+                    {t("scan.start")}
                   </button>
                 </div>
+                )}
               </div>
             ) : null}
 

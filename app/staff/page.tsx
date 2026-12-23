@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { staffFetch } from "@/lib/staffFetch";
 import type { StaffAccessSnapshot } from "@/lib/staffAccess";
+import MyFeedbackCard from "@/components/MyFeedbackCard";
 
 const card = "rounded-3xl border border-white/10 bg-white/[0.06] p-5 transition hover:border-yellow-400/40";
 
@@ -40,7 +41,7 @@ export default function StaffToolsPage() {
           {access ? (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {(access.role === "admin" || access.role === "manager") ? (
-                <Link href="/admin/nutrition" className="rounded-3xl border border-yellow-400/30 bg-yellow-400/[0.08] p-5 transition hover:border-yellow-400/70 hover:bg-yellow-400/[0.12]">
+                <Link href="/nutrition" className="rounded-3xl border border-yellow-400/30 bg-yellow-400/[0.08] p-5 transition hover:border-yellow-400/70 hover:bg-yellow-400/[0.12]">
                   <p className="text-xs font-bold uppercase tracking-widest text-yellow-400">Admin Nutrition</p>
                   <h2 className="mt-2 text-2xl font-black">Nutrition Control</h2>
                   <p className="mt-2 text-sm text-gray-400">View all clients, decide follow status, set priority, assign coaches and review follow history.</p>
@@ -92,6 +93,10 @@ export default function StaffToolsPage() {
                   <h2 className="text-2xl font-black">My Schedule</h2>
                   <p className="mt-2 text-sm text-gray-400">Manage your availability and your own bookings.</p>
                 </Link>
+              ) : null}
+
+              {(access.role === "trainer" || access.role === "nutrition_coach") ? (
+                <MyFeedbackCard className={card} />
               ) : null}
 
               {(access.role === "trainer" || access.role === "nutrition_coach") ? (

@@ -1,5 +1,5 @@
 "use client";
-import { businessDate, currentPackage as selectCurrentPackage } from "@/lib/businessTime";
+import { currentPackage as selectCurrentPackage } from "@/lib/businessTime";
 
 import { FormEvent, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
@@ -8,6 +8,7 @@ import Link from "next/link";
 import FXABrandLogo from "@/components/FXABrandLogo";
 import QRCode from "qrcode";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 
 type ClientData = {
   id: string;
@@ -22,7 +23,45 @@ type ClientData = {
     remaining_sessions: number | null;
     status: string | null;
     created_at?: string | null;
+    expires_at?: string | null;
   }[];
+};
+
+type HomeHistoryRow = {
+  id: string;
+  session_type: string | null;
+  status: string;
+  session_topic: string | null;
+  created_at: string;
+  trainer_name: string;
+};
+
+const CHECKIN_SNOOZE_KEY = "fxa-checkin-snooze";
+const CHECKIN_SNOOZE_DAYS = 3;
+const CHECKIN_MAX_SNOOZES = 2;
+
+type CheckinSnooze = { until: number; count: number };
+
+function readCheckinSnooze(): CheckinSnooze {
+  try {
+    const parsed = JSON.parse(window.localStorage.getItem(CHECKIN_SNOOZE_KEY) || "null") as CheckinSnooze | null;
+    if (parsed && typeof parsed.until === "number" && typeof parsed.count === "number") return parsed;
+  } catch {
+    /* Ignore broken or blocked storage. */
+  }
+  return { until: 0, count: 0 };
+}
+
+const STATUS_KEYS: Record<string, MessageKey> = {
+  active: "status.active",
+  inactive: "status.inactive",
+  pending: "status.pending",
+  booked: "status.booked",
+  completed: "status.completed",
+  cancelled: "status.cancelled",
+  success: "status.success",
+  no_show: "status.no_show",
+  late_cancel: "status.late_cancel",
 };
 
 type UpcomingBooking = {
@@ -39,51 +78,6 @@ type TrainerProfile = {
   id: string;
   full_name: string | null;
 };
-
-const MOTIVATION_QUOTES = [
-  "Small progress every day becomes big results.",
-  "You do not need to be perfect. You just need to show up.",
-  "Strong body. Strong mind. Better life.",
-  "Today’s effort is tomorrow’s confidence.",
-  "Discipline beats motivation. Keep going.",
-  "One session at a time. That is how real change happens.",
-];
-
-function getDailyQuote() {
-  const today = new Date();
-  const index =
-    (today.getFullYear() + today.getMonth() + today.getDate()) %
-    MOTIVATION_QUOTES.length;
-
-  return MOTIVATION_QUOTES[index];
-}
-
-function formatDateOnly(value: string | null) {
-  if (!value) return "-";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return date.toLocaleDateString("en-CA", {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-  });
-}
-
-function formatTimeOnly(value: string | null) {
-  if (!value) return "-";
-
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) return "-";
-
-  return date.toLocaleTimeString("en-CA", {
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
 
 function getFirstName(fullName: string) {
   return fullName.trim().split(" ")[0] || "Client";
@@ -201,13 +195,15 @@ function getStatusBadge(status: string | null) {
 
 function StatusPill({ status }: { status: string | null }) {
   const { dot, pill } = getStatusBadge(status);
+  const { t } = useI18n();
+  const labelKey = STATUS_KEYS[String(status || "")];
 
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.15em] ${pill}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-      {status ?? "unknown"}
+      {labelKey ? t(labelKey) : status || t("status.unknown")}
     </span>
   );
 }
@@ -346,6 +342,12 @@ async function compressProfilePhoto(file: File): Promise<Blob> {
 
 export default function ClientPortalPage() {
   const router = useRouter();
+  const { t, date: formatDay, time: formatClock } = useI18n();
+  const [homeSegment, setHomeSegment] = useState<"upcoming" | "history">("upcoming");
+  const [homeHistory, setHomeHistory] = useState<HomeHistoryRow[]>([]);
+  const [homeHistoryState, setHomeHistoryState] = useState<"idle" | "loading" | "error" | "ready">("idle");
+  const [checkinSnooze, setCheckinSnooze] = useState<CheckinSnooze>({ until: 0, count: 0 });
+  const [checkinHidden, setCheckinHidden] = useState(false);
 
   const [client, setClient] = useState<ClientData | null>(null);
   const [surveyStatus, setSurveyStatus] = useState<{
@@ -426,12 +428,12 @@ export default function ClientPortalPage() {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      setProfilePhotoMessage("Please choose an image file.");
+      setProfilePhotoMessage(t("client.photoNotImage"));
       return;
     }
 
     if (file.size > 15 * 1024 * 1024) {
-      setProfilePhotoMessage("Photo is too large. Please choose an image under 15 MB.");
+      setProfilePhotoMessage(t("client.photoTooLarge"));
       return;
     }
 
@@ -452,7 +454,7 @@ export default function ClientPortalPage() {
       } = await supabase.auth.getUser();
 
       if (userError || !user) {
-        throw new Error("Your login session expired. Please sign in again.");
+        throw new Error(t("client.sessionExpired"));
       }
 
       const compressedPhoto = await compressProfilePhoto(profilePhotoFile);
@@ -480,7 +482,7 @@ export default function ClientPortalPage() {
 
       await loadClientProfilePhoto(photoPath);
       clearProfilePhotoSelection();
-      setProfilePhotoMessage("Profile photo updated successfully.");
+      setProfilePhotoMessage(t("client.photoSaved"));
     } catch (error) {
       setProfilePhotoMessage(getErrorMessage(error));
     } finally {
@@ -513,7 +515,7 @@ export default function ClientPortalPage() {
       clearProfilePhotoSelection();
       setClientPhotoPath("");
       setClientPhotoUrl("");
-      setProfilePhotoMessage("Profile photo removed.");
+      setProfilePhotoMessage(t("client.photoRemoved"));
     } catch (error) {
       setProfilePhotoMessage(getErrorMessage(error));
     } finally {
@@ -530,14 +532,14 @@ export default function ClientPortalPage() {
     const cleanPassword = newPassword.trim();
     const cleanConfirmPassword = confirmPassword.trim();
 
-    if (cleanPassword.length < 6) {
-      setPasswordMessage("Password must be at least 6 characters.");
+    if (cleanPassword.length < 8) {
+      setPasswordMessage(t("client.passwordMin"));
       setPasswordMessageType("error");
       return;
     }
 
     if (cleanPassword !== cleanConfirmPassword) {
-      setPasswordMessage("Passwords do not match.");
+      setPasswordMessage(t("client.passwordMismatch"));
       setPasswordMessageType("error");
       return;
     }
@@ -557,7 +559,7 @@ export default function ClientPortalPage() {
 
     setNewPassword("");
     setConfirmPassword("");
-    setPasswordMessage("Password updated successfully.");
+    setPasswordMessage(t("client.passwordSaved"));
     setPasswordMessageType("success");
     setSavingPassword(false);
   }
@@ -595,7 +597,7 @@ export default function ClientPortalPage() {
       setUpcomingBookings(
         rawBookings.map((booking) => ({
           ...booking,
-          trainer_name: "Trainer not assigned",
+          trainer_name: "",
         }))
       );
       return;
@@ -609,7 +611,7 @@ export default function ClientPortalPage() {
     const trainerMap = new Map(
       ((trainerProfiles || []) as TrainerProfile[]).map((profile) => [
         profile.id,
-        profile.full_name || "Unknown Trainer",
+        profile.full_name || "",
       ])
     );
 
@@ -619,9 +621,45 @@ export default function ClientPortalPage() {
         trainer_name:
           booking.trainer_id && trainerMap.get(booking.trainer_id)
             ? trainerMap.get(booking.trainer_id)!
-            : "Unknown Trainer",
+            : "",
       }))
     );
+  }
+
+  async function loadHomeHistory() {
+    setHomeHistoryState("loading");
+    try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error("No session");
+      const response = await fetch("/api/client/training-records?limit=5", {
+        headers: { Authorization: `Bearer ${session.access_token}` },
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result?.error || "Request failed");
+      setHomeHistory(((result?.logs || []) as HomeHistoryRow[]).slice(0, 5));
+      setHomeHistoryState("ready");
+    } catch {
+      setHomeHistoryState("error");
+    }
+  }
+
+  function chooseHomeSegment(next: "upcoming" | "history") {
+    setHomeSegment(next);
+    if (next === "history" && homeHistoryState === "idle") void loadHomeHistory();
+  }
+
+  function snoozeCheckin() {
+    const next = { until: Date.now() + CHECKIN_SNOOZE_DAYS * 86400000, count: checkinSnooze.count + 1 };
+    setCheckinSnooze(next);
+    setCheckinHidden(true);
+    try {
+      window.localStorage.setItem(CHECKIN_SNOOZE_KEY, JSON.stringify(next));
+    } catch {
+      /* Storage blocked: the card hides for this visit only. */
+    }
   }
 
   async function fetchClientPortal() {
@@ -640,14 +678,14 @@ export default function ClientPortalPage() {
       .from("clients")
       .select(
         `id, full_name, email, phone, qr_token, status,
-        session_packages (total_sessions, used_sessions, remaining_sessions, status, created_at)`
+        session_packages (total_sessions, used_sessions, remaining_sessions, status, created_at, expires_at)`
       )
       .or(`profile_id.eq.${userData.user.id},email.eq.${loginEmail}`)
       .limit(1)
       .maybeSingle();
 
     if (clientError || !clientData) {
-      alert("No client account is linked to this login.");
+      alert(t("client.noAccount"));
       await supabase.auth.signOut();
       router.push("/client/login");
       return;
@@ -691,6 +729,9 @@ export default function ClientPortalPage() {
 
     // Survey invite + FxA points; stays hidden if the survey is unavailable.
     const { data: surveyData, error: surveyError } = await supabase.rpc("get_client_survey_status");
+    const storedSnooze = readCheckinSnooze();
+    setCheckinSnooze(storedSnooze);
+    setCheckinHidden(storedSnooze.count <= CHECKIN_MAX_SNOOZES && Date.now() < storedSnooze.until);
     setSurveyStatus(
       surveyError || !surveyData
         ? null
@@ -759,7 +800,7 @@ export default function ClientPortalPage() {
             </p>
 
             <p className="mt-1.5 text-sm text-gray-400">
-              {checkingRole ? "Verifying access..." : "Loading your portal..."}
+              {checkingRole ? t("client.verifying") : t("client.loadingPortal")}
             </p>
           </div>
         </div>
@@ -775,8 +816,8 @@ export default function ClientPortalPage() {
   );
 
   const packageCompliment = getPackageCompliment(usedPct);
-  const quote = getDailyQuote();
-  const nextBooking = upcomingBookings[0] ?? null;
+  const showCheckin = Boolean(surveyStatus?.eligible) && !checkinHidden;
+  const canSnoozeCheckin = checkinSnooze.count < CHECKIN_MAX_SNOOZES;
 
   return (
     <main className="min-h-screen bg-[#050505] text-white">
@@ -846,7 +887,7 @@ export default function ClientPortalPage() {
                 priority
                 className="h-8 w-[150px]"
               />
-              <p className="mt-0.5 text-xs text-zinc-500">Client Portal</p>
+              <p className="mt-0.5 text-xs text-zinc-500">{t("client.portal")}</p>
             </div>
           </button>
 
@@ -876,231 +917,198 @@ export default function ClientPortalPage() {
       <div className="fxa-bottom-space mx-auto max-w-xl px-4 pt-5 sm:px-5">
         {activeTab === "home" ? (
           <div className="fade-up space-y-4">
-            <section className="overflow-hidden rounded-[28px] border border-yellow-400/20 bg-[radial-gradient(circle_at_top_right,_rgba(250,204,21,0.17),_transparent_40%),linear-gradient(145deg,_#151208,_#0a0a0a_55%,_#050505)] p-5 shadow-2xl">
+            <section className="overflow-hidden rounded-[28px] border border-yellow-400/25 bg-[radial-gradient(circle_at_top_right,_rgba(250,204,21,0.17),_transparent_40%),linear-gradient(145deg,_#151208,_#0a0a0a_55%,_#050505)] p-5 shadow-2xl">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <p className="text-xs font-medium text-zinc-400">Welcome back,</p>
-                  <h1 className="mt-1 truncate text-3xl font-semibold tracking-tight text-white">
+                  <p className="text-xs font-medium text-zinc-400">{t("client.welcome")}</p>
+                  <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight text-white">
                     {getFirstName(client.full_name)} <span aria-hidden="true">👋</span>
                   </h1>
-                  <p className="mt-3 max-w-sm text-sm leading-6 text-zinc-400">
-                    {quote}
-                  </p>
                 </div>
-
-                <div className="flex shrink-0 flex-col items-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => selectTab("account")}
-                    className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full border-2 border-yellow-400/70 bg-yellow-400 text-sm font-black text-black shadow-[0_0_28px_rgba(250,204,21,0.10)]"
-                    aria-label="Open profile photo settings"
-                  >
-                    {clientPhotoUrl ? (
-                      <img
-                        src={clientPhotoUrl}
-                        alt={`${client.full_name} profile`}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      getInitials(client.full_name) || "FX"
-                    )}
-                  </button>
-                  <StatusPill status={client.status} />
-                </div>
+                <StatusPill status={client.status} />
               </div>
 
-              <div className="mt-5 rounded-3xl border border-white/[0.08] bg-black/35 p-4">
-                <div className="flex items-end justify-between gap-4">
-                  <div>
-                    <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-zinc-500">
-                      Sessions remaining
-                    </p>
-                    <div className="mt-2 flex items-baseline gap-2">
-                      <span
-                        className={`text-5xl font-semibold tabular-nums leading-none ${getSessionTextClass(
-                          activePackage?.remaining_sessions,
-                        )}`}
-                      >
-                        {activePackage?.remaining_sessions ?? 0}
-                      </span>
-                      <span className="text-sm text-zinc-500">
-                        of {activePackage?.total_sessions ?? 0}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="relative h-16 w-16 shrink-0">
-                    <svg className="h-full w-full -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
-                      <circle cx="28" cy="28" r="22" fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="5" />
-                      <circle
-                        cx="28"
-                        cy="28"
-                        r="22"
-                        fill="none"
-                        stroke="#facc15"
-                        strokeWidth="5"
-                        strokeLinecap="round"
-                        strokeDasharray={`${(usedPct / 100) * 138.2} 138.2`}
-                      />
-                    </svg>
-                    <span className="absolute inset-0 flex items-center justify-center text-xs font-semibold text-yellow-400">
-                      {usedPct}%
+              <button
+                type="button"
+                onClick={() => qrCode && setShowQrFullscreen(true)}
+                disabled={!qrCode}
+                className="mt-4 flex w-full flex-col items-center gap-3 rounded-3xl text-center disabled:cursor-default"
+                aria-label={`${t("client.qrTitle")} · ${t("client.qrTapFull")}`}
+              >
+                <span className="glow-pulse block rounded-[26px] bg-white p-3">
+                  {qrCode ? (
+                    <img
+                      src={qrCode}
+                      alt={t("client.qrTitle")}
+                      className="h-[min(62vw,240px)] w-[min(62vw,240px)] rounded-2xl object-contain"
+                    />
+                  ) : (
+                    <span className="flex h-[min(62vw,240px)] w-[min(62vw,240px)] items-center justify-center rounded-2xl bg-zinc-100 p-6 text-sm text-zinc-500">
+                      {t("client.qrMissing")}
                     </span>
-                  </div>
+                  )}
+                </span>
+                <span className="text-sm font-bold text-yellow-300">{t("client.qrTitle")}</span>
+                <span className="max-w-xs text-xs leading-5 text-zinc-400">
+                  {t("client.qrHint")}
+                  {qrCode ? ` · ${t("client.qrTapFull")}` : ""}
+                </span>
+              </button>
+
+              <div className="mt-4 flex items-center justify-between gap-4 border-t border-white/[0.08] pt-4">
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-zinc-500">{t("client.remaining")}</p>
+                  <p className="mt-1 flex items-baseline gap-1.5">
+                    <span className={`text-4xl font-semibold tabular-nums leading-none ${getSessionTextClass(activePackage?.remaining_sessions)}`}>
+                      {activePackage?.remaining_sessions ?? 0}
+                    </span>
+                    <span className="text-sm text-zinc-500">{t("client.ofTotal", { total: activePackage?.total_sessions ?? 0 })}</span>
+                  </p>
+                  {activePackage?.expires_at ? (
+                    <p className="mt-1 text-[11px] text-zinc-500">
+                      {t("client.expires", { date: formatDay(activePackage.expires_at, { day: "numeric", month: "short", year: "numeric" }) })}
+                    </p>
+                  ) : null}
                 </div>
-
-                <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/[0.07]">
-                  <div
-                    className="h-full rounded-full bg-yellow-400 transition-all duration-700"
-                    style={{ width: `${usedPct}%` }}
-                  />
-                </div>
-
-                <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
-                  <span>{activePackage?.used_sessions ?? 0} completed</span>
-                  <span>{activePackage?.remaining_sessions ?? 0} left</span>
-                </div>
-              </div>
-
-              <div className="mt-4 grid grid-cols-2 gap-3">
-                <button
-                  type="button"
-                  onClick={() => selectTab("qr")}
-                  className="flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-yellow-400 px-4 text-sm font-bold text-black transition active:scale-[0.98]"
-                >
-                  <QrIcon className="h-5 w-5" />
-                  Show QR
-                </button>
-
                 <Link
                   href="/client/book"
-                  className="flex min-h-14 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 text-sm font-semibold text-white transition active:scale-[0.98]"
+                  className="flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.05] px-4 text-sm font-semibold text-white transition active:scale-[0.98]"
                 >
                   <CalendarIcon className="h-5 w-5" />
-                  Book Session
+                  {t("client.book")}
                 </Link>
               </div>
+              <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
+                <div className="h-full rounded-full bg-yellow-400 transition-all duration-700" style={{ width: `${usedPct}%` }} />
+              </div>
+            </section>
+
+            {showCheckin ? (
+              <section className="rounded-[24px] border border-sky-400/35 bg-sky-400/[0.07] p-4">
+                <p className="text-base font-semibold text-white">{t("client.checkinTitle")}</p>
+                <p className="mt-1 text-xs text-zinc-400">{t("client.checkinBody")}</p>
+                <div className="mt-3 flex gap-2">
+                  <Link
+                    href="/client/survey"
+                    className="flex min-h-12 flex-1 items-center justify-center rounded-2xl bg-yellow-400 px-4 text-sm font-bold text-black transition active:scale-[0.98]"
+                  >
+                    {t("client.checkinStart")}
+                  </Link>
+                  {canSnoozeCheckin ? (
+                    <button
+                      type="button"
+                      onClick={snoozeCheckin}
+                      className="min-h-12 rounded-2xl border border-white/10 px-4 text-sm font-medium text-zinc-300"
+                    >
+                      {t("common.later")}
+                    </button>
+                  ) : null}
+                </div>
+              </section>
+            ) : null}
+
+            <section className="rounded-[28px] border border-white/[0.08] bg-[#0d0d0d] p-4">
+              <div role="tablist" aria-label={t("client.scheduleTitle")} className="grid grid-cols-2 gap-1 rounded-2xl bg-white/[0.05] p-1">
+                {(["upcoming", "history"] as const).map((segment) => (
+                  <button
+                    key={segment}
+                    type="button"
+                    role="tab"
+                    aria-selected={homeSegment === segment}
+                    onClick={() => chooseHomeSegment(segment)}
+                    className={`min-h-11 rounded-xl text-sm font-semibold transition ${
+                      homeSegment === segment ? "bg-yellow-400 text-black" : "text-zinc-300"
+                    }`}
+                  >
+                    {segment === "upcoming" ? t("client.segUpcoming") : t("client.segHistory")}
+                  </button>
+                ))}
+              </div>
+
+              {homeSegment === "upcoming" ? (
+                upcomingBookings.length === 0 ? (
+                  <Link
+                    href="/client/book"
+                    className="mt-3 flex min-h-14 items-center justify-center rounded-2xl border border-dashed border-yellow-400/30 bg-yellow-400/[0.04] px-4 text-sm font-semibold text-yellow-300"
+                  >
+                    {t("client.bookNext")}
+                  </Link>
+                ) : (
+                  <ul className="mt-3 space-y-2">
+                    {upcomingBookings.map((booking) => (
+                      <li key={booking.id} className="flex items-center gap-3 rounded-2xl border border-white/[0.06] bg-black/30 p-3">
+                        <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-yellow-400 text-black">
+                          <span className="text-[9px] font-bold uppercase">{formatDay(booking.starts_at, { month: "short" })}</span>
+                          <span className="text-lg font-black leading-none">{formatDay(booking.starts_at, { day: "numeric" })}</span>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-semibold text-white">
+                            {formatClock(booking.starts_at)} – {formatClock(booking.ends_at)}
+                          </p>
+                          <p className="mt-0.5 truncate text-xs text-zinc-400">
+                            {formatDay(booking.starts_at, { weekday: "long" })} ·{" "}
+                            {booking.trainer_name ? t("client.with", { name: booking.trainer_name }) : t("client.trainerUnassigned")}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                )
+              ) : homeHistoryState === "loading" || homeHistoryState === "idle" ? (
+                <p className="mt-4 text-center text-sm text-zinc-500">{t("common.loading")}</p>
+              ) : homeHistoryState === "error" ? (
+                <div className="mt-4 text-center text-sm text-rose-300">
+                  {t("client.historyError")}{" "}
+                  <button type="button" onClick={() => void loadHomeHistory()} className="underline">
+                    {t("common.retry")}
+                  </button>
+                </div>
+              ) : homeHistory.length === 0 ? (
+                <p className="mt-4 text-center text-sm text-zinc-500">{t("client.noHistory")}</p>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {homeHistory.map((row) => (
+                    <li key={row.id} className="rounded-2xl border border-white/[0.06] bg-black/30 p-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-sm font-semibold text-white">
+                          {formatDay(row.created_at, { weekday: "short", day: "numeric", month: "short" })} · {formatClock(row.created_at)}
+                        </p>
+                        <StatusPill status={row.status} />
+                      </div>
+                      <p className="mt-1 truncate text-xs text-zinc-400">
+                        {row.session_type === "nutrition_follow_up" ? t("client.sessionNutrition") : t("client.sessionTraining")}
+                        {row.trainer_name ? ` · ${row.trainer_name}` : ""}
+                        {row.session_topic ? ` · ${row.session_topic}` : ""}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
+              {homeSegment === "history" ? (
+                <Link href="/client/history" className="mt-3 flex min-h-11 items-center justify-center gap-1 text-sm font-semibold text-yellow-300">
+                  {t("client.allHistory")} <ChevronRightIcon className="h-4 w-4" />
+                </Link>
+              ) : null}
             </section>
 
             <section className="grid grid-cols-2 gap-3">
               <Link
-                href="/client/history"
-                className="flex min-h-[104px] flex-col justify-between rounded-3xl border border-white/[0.08] bg-[#101010] p-4 transition active:scale-[0.98]"
-              >
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-cyan-400/10 text-cyan-300">
-                  <HistoryIcon className="h-5 w-5" />
-                </div>
-                <div className="mt-4 flex items-end justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold text-white">History</p>
-                    <p className="mt-1 text-[11px] text-zinc-500">Training records</p>
-                  </div>
-                  <ChevronRightIcon className="h-4 w-4 text-zinc-600" />
-                </div>
-              </Link>
-
-              <Link
                 href="/client/membership"
-                className="flex min-h-[104px] flex-col justify-between rounded-3xl border border-white/[0.08] bg-[#101010] p-4 transition active:scale-[0.98]"
+                className="flex min-h-[88px] flex-col justify-between rounded-3xl border border-white/[0.08] bg-[#101010] p-4 transition active:scale-[0.98]"
               >
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-purple-400/10 text-purple-300">
-                  <CardIcon className="h-5 w-5" />
-                </div>
-                <div className="mt-4 flex items-end justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-semibold text-white">Membership</p>
-                    <p className="mt-1 text-[11px] text-zinc-500">Packages & purchases</p>
-                  </div>
-                  <ChevronRightIcon className="h-4 w-4 text-zinc-600" />
+                <CardIcon className="h-5 w-5 text-purple-300" />
+                <div className="mt-3">
+                  <p className="text-sm font-semibold text-white">{t("client.membership")}</p>
+                  <p className="mt-0.5 text-[11px] text-zinc-500">{t("client.membershipSub")}</p>
                 </div>
               </Link>
-            </section>
-
-            {surveyStatus?.eligible ? (
-              <Link
-                href="/client/survey"
-                className="flex items-center justify-between gap-4 rounded-[28px] border border-yellow-400/40 bg-yellow-400/[0.08] p-5 transition active:scale-[0.98]"
-              >
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-yellow-400">
-                    Khảo sát 90 giây · +1 điểm FxA
-                  </p>
-                  <p className="mt-1 text-base font-semibold text-white">
-                    Tuần qua tập luyện thế nào? Góp ý cho FxA nhé 💛
-                  </p>
+              <div className="flex min-h-[88px] flex-col justify-between rounded-3xl border border-white/[0.08] bg-[#101010] p-4">
+                <span className="text-lg" aria-hidden="true">{packageCompliment.emoji}</span>
+                <div className="mt-3">
+                  <p className="text-sm font-semibold text-white">{t("client.points")}</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-yellow-300">{surveyStatus?.points_balance ?? 0}</p>
                 </div>
-                <ChevronRightIcon className="h-5 w-5 shrink-0 text-yellow-300" />
-              </Link>
-            ) : null}
-
-            {surveyStatus ? (
-              <div className="flex items-center justify-between rounded-3xl border border-white/[0.08] bg-[#101010] px-5 py-4">
-                <p className="text-sm text-zinc-400">Điểm FxA</p>
-                <p className="text-lg font-semibold tabular-nums text-yellow-300">
-                  {surveyStatus.points_balance}
-                </p>
-              </div>
-            ) : null}
-
-            <section className="rounded-[28px] border border-white/[0.08] bg-[#0d0d0d] p-5">
-              <div className="flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-yellow-400">
-                    Next session
-                  </p>
-                  <h2 className="mt-1 text-lg font-semibold text-white">
-                    {nextBooking ? "You are booked" : "No session booked"}
-                  </h2>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => selectTab("schedule")}
-                  className="rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-medium text-zinc-300"
-                >
-                  View schedule
-                </button>
-              </div>
-
-              {nextBooking ? (
-                <div className="mt-4 flex items-center gap-4 rounded-3xl border border-yellow-400/15 bg-yellow-400/[0.05] p-4">
-                  <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-yellow-400 text-black">
-                    <span className="text-[10px] font-bold uppercase">
-                      {new Date(nextBooking.starts_at).toLocaleString("en-CA", { month: "short" })}
-                    </span>
-                    <span className="text-xl font-black leading-none">
-                      {new Date(nextBooking.starts_at).getDate()}
-                    </span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="font-semibold text-white">
-                      {formatTimeOnly(nextBooking.starts_at)} - {formatTimeOnly(nextBooking.ends_at)}
-                    </p>
-                    <p className="mt-1 truncate text-xs text-zinc-400">
-                      With {nextBooking.trainer_name}
-                    </p>
-                    <p className="mt-1 text-xs text-zinc-600">
-                      {formatDateOnly(nextBooking.starts_at)}
-                    </p>
-                  </div>
-                </div>
-              ) : (
-                <Link
-                  href="/client/book"
-                  className="mt-4 flex min-h-14 items-center justify-center rounded-2xl border border-dashed border-yellow-400/30 bg-yellow-400/[0.04] px-4 text-sm font-semibold text-yellow-300"
-                >
-                  Book your next session
-                </Link>
-              )}
-            </section>
-
-            <section className="flex items-start gap-3 rounded-3xl border border-yellow-400/15 bg-yellow-400/[0.05] p-4">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-yellow-400 text-lg text-black">
-                {packageCompliment.emoji}
-              </div>
-              <div>
-                <p className="text-sm font-semibold text-yellow-300">{packageCompliment.title}</p>
-                <p className="mt-1 text-xs leading-5 text-zinc-400">{packageCompliment.message}</p>
               </div>
             </section>
           </div>
@@ -1110,11 +1118,11 @@ export default function ClientPortalPage() {
           <div className="fade-up">
             <section className="text-center">
               <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-yellow-400">
-                Trainer Scan Code
+                {t("client.qrPageEyebrow")}
               </p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">Your QR Code</h1>
+              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">{t("client.qrPageTitle")}</h1>
               <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-zinc-500">
-                Show this code to your PT when they record your session.
+                {t("client.qrPageBody")}
               </p>
             </section>
 
@@ -1124,12 +1132,12 @@ export default function ClientPortalPage() {
                   {qrCode ? (
                     <img
                       src={qrCode}
-                      alt="Client QR Code"
+                      alt={t("client.qrTitle")}
                       className="h-[min(72vw,320px)] w-[min(72vw,320px)] rounded-2xl object-contain"
                     />
                   ) : (
                     <div className="flex h-[min(72vw,320px)] w-[min(72vw,320px)] items-center justify-center rounded-2xl bg-zinc-100 text-sm text-zinc-400">
-                      QR code not available
+                      {t("client.qrMissing")}
                     </div>
                   )}
                 </div>
@@ -1149,13 +1157,13 @@ export default function ClientPortalPage() {
                   className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-yellow-400 px-5 text-sm font-bold text-black transition active:scale-[0.98]"
                 >
                   <QrIcon className="h-5 w-5" />
-                  Open Full Screen
+                  {t("client.openFull")}
                 </button>
               ) : null}
             </section>
 
             <div className="mt-4 rounded-3xl border border-white/[0.08] bg-white/[0.03] p-4 text-center text-xs leading-5 text-zinc-500">
-              Keep your screen brightness up while your trainer scans the code.
+              {t("client.brightness")}
             </div>
           </div>
         ) : null}
@@ -1164,9 +1172,9 @@ export default function ClientPortalPage() {
           <div className="fade-up">
             <div className="flex items-end justify-between gap-4">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-yellow-400">Schedule</p>
-                <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">Upcoming Sessions</h1>
-                <p className="mt-2 text-sm text-zinc-500">Your next booked training appointments.</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-yellow-400">{t("client.scheduleEyebrow")}</p>
+                <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">{t("client.scheduleTitle")}</h1>
+                <p className="mt-2 text-sm text-zinc-500">{t("client.scheduleBody")}</p>
               </div>
             </div>
 
@@ -1175,15 +1183,15 @@ export default function ClientPortalPage() {
               className="mt-5 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-yellow-400 px-5 text-sm font-bold text-black transition active:scale-[0.98]"
             >
               <CalendarIcon className="h-5 w-5" />
-              Book New Session
+              {t("client.bookNew")}
             </Link>
 
             {upcomingBookings.length === 0 ? (
               <div className="mt-5 rounded-[28px] border border-dashed border-white/10 bg-white/[0.03] p-8 text-center">
                 <CalendarIcon className="mx-auto h-10 w-10 text-zinc-600" />
-                <p className="mt-4 text-base font-semibold text-white">No upcoming sessions</p>
+                <p className="mt-4 text-base font-semibold text-white">{t("client.noUpcoming")}</p>
                 <p className="mx-auto mt-2 max-w-xs text-sm leading-6 text-zinc-500">
-                  Book your next training slot and keep your momentum going.
+                  {t("client.noUpcomingBody")}
                 </p>
               </div>
             ) : (
@@ -1193,24 +1201,24 @@ export default function ClientPortalPage() {
                     <div className="flex gap-4">
                       <div className="flex h-14 w-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-yellow-400 text-black">
                         <span className="text-[10px] font-bold uppercase">
-                          {new Date(booking.starts_at).toLocaleString("en-CA", { month: "short" })}
+                          {formatDay(booking.starts_at, { month: "short" })}
                         </span>
-                        <span className="text-xl font-black leading-none">{new Date(booking.starts_at).getDate()}</span>
+                        <span className="text-xl font-black leading-none">{formatDay(booking.starts_at, { day: "numeric" })}</span>
                       </div>
 
                       <div className="min-w-0 flex-1">
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <p className="font-semibold text-white">
-                              {formatTimeOnly(booking.starts_at)} - {formatTimeOnly(booking.ends_at)}
+                              {formatClock(booking.starts_at)} – {formatClock(booking.ends_at)}
                             </p>
-                            <p className="mt-1 text-xs text-zinc-500">{formatDateOnly(booking.starts_at)}</p>
+                            <p className="mt-1 text-xs text-zinc-500">{formatDay(booking.starts_at, { weekday: "long", day: "numeric", month: "short" })}</p>
                           </div>
                           <StatusPill status={booking.status} />
                         </div>
 
                         <p className="mt-3 text-sm text-zinc-400">
-                          Trainer: <span className="text-white">{booking.trainer_name}</span>
+                          {t("client.trainerLabel")}: <span className="text-white">{booking.trainer_name || t("client.trainerUnassigned")}</span>
                         </p>
 
                         {booking.notes ? (
@@ -1230,8 +1238,8 @@ export default function ClientPortalPage() {
         {activeTab === "account" ? (
           <div className="fade-up space-y-4">
             <section>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-yellow-400">Account</p>
-              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">My Profile</h1>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-yellow-400">{t("client.accountEyebrow")}</p>
+              <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">{t("client.accountTitle")}</h1>
             </section>
 
             <section className="rounded-[28px] border border-white/[0.08] bg-[#0e0e0e] p-5">
@@ -1255,10 +1263,10 @@ export default function ClientPortalPage() {
 
                 <label className="mt-5 flex min-h-12 w-full cursor-pointer items-center justify-center rounded-2xl border border-yellow-400/40 bg-yellow-400/[0.08] px-4 text-sm font-semibold text-yellow-300 transition active:scale-[0.98]">
                   {profilePhotoFile
-                    ? "Choose Different Photo"
+                    ? t("client.photoChooseOther")
                     : clientPhotoUrl
-                      ? "Change Profile Photo"
-                      : "Add Profile Photo"}
+                      ? t("client.photoChange")
+                      : t("client.photoAdd")}
                   <input
                     type="file"
                     accept="image/*"
@@ -1277,7 +1285,7 @@ export default function ClientPortalPage() {
                       disabled={uploadingProfilePhoto}
                       className="min-h-12 rounded-2xl bg-yellow-400 px-3 text-sm font-bold text-black disabled:opacity-50"
                     >
-                      {uploadingProfilePhoto ? "Uploading..." : "Save Photo"}
+                      {uploadingProfilePhoto ? t("client.photoUploading") : t("client.photoSave")}
                     </button>
                     <button
                       type="button"
@@ -1285,7 +1293,7 @@ export default function ClientPortalPage() {
                       disabled={uploadingProfilePhoto}
                       className="min-h-12 rounded-2xl border border-white/10 bg-black px-3 text-sm font-semibold text-zinc-300 disabled:opacity-50"
                     >
-                      Cancel
+                      {t("common.cancel")}
                     </button>
                   </div>
                 ) : clientPhotoUrl ? (
@@ -1295,13 +1303,10 @@ export default function ClientPortalPage() {
                     disabled={uploadingProfilePhoto}
                     className="mt-3 min-h-11 w-full rounded-2xl border border-rose-400/20 bg-rose-400/[0.05] px-4 text-xs font-semibold text-rose-300 disabled:opacity-50"
                   >
-                    {uploadingProfilePhoto ? "Removing..." : "Remove Photo"}
+                    {uploadingProfilePhoto ? t("common.loading") : t("client.photoRemove")}
                   </button>
                 ) : null}
 
-                <p className="mt-3 text-[11px] leading-5 text-zinc-600">
-                  Choose a clear square or portrait photo. Large photos are compressed before upload.
-                </p>
 
                 {profilePhotoMessage ? (
                   <p className="mt-3 w-full rounded-2xl border border-yellow-400/20 bg-yellow-400/[0.06] p-3 text-left text-xs leading-5 text-yellow-200">
@@ -1312,12 +1317,12 @@ export default function ClientPortalPage() {
 
               <div className="mt-5 divide-y divide-white/[0.07] border-t border-white/[0.07]">
                 <div className="flex items-center justify-between gap-4 py-4">
-                  <span className="text-sm text-zinc-500">Email</span>
-                  <span className="truncate text-right text-sm text-white">{client.email || "Not added"}</span>
+                  <span className="text-sm text-zinc-500">{t("client.email")}</span>
+                  <span className="truncate text-right text-sm text-white">{client.email || "-"}</span>
                 </div>
                 <div className="flex items-center justify-between gap-4 py-4">
-                  <span className="text-sm text-zinc-500">Phone</span>
-                  <span className="text-right text-sm text-white">{client.phone || "Not added"}</span>
+                  <span className="text-sm text-zinc-500">{t("client.phone")}</span>
+                  <span className="text-right text-sm text-white">{client.phone || "-"}</span>
                 </div>
               </div>
             </section>
@@ -1325,13 +1330,13 @@ export default function ClientPortalPage() {
             <section className="grid grid-cols-2 gap-3">
               <Link href="/client/history" className="rounded-3xl border border-white/[0.08] bg-[#0e0e0e] p-4 transition active:scale-[0.98]">
                 <HistoryIcon className="h-6 w-6 text-cyan-300" />
-                <p className="mt-4 text-sm font-semibold text-white">Training History</p>
-                <p className="mt-1 text-[11px] leading-5 text-zinc-500">Review your completed sessions.</p>
+                <p className="mt-4 text-sm font-semibold text-white">{t("client.segHistory")}</p>
+                <p className="mt-1 text-[11px] leading-5 text-zinc-500">{t("client.allHistory")}</p>
               </Link>
               <Link href="/client/membership" className="rounded-3xl border border-white/[0.08] bg-[#0e0e0e] p-4 transition active:scale-[0.98]">
                 <CardIcon className="h-6 w-6 text-purple-300" />
-                <p className="mt-4 text-sm font-semibold text-white">Membership</p>
-                <p className="mt-1 text-[11px] leading-5 text-zinc-500">View packages and purchases.</p>
+                <p className="mt-4 text-sm font-semibold text-white">{t("client.membership")}</p>
+                <p className="mt-1 text-[11px] leading-5 text-zinc-500">{t("client.membershipSub")}</p>
               </Link>
             </section>
 
@@ -1348,8 +1353,7 @@ export default function ClientPortalPage() {
                 className="flex min-h-16 w-full items-center justify-between gap-4 p-5 text-left"
               >
                 <div>
-                  <p className="text-sm font-semibold text-white">Change Password</p>
-                  <p className="mt-1 text-xs text-zinc-500">Update your login password.</p>
+                  <p className="text-sm font-semibold text-white">{t("client.changePassword")}</p>
                 </div>
                 <ChevronRightIcon className={`h-5 w-5 text-zinc-500 transition ${showPasswordForm ? "rotate-90" : ""}`} />
               </button>
@@ -1361,18 +1365,18 @@ export default function ClientPortalPage() {
                       value={newPassword}
                       onChange={(event) => setNewPassword(event.target.value)}
                       type="password"
-                      minLength={6}
+                      minLength={8}
                       autoComplete="new-password"
-                      placeholder="New password"
+                      placeholder={t("client.newPassword")}
                       className="min-h-14 w-full rounded-2xl border border-white/10 bg-black/50 px-4 text-base text-white outline-none placeholder:text-zinc-600 focus:border-yellow-400"
                     />
                     <input
                       value={confirmPassword}
                       onChange={(event) => setConfirmPassword(event.target.value)}
                       type="password"
-                      minLength={6}
+                      minLength={8}
                       autoComplete="new-password"
-                      placeholder="Confirm new password"
+                      placeholder={t("client.confirmPassword")}
                       className="min-h-14 w-full rounded-2xl border border-white/10 bg-black/50 px-4 text-base text-white outline-none placeholder:text-zinc-600 focus:border-yellow-400"
                     />
                   </div>
@@ -1394,7 +1398,7 @@ export default function ClientPortalPage() {
                     disabled={savingPassword}
                     className="mt-4 min-h-14 w-full rounded-2xl bg-yellow-400 px-5 text-sm font-bold text-black disabled:opacity-60"
                   >
-                    {savingPassword ? "Updating..." : "Update Password"}
+                    {savingPassword ? t("client.passwordSaving") : t("client.passwordUpdate")}
                   </button>
                 </form>
               ) : null}
@@ -1405,7 +1409,7 @@ export default function ClientPortalPage() {
               onClick={handleLogout}
               className="min-h-14 w-full rounded-2xl border border-rose-400/25 bg-rose-400/[0.07] px-5 text-sm font-semibold text-rose-300 transition active:scale-[0.98]"
             >
-              Log Out
+              {t("common.logout")}
             </button>
           </div>
         ) : null}
@@ -1421,7 +1425,7 @@ export default function ClientPortalPage() {
             }`}
           >
             <HomeIcon className="h-6 w-6" />
-            Home
+            {t("client.tabHome")}
           </button>
 
           <button
@@ -1432,7 +1436,7 @@ export default function ClientPortalPage() {
             }`}
           >
             <QrIcon className="h-6 w-6" />
-            QR
+            {t("client.tabQr")}
           </button>
 
           <button
@@ -1443,7 +1447,7 @@ export default function ClientPortalPage() {
             }`}
           >
             <CalendarIcon className="h-6 w-6" />
-            Schedule
+            {t("client.tabSchedule")}
           </button>
 
           <button
@@ -1454,7 +1458,7 @@ export default function ClientPortalPage() {
             }`}
           >
             <UserIcon className="h-6 w-6" />
-            Account
+            {t("client.tabAccount")}
           </button>
         </div>
       </nav>
@@ -1466,20 +1470,20 @@ export default function ClientPortalPage() {
               type="button"
               onClick={() => setShowQrFullscreen(false)}
               className="absolute right-0 top-4 flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-xl text-white"
-              aria-label="Close full screen QR code"
+              aria-label={t("client.closeFull")}
             >
               ×
             </button>
 
             <p className="text-[11px] font-bold uppercase tracking-[0.32em] text-yellow-400">FXA FITNESS</p>
-            <h2 className="mt-2 text-2xl font-semibold text-white">Scan this code</h2>
-            <p className="mt-2 text-center text-sm text-zinc-500">Show your trainer to record your session.</p>
+            <h2 className="mt-2 text-2xl font-semibold text-white">{t("client.qrTitle")}</h2>
+            <p className="mt-2 text-center text-sm text-zinc-500">{t("client.qrHint")}</p>
 
             <div className="glow-pulse mt-7 rounded-[30px] bg-white p-4">
               {qrCode ? (
                 <img
                   src={qrCode}
-                  alt="QR Code"
+                  alt={t("client.qrTitle")}
                   className="h-[min(78vw,340px)] w-[min(78vw,340px)] rounded-2xl object-contain"
                 />
               ) : null}
