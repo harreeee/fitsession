@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
+import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
 import { supabase } from "@/lib/supabaseClient";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
@@ -24,7 +25,8 @@ import {
 // self-training workouts can be recorded by the client.
 export default function ClientWorkoutsPage() {
   const router = useRouter();
-  const { t } = useI18n();
+  const { t, date: formatDay, time: formatClock } = useI18n();
+  const [bookings, setBookings] = useState<{ id: string; starts_at: string; ends_at: string; trainer_name: string }[]>([]);
   const [clientId, setClientId] = useState<string | null>(null);
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
@@ -35,7 +37,19 @@ export default function ClientWorkoutsPage() {
   const [logging, setLogging] = useState<ClientWorkout | null>(null);
 
   const load = useCallback(async (id: string) => {
-    const [workoutRes, sessionRes] = await Promise.all([loadClientWorkouts(id), loadWorkoutSessions(id, 20)]);
+    const [workoutRes, sessionRes, bookingRes] = await Promise.all([
+      loadClientWorkouts(id),
+      loadWorkoutSessions(id, 20),
+      supabase
+        .from("bookings")
+        .select("id, trainer_id, starts_at, ends_at")
+        .eq("client_id", id)
+        .eq("status", "booked")
+        .gte("starts_at", new Date().toISOString())
+        .order("starts_at")
+        .limit(5),
+    ]);
+    const bookingRows = (bookingRes.data || []) as { id: string; trainer_id: string | null; starts_at: string; ends_at: string }[];
     const failure = workoutRes.error || sessionRes.error;
     if (failure) {
       setError(isMissingWorkoutSchema(failure) ? t("workout.migrationMissing") : failure.message);
@@ -45,11 +59,16 @@ export default function ClientWorkoutsPage() {
     setWorkouts((workoutRes.data || []) as ClientWorkout[]);
     const sessionRows = (sessionRes.data || []) as WorkoutSession[];
     setSessions(sessionRows);
-    const staffIds = [...new Set(sessionRows.map((s) => s.logged_by).filter((x): x is string => Boolean(x)))];
+    const staffIds = [
+      ...new Set([...sessionRows.map((s) => s.logged_by), ...bookingRows.map((b) => b.trainer_id)].filter((x): x is string => Boolean(x))),
+    ];
+    let nameMap = new Map<string, string>();
     if (staffIds.length) {
       const { data } = await supabase.from("profiles").select("id, full_name").in("id", staffIds);
-      setNames(new Map(((data || []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name || ""])));
+      nameMap = new Map(((data || []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name || ""]));
+      setNames(nameMap);
     }
+    setBookings(bookingRows.map((b) => ({ id: b.id, starts_at: b.starts_at, ends_at: b.ends_at, trainer_name: (b.trainer_id && nameMap.get(b.trainer_id)) || "" })));
     setLoading(false);
   }, [t]);
 
@@ -81,17 +100,14 @@ export default function ClientWorkoutsPage() {
   const activeWorkouts = workouts.filter((w) => w.status === "active");
 
   return (
-    <main className="min-h-screen bg-[#050505] px-4 pb-28 pt-6 text-white">
-      <div className="mx-auto max-w-xl">
-        <Link href="/client" className="text-sm font-semibold text-yellow-300">← {t("workout.back")}</Link>
-        <h1 className="mt-3 text-3xl font-semibold">{t("workout.myWorkouts")}</h1>
-        <p className="mt-1 text-sm text-zinc-400">{t("workout.myWorkoutsHint")}</p>
+    <div>
+        <PageTitle eyebrow={t("nav.training")} title={t("workout.myWorkouts")} subtitle={t("workout.myWorkoutsHint")} />
 
         {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
         {message ? <p role="status" className="mt-4 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200">{message}</p> : null}
 
         {loading ? (
-          <p className="mt-6 text-sm text-zinc-500">{t("common.loading")}</p>
+          <PageSkeleton />
         ) : logging && clientId ? (
           <div className="mt-4">
             <WorkoutLogger
@@ -107,6 +123,34 @@ export default function ClientWorkoutsPage() {
           </div>
         ) : (
           <>
+            <section className="rounded-3xl border border-white/[0.08] bg-[#0e0e0e] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-base font-semibold">{t("training.upcoming")}</h2>
+                <Link href="/client/book" className="text-sm font-semibold text-yellow-300">{t("workout.bookPt")} →</Link>
+              </div>
+              {bookings.length === 0 ? (
+                <p className="mt-2 text-sm text-zinc-500">{t("client.noUpcoming")}</p>
+              ) : (
+                <ul className="mt-3 space-y-2">
+                  {bookings.map((booking) => (
+                    <li key={booking.id} className="flex items-center gap-3 rounded-2xl bg-black/40 p-3">
+                      <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-yellow-400 text-black">
+                        <span className="text-[9px] font-bold uppercase">{formatDay(booking.starts_at, { month: "short" })}</span>
+                        <span className="text-lg font-black leading-none">{formatDay(booking.starts_at, { day: "numeric" })}</span>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold">{formatClock(booking.starts_at)} – {formatClock(booking.ends_at)}</p>
+                        <p className="truncate text-xs text-zinc-400">
+                          {formatDay(booking.starts_at, { weekday: "long" })}
+                          {booking.trainer_name ? ` · ${t("client.with", { name: booking.trainer_name })}` : ""}
+                        </p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
             {activeWorkouts.length === 0 && !error ? (
               <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm text-zinc-400">{t("workout.noWorkouts")}</p>
             ) : null}
@@ -159,7 +203,6 @@ export default function ClientWorkoutsPage() {
             </div>
           </>
         )}
-      </div>
-    </main>
+    </div>
   );
 }

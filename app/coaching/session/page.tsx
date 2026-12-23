@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
+import TrainerNav from "@/components/TrainerNav";
+import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
@@ -133,17 +135,14 @@ export default function StartSessionPage() {
   }
 
   if (!access.ready) {
-    return <main className="flex min-h-screen items-center justify-center bg-black text-sm text-zinc-400">{t("common.checkingAccess")}</main>;
+    return <main className="min-h-screen bg-black px-3 pt-5"><div className="mx-auto max-w-xl"><PageSkeleton /></div></main>;
   }
 
   return (
-    <main className="min-h-screen bg-black px-3 pb-28 pt-5 text-white">
-      <div className="mx-auto max-w-xl">
-        <div className="flex items-center justify-between gap-3">
-          <Link href="/trainer/scan" className="text-sm font-semibold text-yellow-300">← {t("workout.back")}</Link>
-          <Link href="/coaching/library" className="text-sm text-zinc-400 underline">{t("workout.library")}</Link>
-        </div>
-        <h1 className="mt-3 text-3xl font-semibold">{t("session.start")}</h1>
+    <main className="min-h-screen bg-black px-3 pb-28 pt-5 text-white md:p-5">
+      <div className="mx-auto max-w-xl md:max-w-3xl">
+        <TrainerNav active="Session" />
+        <PageTitle eyebrow={t("nav.session")} title={t("session.start")} />
 
         <ol className="mt-4 grid grid-cols-4 gap-1" aria-label={t("session.start")}>
           {steps.map((s, index) => (

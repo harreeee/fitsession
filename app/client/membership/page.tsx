@@ -5,6 +5,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { PageSkeleton } from "@/components/ui/PageTitle";
 
 type Client = {
   id: string;
@@ -184,16 +185,14 @@ export default function ClientMembershipPage() {
 
   if (checkingRole || loading) {
     return (
-      <main className="min-h-screen bg-black p-6 text-white">
-        <p className="font-black text-yellow-400">Loading membership...</p>
-      </main>
+      <PageSkeleton />
     );
   }
 
   return (
-    <main className="min-h-screen bg-black p-4 text-white md:p-6">
-      <div className="min-h-screen rounded-[2rem] bg-[radial-gradient(circle_at_top_left,_rgba(250,180,20,0.18),_transparent_35%),linear-gradient(135deg,_#050505,_#111111_45%,_#050505)] p-4 md:p-8">
-        <div className="mx-auto max-w-6xl">
+    <div>
+      <div>
+        <div>
           <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="mb-2 text-xs font-black uppercase tracking-[0.45em] text-yellow-400">
@@ -236,7 +235,7 @@ export default function ClientMembershipPage() {
               </span>
             </p>
 
-            <div className="mt-6 grid gap-4 md:grid-cols-3">
+            <div className="mt-6 grid gap-4 ">
               {packages.length === 0 && (
                 <div className="rounded-3xl border border-yellow-500/30 bg-black/40 p-5">
                   <p className="font-bold text-gray-300">
@@ -273,7 +272,7 @@ export default function ClientMembershipPage() {
               Buy A Package
             </h2>
 
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-4 ">
               {plans.map((plan) => (
                 <div
                   key={plan.id}
@@ -363,6 +362,6 @@ export default function ClientMembershipPage() {
           </section>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

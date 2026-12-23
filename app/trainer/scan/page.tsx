@@ -10,6 +10,7 @@ import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
+import StaffBottomNav from "@/components/StaffBottomNav";
 
 type ScanResult = {
   type: "success" | "error" | "";
@@ -345,7 +346,11 @@ export default function TrainerScanPage() {
   const [cameraOpening, setCameraOpening] = useState(false);
   // ?tab=scan opens the scanner directly (used after a workout is recorded).
   const [activeMobileTab, setActiveMobileTab] = useState<MobileTab>(() =>
-    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "scan" ? "scan" : "home",
+    {
+      if (typeof window === "undefined") return "home";
+      const tab = new URLSearchParams(window.location.search).get("tab");
+      return tab === "scan" || tab === "client" || tab === "profile" ? tab : "home";
+    },
   );
 
   const [trainerId, setTrainerId] = useState<string | null>(null);
@@ -1612,6 +1617,12 @@ export default function TrainerScanPage() {
                 <Link href="/coaching/library" className="flex min-h-12 items-center justify-center rounded-2xl border border-white/15 bg-[#111] px-3 text-sm font-bold text-white">
                   {t("workout.library")}
                 </Link>
+                <button type="button" onClick={() => void openMobileTab("client")} className="flex min-h-12 items-center justify-center rounded-2xl border border-white/15 bg-[#111] px-3 text-sm font-bold text-white md:hidden">
+                  {t("scan.clientsTab")}
+                </button>
+                <button type="button" onClick={() => void openMobileTab("profile")} className="flex min-h-12 items-center justify-center rounded-2xl border border-white/15 bg-[#111] px-3 text-sm font-bold text-white md:hidden">
+                  {t("scan.profileTab")}
+                </button>
               </div>
             </div>
 
@@ -2709,42 +2720,16 @@ export default function TrainerScanPage() {
         </section>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-black/95 px-2 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 shadow-[0_-10px_30px_rgba(0,0,0,0.35)] backdrop-blur md:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
-          {([
-            ["home", "⌂", "Home"],
-            ["scan", "⌗", "Scan"],
-            ["client", "▤", "Client"],
-            ["profile", "●", "Profile"],
-          ] as Array<[MobileTab, string, string]>).map(([tab, icon, label]) => {
-            const isActive = activeMobileTab === tab;
-
-            return (
-              <button
-                key={tab}
-                type="button"
-                onClick={() => openMobileTab(tab)}
-                aria-current={isActive ? "page" : undefined}
-                className={`min-h-[58px] rounded-xl px-1 py-1.5 text-center transition active:scale-[0.97] ${
-                  isActive
-                    ? "bg-yellow-400/10 text-yellow-400"
-                    : "text-zinc-400"
-                }`}
-              >
-                <div className="text-xl leading-none">{icon}</div>
-                <div className="mt-1.5 text-[10px] font-black">{label}</div>
-              </button>
-            );
-          })}
-          <Link
-            href="/coaching/session"
-            className="flex min-h-[58px] flex-col items-center justify-center rounded-xl px-1 py-1.5 text-center text-zinc-400 transition active:scale-[0.97]"
-          >
-            <div className="text-xl leading-none">☰</div>
-            <div className="mt-1.5 text-[10px] font-black">{t("session.tab")}</div>
-          </Link>
-        </div>
-      </nav>
+      <StaffBottomNav
+        active={activeMobileTab === "scan" ? "scan" : activeMobileTab === "home" ? "home" : undefined}
+        onSelect={(id) => {
+          if (id === "home" || id === "scan") {
+            void openMobileTab(id);
+            return true;
+          }
+          return false;
+        }}
+      />
     </main>
   );
 }
