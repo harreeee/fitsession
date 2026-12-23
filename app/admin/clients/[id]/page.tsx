@@ -1275,6 +1275,13 @@ function AdminClientDetailPageContent() {
             </div>
           </section>
 
+          <Link
+            href={`/coaching/clients/${clientId}`}
+            className="mb-4 inline-flex min-h-11 items-center rounded-xl border border-yellow-400/40 bg-yellow-400/10 px-4 text-sm font-bold text-yellow-300 hover:bg-yellow-400 hover:text-black"
+          >
+            Workouts / Giáo án →
+          </Link>
+
           {/* TAB BAR */}
           <nav aria-label="Client sections" className="sticky top-0 z-30 -mx-2 mb-6 overflow-x-auto rounded-2xl border border-yellow-500/30 bg-black/85 px-2 py-2 shadow-xl backdrop-blur">
             <div className="flex min-w-max gap-2">

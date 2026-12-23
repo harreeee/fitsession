@@ -1,0 +1,302 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import TrainerNav from "@/components/TrainerNav";
+import { supabase } from "@/lib/supabaseClient";
+import { useI18n, type MessageKey } from "@/lib/i18n";
+import { useCoachingAccess } from "@/lib/useCoachingAccess";
+import { isMissingWorkoutSchema, sortItems, type Exercise, type Template, type TemplateItem, type WorkoutLevel } from "@/lib/workouts";
+
+type Draft = { id: string | null; title: string; description: string; level: WorkoutLevel | ""; items: TemplateItem[] };
+
+const LEVELS: WorkoutLevel[] = ["beginner", "intermediate", "advanced"];
+const emptyDraft = (): Draft => ({ id: null, title: "", description: "", level: "", items: [] });
+const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
+
+export default function WorkoutLibraryPage() {
+  const access = useCoachingAccess();
+  const { t } = useI18n();
+  const [view, setView] = useState<"templates" | "exercises">("templates");
+  const [templates, setTemplates] = useState<Template[]>([]);
+  const [exercises, setExercises] = useState<Exercise[]>([]);
+  const [search, setSearch] = useState("");
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [newExercise, setNewExercise] = useState({ name: "", name_en: "", category: "", equipment: "", video_url: "" });
+
+  const load = useCallback(async () => {
+    const [templateRes, exerciseRes] = await Promise.all([
+      supabase.from("workout_templates").select("id, title, description, level, is_active, updated_at, workout_template_items(id, position, exercise_id, sets, reps, rest_seconds, notes)").eq("is_active", true).order("title"),
+      supabase.from("workout_exercises").select("id, name, name_en, category, equipment, video_url, is_active").order("name"),
+    ]);
+    const failure = templateRes.error || exerciseRes.error;
+    if (failure) {
+      setError(isMissingWorkoutSchema(failure) ? t("workout.migrationMissing") : failure.message);
+      return;
+    }
+    setTemplates((templateRes.data || []) as Template[]);
+    setExercises((exerciseRes.data || []) as Exercise[]);
+  }, [t]);
+
+  useEffect(() => {
+    if (!access.ready) return;
+    void Promise.resolve().then(load);
+  }, [access.ready, load]);
+
+  const activeExercises = useMemo(() => exercises.filter((e) => e.is_active), [exercises]);
+  const exerciseName = useMemo(() => new Map(exercises.map((e) => [e.id, e.name])), [exercises]);
+  const query = search.trim().toLowerCase();
+  const shownTemplates = templates.filter((tpl) => !query || tpl.title.toLowerCase().includes(query));
+  const shownExercises = exercises.filter((e) => !query || `${e.name} ${e.name_en || ""} ${e.category || ""}`.toLowerCase().includes(query));
+
+  function editTemplate(template: Template) {
+    setMessage("");
+    setDraft({
+      id: template.id,
+      title: template.title,
+      description: template.description || "",
+      level: template.level || "",
+      items: sortItems(template.workout_template_items).map(({ exercise_id, sets, reps, rest_seconds, notes }) => ({ exercise_id, sets, reps, rest_seconds, notes })),
+    });
+  }
+
+  function updateItem(index: number, patch: Partial<TemplateItem>) {
+    setDraft((current) => current && { ...current, items: current.items.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
+  }
+
+  function moveItem(index: number, direction: -1 | 1) {
+    setDraft((current) => {
+      if (!current) return current;
+      const target = index + direction;
+      if (target < 0 || target >= current.items.length) return current;
+      const items = [...current.items];
+      [items[index], items[target]] = [items[target], items[index]];
+      return { ...current, items };
+    });
+  }
+
+  async function saveTemplate() {
+    if (!draft) return;
+    if (!draft.title.trim()) return setMessage(t("workout.needTitle"));
+    if (draft.items.length === 0 || draft.items.some((item) => !item.exercise_id)) return setMessage(t("workout.needItems"));
+    setSaving(true);
+    setMessage("");
+    const fields = { title: draft.title.trim(), description: draft.description.trim() || null, level: draft.level || null, updated_at: new Date().toISOString() };
+    let templateId = draft.id;
+    if (templateId) {
+      const { error: updateError } = await supabase.from("workout_templates").update(fields).eq("id", templateId);
+      if (updateError) return finish(updateError.message);
+      const { error: deleteError } = await supabase.from("workout_template_items").delete().eq("template_id", templateId);
+      if (deleteError) return finish(deleteError.message);
+    } else {
+      const { data, error: insertError } = await supabase.from("workout_templates").insert({ ...fields, created_by: access.userId }).select("id").single();
+      if (insertError || !data) return finish(insertError?.message || "Save failed");
+      templateId = data.id as string;
+    }
+    const rows = draft.items.map((item, position) => ({
+      template_id: templateId,
+      position,
+      exercise_id: item.exercise_id,
+      sets: Math.min(20, Math.max(1, Number(item.sets) || 1)),
+      reps: String(item.reps || "10").slice(0, 20),
+      rest_seconds: item.rest_seconds === null || Number.isNaN(Number(item.rest_seconds)) ? null : Number(item.rest_seconds),
+      notes: item.notes?.trim() || null,
+    }));
+    const { error: itemsError } = await supabase.from("workout_template_items").insert(rows);
+    if (itemsError) return finish(itemsError.message);
+    finish(t("workout.saved"), true);
+  }
+
+  function finish(text: string, done = false) {
+    setSaving(false);
+    setMessage(text);
+    if (done) {
+      setDraft(null);
+      void load();
+    }
+  }
+
+  async function hideTemplate(id: string) {
+    const { error: hideError } = await supabase.from("workout_templates").update({ is_active: false }).eq("id", id);
+    if (hideError) return setMessage(hideError.message);
+    setDraft(null);
+    void load();
+  }
+
+  async function addExercise() {
+    if (!newExercise.name.trim()) return;
+    const { error: insertError } = await supabase.from("workout_exercises").insert({
+      name: newExercise.name.trim(),
+      name_en: newExercise.name_en.trim() || null,
+      category: newExercise.category.trim() || null,
+      equipment: newExercise.equipment.trim() || null,
+      video_url: newExercise.video_url.trim() || null,
+      created_by: access.userId,
+    });
+    if (insertError) return setMessage(insertError.message);
+    setNewExercise({ name: "", name_en: "", category: "", equipment: "", video_url: "" });
+    setMessage(t("workout.saved"));
+    void load();
+  }
+
+  async function toggleExercise(exercise: Exercise) {
+    const { error: toggleError } = await supabase.from("workout_exercises").update({ is_active: !exercise.is_active }).eq("id", exercise.id);
+    if (toggleError) return setMessage(toggleError.message);
+    void load();
+  }
+
+  if (!access.ready) {
+    return <main className="flex min-h-screen items-center justify-center bg-black text-sm text-zinc-400">{t("common.checkingAccess")}</main>;
+  }
+
+  const isAdminSide = access.role === "admin" || access.role === "manager";
+
+  return (
+    <main className="min-h-screen bg-black p-3 pb-28 text-white md:p-5">
+      <div className="mx-auto max-w-4xl rounded-3xl bg-[linear-gradient(135deg,_#050505,_#101010_45%,_#050505)] p-4 md:p-6">
+        {isAdminSide ? (
+          <Link href="/admin" className="mb-4 inline-block text-sm font-semibold text-yellow-300">← Admin</Link>
+        ) : (
+          <TrainerNav active="Library" />
+        )}
+        <h1 className="text-3xl font-semibold">{t("workout.library")}</h1>
+        <p className="mt-1 text-sm text-zinc-400">{t("workout.libraryHint")}</p>
+
+        {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
+        {message ? <p role="status" className="mt-4 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}
+
+        {draft ? (
+          <section className="mt-5 rounded-3xl border border-yellow-400/30 bg-[#111] p-4">
+            <div className="grid gap-3 md:grid-cols-[2fr_1fr]">
+              <label className="text-sm text-zinc-300">
+                {t("workout.title")}
+                <input value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value.slice(0, 120) })} className={`${input} mt-1`} />
+              </label>
+              <label className="text-sm text-zinc-300">
+                {t("workout.level")}
+                <select value={draft.level} onChange={(e) => setDraft({ ...draft, level: e.target.value as WorkoutLevel | "" })} className={`${input} mt-1`}>
+                  <option value="">—</option>
+                  {LEVELS.map((level) => (
+                    <option key={level} value={level}>{t(`workout.level.${level}` as MessageKey)}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <label className="mt-3 block text-sm text-zinc-300">
+              {t("workout.description")}
+              <textarea value={draft.description} onChange={(e) => setDraft({ ...draft, description: e.target.value.slice(0, 2000) })} rows={2} className="mt-1 w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-base text-white outline-none focus:border-yellow-400" />
+            </label>
+
+            <ol className="mt-4 space-y-3">
+              {draft.items.map((item, index) => (
+                <li key={index} className="rounded-2xl border border-white/[0.08] bg-black/40 p-3">
+                  <div className="flex items-center gap-2">
+                    <span className="w-6 text-sm text-zinc-500">{index + 1}</span>
+                    <select aria-label={t("workout.exercise")} value={item.exercise_id} onChange={(e) => updateItem(index, { exercise_id: e.target.value })} className={input}>
+                      <option value="">{t("workout.exercise")}…</option>
+                      {activeExercises.map((exercise) => (
+                        <option key={exercise.id} value={exercise.id}>{exercise.name}{exercise.name_en && exercise.name_en !== exercise.name ? ` · ${exercise.name_en}` : ""}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="mt-2 grid grid-cols-3 gap-2">
+                    <label className="text-xs text-zinc-400">{t("workout.sets")}<input inputMode="numeric" value={item.sets} onChange={(e) => updateItem(index, { sets: Number(e.target.value.replace(/\D/g, "")) || 0 })} className={input} /></label>
+                    <label className="text-xs text-zinc-400">{t("workout.reps")}<input value={item.reps} onChange={(e) => updateItem(index, { reps: e.target.value.slice(0, 20) })} className={input} /></label>
+                    <label className="text-xs text-zinc-400">{t("workout.rest")}<input inputMode="numeric" value={item.rest_seconds ?? ""} onChange={(e) => updateItem(index, { rest_seconds: e.target.value === "" ? null : Number(e.target.value.replace(/\D/g, "")) })} className={input} /></label>
+                  </div>
+                  <input aria-label={t("workout.notes")} placeholder={t("workout.notes")} value={item.notes || ""} onChange={(e) => updateItem(index, { notes: e.target.value.slice(0, 500) })} className={`${input} mt-2`} />
+                  <div className="mt-2 flex gap-3 text-xs font-semibold">
+                    <button type="button" onClick={() => moveItem(index, -1)} className="text-zinc-300">↑ {t("workout.moveUp")}</button>
+                    <button type="button" onClick={() => moveItem(index, 1)} className="text-zinc-300">↓ {t("workout.moveDown")}</button>
+                    <button type="button" onClick={() => setDraft({ ...draft, items: draft.items.filter((_, i) => i !== index) })} className="ml-auto text-rose-300">{t("workout.remove")}</button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+            <button type="button" onClick={() => setDraft({ ...draft, items: [...draft.items, { exercise_id: "", sets: 3, reps: "10", rest_seconds: 60, notes: null }] })} className="mt-3 min-h-11 rounded-xl border border-dashed border-yellow-400/40 px-4 text-sm font-semibold text-yellow-300">
+              {t("workout.addExercise")}
+            </button>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <button type="button" onClick={saveTemplate} disabled={saving} className="min-h-12 flex-1 rounded-2xl bg-yellow-400 px-5 text-sm font-bold text-black disabled:opacity-50">{saving ? t("workout.saving") : t("workout.save")}</button>
+              <button type="button" onClick={() => setDraft(null)} className="min-h-12 rounded-2xl border border-white/10 px-5 text-sm text-zinc-300">{t("workout.cancel")}</button>
+              {draft.id ? <button type="button" onClick={() => hideTemplate(draft.id!)} className="min-h-12 rounded-2xl border border-rose-400/30 px-5 text-sm text-rose-300">{t("workout.hide")}</button> : null}
+            </div>
+          </section>
+        ) : (
+          <>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl bg-white/[0.05] p-1">
+                {(["templates", "exercises"] as const).map((tab) => (
+                  <button key={tab} type="button" role="tab" aria-selected={view === tab} onClick={() => setView(tab)} className={`min-h-10 rounded-xl px-4 text-sm font-semibold ${view === tab ? "bg-yellow-400 text-black" : "text-zinc-300"}`}>
+                    {tab === "templates" ? t("workout.templates") : t("workout.exercises")}
+                  </button>
+                ))}
+              </div>
+              <input aria-label={t("workout.search")} placeholder={t("workout.search")} value={search} onChange={(e) => setSearch(e.target.value)} className={`${input} min-w-[200px] flex-1`} />
+            </div>
+
+            {view === "templates" ? (
+              <section className="mt-4">
+                <button type="button" onClick={() => { setMessage(""); setDraft(emptyDraft()); }} className="min-h-11 rounded-xl bg-yellow-400 px-4 text-sm font-bold text-black">{t("workout.newTemplate")}</button>
+                {shownTemplates.length === 0 ? (
+                  <p className="mt-4 text-sm text-zinc-400">{t("workout.noTemplates")}</p>
+                ) : (
+                  <ul className="mt-4 grid gap-2 md:grid-cols-2">
+                    {shownTemplates.map((template) => (
+                      <li key={template.id} className="rounded-2xl border border-white/[0.08] bg-[#111] p-4">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-semibold">{template.title}</p>
+                            <p className="text-xs text-zinc-400">
+                              {t("workout.itemsCount", { count: template.workout_template_items.length })}
+                              {template.level ? ` · ${t(`workout.level.${template.level}` as MessageKey)}` : ""}
+                            </p>
+                          </div>
+                          <button type="button" onClick={() => editTemplate(template)} className="shrink-0 text-sm font-semibold text-yellow-300">{t("workout.edit")}</button>
+                        </div>
+                        <p className="mt-2 line-clamp-2 text-xs text-zinc-400">
+                          {sortItems(template.workout_template_items).map((item) => exerciseName.get(item.exercise_id) || "?").join(" · ")}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            ) : (
+              <section className="mt-4">
+                <div className="rounded-2xl border border-white/[0.08] bg-[#111] p-4">
+                  <p className="text-sm font-semibold">{t("workout.newExercise")}</p>
+                  <div className="mt-2 grid gap-2 md:grid-cols-2">
+                    <input placeholder={t("workout.exerciseName")} aria-label={t("workout.exerciseName")} value={newExercise.name} onChange={(e) => setNewExercise({ ...newExercise, name: e.target.value.slice(0, 120) })} className={input} />
+                    <input placeholder={t("workout.exerciseNameEn")} aria-label={t("workout.exerciseNameEn")} value={newExercise.name_en} onChange={(e) => setNewExercise({ ...newExercise, name_en: e.target.value.slice(0, 120) })} className={input} />
+                    <input placeholder={t("workout.category")} aria-label={t("workout.category")} value={newExercise.category} onChange={(e) => setNewExercise({ ...newExercise, category: e.target.value.slice(0, 60) })} className={input} />
+                    <input placeholder={t("workout.equipment")} aria-label={t("workout.equipment")} value={newExercise.equipment} onChange={(e) => setNewExercise({ ...newExercise, equipment: e.target.value.slice(0, 60) })} className={input} />
+                    <input placeholder={t("workout.video")} aria-label={t("workout.video")} value={newExercise.video_url} onChange={(e) => setNewExercise({ ...newExercise, video_url: e.target.value.slice(0, 500) })} className={`${input} md:col-span-2`} />
+                  </div>
+                  <button type="button" onClick={addExercise} disabled={!newExercise.name.trim()} className="mt-3 min-h-11 rounded-xl bg-yellow-400 px-4 text-sm font-bold text-black disabled:opacity-40">{t("workout.save")}</button>
+                </div>
+                <ul className="mt-4 divide-y divide-white/[0.06] rounded-2xl border border-white/[0.08] bg-[#111]">
+                  {shownExercises.map((exercise) => (
+                    <li key={exercise.id} className={`flex items-center justify-between gap-3 p-3 ${exercise.is_active ? "" : "opacity-50"}`}>
+                      <div className="min-w-0">
+                        <p className="truncate font-semibold">{exercise.name}</p>
+                        <p className="truncate text-xs text-zinc-400">{[exercise.name_en, exercise.category, exercise.equipment].filter(Boolean).join(" · ")}</p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-3 text-xs font-semibold">
+                        {exercise.video_url ? <a href={exercise.video_url} target="_blank" rel="noreferrer" className="text-yellow-300 underline">{t("workout.watch")}</a> : null}
+                        <button type="button" onClick={() => toggleExercise(exercise)} className="text-zinc-300">{exercise.is_active ? t("workout.hide") : t("workout.restore")}</button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

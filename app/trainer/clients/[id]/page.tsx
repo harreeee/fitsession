@@ -547,6 +547,13 @@ export default function TrainerClientDetailPage() {
                   Staff client detail. Financial information is hidden.
                 </p>
 
+                <Link
+                  href={`/coaching/clients/${client.id}`}
+                  className="mt-3 inline-flex min-h-11 items-center rounded-xl bg-yellow-400 px-4 text-sm font-bold text-black hover:bg-yellow-300"
+                >
+                  Workouts / Giáo án →
+                </Link>
+
                 <div className="mt-3 flex flex-wrap gap-2">
                   <span className="rounded-full border border-yellow-400/25 bg-yellow-400/10 px-3 py-1 text-xs font-normal text-yellow-300">
                     {client.client_code || "No code"}

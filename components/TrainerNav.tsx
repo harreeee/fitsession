@@ -7,6 +7,7 @@ const ITEMS = [
   { href: "/trainer/today", id: "Today", label: "trainer.navToday" },
   { href: "/trainer/clients", id: "Clients", label: "trainer.navClients" },
   { href: "/trainer/calendar", id: "Calendar", label: "trainer.navCalendar" },
+  { href: "/coaching/library", id: "Library", label: "workout.openWorkouts" },
   { href: "/trainer/scan", id: "Scan", label: "trainer.navScan" },
 ] as const satisfies readonly { href: string; id: string; label: MessageKey }[];
 
@@ -14,13 +15,13 @@ const ITEMS = [
 export default function TrainerNav({ active }: { active: (typeof ITEMS)[number]["id"] }) {
   const { t } = useI18n();
   return (
-    <nav aria-label="Trainer" className="mb-4 grid grid-cols-4 gap-2 md:flex md:flex-wrap">
+    <nav aria-label="Trainer" className="mb-4 grid grid-cols-5 gap-1.5 md:flex md:flex-wrap md:gap-2">
       {ITEMS.map((item) => (
         <Link
           key={item.href}
           href={item.href}
           aria-current={item.id === active ? "page" : undefined}
-          className={`flex min-h-[44px] items-center justify-center rounded-2xl border px-3 py-3 text-center text-sm font-semibold transition md:px-5 ${
+          className={`flex min-h-[44px] items-center justify-center rounded-2xl border px-1 py-3 text-center text-xs font-semibold sm:text-sm transition md:px-5 ${
             item.id === active
               ? "border-yellow-400 bg-yellow-400 text-black"
               : "border-white/10 bg-white/[0.06] text-gray-200 hover:border-yellow-400/40"
