@@ -11,6 +11,7 @@ import { PageSkeleton } from "@/components/ui/PageTitle";
 import QRCode from "qrcode";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import NewDocuments from "@/components/library/NewDocuments";
 import HomeProgressCard from "@/components/progress/HomeProgressCard";
 
 type ClientData = {
@@ -919,6 +920,7 @@ function ClientPortal() {
               </>
               ) : null}
             </section>
+            <NewDocuments clientId={client.id} />
 
 
             {team.length ? (

@@ -8,20 +8,26 @@ import { pickFromFood, searchFoods, type Food, type FoodPick } from "@/lib/foods
  * Food name field with suggestions: the client's recent foods while it is empty, then
  * matches from the library. Typing a name that is not listed still works.
  */
-export default function FoodSearch({ value, foods, recent, className, onType, onPick }: {
+export default function FoodSearch({ value, foods, recent, className, onType, onPick, onRequest }: {
   value: string;
   foods: Food[];
   recent: FoodPick[];
   className: string;
   onType: (value: string) => void;
   onPick: (pick: FoodPick) => void;
+  /** Asks the coach to add the typed food; resolves to the text to show. */
+  onRequest: (name: string) => Promise<string>;
 }) {
   const { t, lang } = useI18n();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
+  const [asked, setAsked] = useState<{ name: string; text: string } | null>(null);
   const options = value.trim() ? searchFoods(foods, value).map((food) => pickFromFood(food, lang)) : recent;
   const shown = open && options.length > 0;
+  const typed = value.trim();
+  // Offered when nothing in the library starts to match what was typed.
+  const canAsk = foods.length > 0 && typed.length >= 3 && options.length === 0;
 
   function choose(pick: FoodPick) {
     setOpen(false);
@@ -90,6 +96,13 @@ export default function FoodSearch({ value, foods, recent, className, onType, on
             ))}
           </ul>
         </div>
+      ) : null}
+      {asked && asked.name === typed ? (
+        <p role="status" className="mt-2 text-sm text-yellow-200">{asked.text}</p>
+      ) : open && canAsk ? (
+        <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => void onRequest(typed).then((text) => setAsked({ name: typed, text }))} className="mt-1 min-h-12 w-full rounded-2xl border border-yellow-400/30 px-3 text-left text-sm font-bold text-yellow-200">
+          {t("food.ask", { name: typed })}
+        </button>
       ) : null}
     </div>
   );

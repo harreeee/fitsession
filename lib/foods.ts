@@ -22,10 +22,13 @@ export type Food = {
   source: "usda" | "estimate" | "studio";
   source_ref: string | null;
   status: FoodStatus;
+  guidance: "prefer" | "limit" | null;
+  guidance_note_vi: string | null;
+  guidance_note_en: string | null;
   updated_at: string;
 };
 
-export const FOOD_SELECT = "id, name_vi, name_en, category, food_state, base_unit, kcal, protein_g, carbs_g, fat_g, portions, source, source_ref, status, updated_at";
+export const FOOD_SELECT = "id, name_vi, name_en, category, food_state, base_unit, kcal, protein_g, carbs_g, fat_g, portions, source, source_ref, status, guidance, guidance_note_vi, guidance_note_en, updated_at";
 export const NUTRIENT_KEYS = ["kcal", "protein_g", "carbs_g", "fat_g"] as const;
 const OZ_IN_GRAMS = 28.35;
 
@@ -54,6 +57,23 @@ export async function loadFoods(status?: FoodStatus) {
   if (status) query = query.eq("status", status);
   const { data, error } = await query;
   return { data: (data || []) as unknown as Food[], error };
+}
+
+export type FoodRequest = { id: string; client_id: string; name: string; note: string | null; status: "open" | "added" | "declined"; reply: string | null; created_at: string };
+
+export async function loadFoodRequests(filter: { clientId?: string; open?: boolean }) {
+  let query = supabase.from("food_requests").select("id, client_id, name, note, status, reply, created_at").order("created_at", { ascending: false }).limit(500);
+  if (filter.clientId) query = query.eq("client_id", filter.clientId);
+  if (filter.open) query = query.eq("status", "open");
+  const { data, error } = await query;
+  return { data: (data || []) as FoodRequest[], error };
+}
+
+/** Asks the nutrition coaches to add a food. Asking twice for the same food counts as sent. */
+export async function requestFood(clientId: string, name: string): Promise<"sent" | "limit" | "failed"> {
+  const { error } = await supabase.from("food_requests").insert({ client_id: clientId, name: name.trim() });
+  if (!error || error.code === "23505") return "sent";
+  return /FOOD_REQUEST_LIMIT/.test(error.message) ? "limit" : "failed";
 }
 
 /** Best matches first: whole name, then words that start with the query, then anywhere; short names first. */

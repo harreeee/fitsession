@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import StaffLibraryTabs from "@/components/library/StaffLibraryTabs";
 import TrainerNav from "@/components/TrainerNav";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -176,6 +177,7 @@ export default function WorkoutLibraryPage() {
         ) : (
           <TrainerNav active="Library" />
         )}
+        <StaffLibraryTabs active="workouts" />
         <h1 className="text-3xl font-semibold">{t("workout.library")}</h1>
         <p className="mt-1 text-sm text-zinc-400">{t("workout.libraryHint")}</p>
 

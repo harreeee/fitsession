@@ -1,31 +1,18 @@
 // Food library: who can read and change it, what the numbers must satisfy, and the client-side maths.
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const crypto = require('node:crypto');
-const { PGlite } = require('@electric-sql/pglite');
+const { withFoundation, read, M } = require('./with-foundation.cjs');
 
-const read = (f) => fs.readFileSync(f, 'utf8');
-const MIGRATION = 'supabase/migrations/20261225130000_food_library.sql';
-const u = Object.fromEntries(['admin', 'manager', 'trainer', 'nutrition_coach', 'client', 'deactivated'].map((r) => [r, crypto.randomUUID()]));
-let db;
+const MIGRATION = M + '20261225130000_food_library.sql';
+let db, u, c, as, rows;
 
-async function as(role) {
-  await db.exec('reset role');
-  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [role ? u[role] : '']);
-  if (role) await db.exec('set role authenticated');
-}
-const rows = async (q, p = []) => (await db.query(q, p)).rows;
 const add = (over = {}) => {
   const f = { name_vi: 'Món thử', name_en: 'Test dish', category: 'meals', kcal: 100, protein_g: 5, carbs_g: 10, fat_g: 4, portions: '[]', ...over };
   return rows('insert into foods(name_vi,name_en,category,kcal,protein_g,carbs_g,fat_g,portions,source) values($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9) returning *', [f.name_vi, f.name_en, f.category, f.kcal, f.protein_g, f.carbs_g, f.fat_g, f.portions, f.source ?? 'usda']);
 };
 
 before(async () => {
-  db = new PGlite();
-  await db.exec(read('tests/base-schema.sql'));
-  await db.exec("create or replace function public.current_user_role() returns text language sql stable security definer set search_path='' as $$select role from public.profiles where id=auth.uid()$$; create schema if not exists fxa_private;");
-  for (const [role, id] of Object.entries(u)) await db.query('insert into profiles(id,role,full_name) values($1,$2,$2)', [id, role]);
+  ({ db, u, c, as, rows } = await withFoundation());
   await db.exec(read(MIGRATION));
   await db.exec(read(MIGRATION)); // running it twice changes nothing
 });
@@ -47,41 +34,72 @@ test('seed: plausible numbers, both languages, dishes wait for review', async ()
 });
 
 test('clients see active foods only; deactivated and signed-out see none', async () => {
-  await as('client');
+  await as('clientA');
   assert.deepEqual((await rows('select distinct status from foods')).map((r) => r.status), ['active']);
-  await as('deactivated');
+  await as('gone');
   assert.equal((await rows('select id from foods')).length, 0);
   await db.exec('reset role; set role anon');
   await assert.rejects(() => rows('select id from foods'), /permission denied/);
 });
 
 test('only nutrition coaches and admins change the library; nobody deletes', async () => {
-  for (const role of ['client', 'trainer', 'manager', 'deactivated']) {
+  for (const role of ['clientA', 'ptA', 'manager', 'gone']) {
     await as(role);
     await assert.rejects(() => add(), /row-level security/, role);
     assert.equal((await rows("update foods set kcal = 1 where name_vi = 'Cơm trắng' returning id")).length, 0, role);
   }
-  await as('nutrition_coach');
+  await as('ncA');
   const [mine] = await add();
   assert.equal(mine.source, 'studio'); // cannot claim to be USDA
-  assert.equal(mine.updated_by, u.nutrition_coach);
+  assert.equal(mine.updated_by, u.ncA);
   await assert.rejects(() => rows('delete from foods'), /permission denied/);
   await as('admin');
   assert.equal((await add({ name_vi: 'Món admin' })).length, 1);
 });
 
 test('approving keeps the source; changing numbers marks the food as studio data', async () => {
-  await as('nutrition_coach');
+  await as('ncA');
   const [ok] = await rows("update foods set status = 'active' where name_vi = 'Phở bò' returning *");
   assert.equal(ok.source, 'estimate');
   const [changed] = await rows("update foods set kcal = 70 where name_vi = 'Phở bò' returning *");
   assert.equal(changed.source, 'studio');
-  await as('client');
+  await as('clientA');
   assert.equal((await rows("select id from foods where name_vi = 'Phở bò'")).length, 1);
 });
 
+test('FxA dishes keep the figures printed in the meal plan', async () => {
+  await as(null);
+  const [pho] = await rows("select * from foods where name_vi = 'Phở bò (phần FxA)'");
+  const g = pho.portions[0].amount / 100;
+  assert.deepEqual([pho.kcal, pho.protein_g, pho.carbs_g, pho.fat_g].map((v) => Math.round(v * g)), [314, 23, 39, 7]);
+  const [n] = await rows("select count(*) filter (where guidance = 'prefer')::int as prefer, count(*) filter (where guidance = 'limit')::int as lim from foods");
+  assert.ok(n.prefer >= 30 && n.lim === 8);
+});
+
+test('a client asks for a food; only the nutrition team answers', async () => {
+  const ask = (client, name) => rows("insert into food_requests(client_id,name,status,reply) values($1,$2,'added','x') returning *", [client, name]);
+  await as('clientA');
+  const [r] = await ask(c.A, 'Bánh khọt');
+  assert.deepEqual([r.status, r.reply], ['open', null]); // the client cannot answer it
+  await assert.rejects(() => ask(c.A, 'bánh khọt '), /duplicate/);
+  await assert.rejects(() => ask(c.B, 'Of someone else'), /row-level security/);
+  await assert.rejects(() => rows("update food_requests set status='added' where id=$1 returning id", [r.id]).then((x) => { if (!x.length) throw new Error('none'); }), /none/);
+  for (let i = 0; i < 9; i++) await ask(c.A, `Món ${i}`);
+  await assert.rejects(() => ask(c.A, 'Món thứ 11'), /FOOD_REQUEST_LIMIT/);
+  await as('clientB');
+  assert.equal((await rows('select id from food_requests')).length, 0);
+  await as('ptA');
+  assert.equal((await rows("update food_requests set status='declined' returning id")).length, 0);
+  await assert.rejects(() => ask(c.B, 'By a PT'), /row-level security/);
+  await as('ncB');
+  const [done] = await rows("update food_requests set status='added', name='changed', reply='Done' where id=$1 returning *", [r.id]);
+  assert.deepEqual([done.status, done.name, done.reply, done.handled_by], ['added', 'Bánh khọt', 'Done', u.ncB]);
+  await as('gone');
+  assert.equal((await rows('select id from food_requests')).length, 0);
+});
+
 test('impossible values are refused', async () => {
-  await as('nutrition_coach');
+  await as('ncA');
   for (const bad of [
     { kcal: 951 }, { kcal: -1 }, { protein_g: 60, carbs_g: 60 }, { name_vi: '  ' }, { category: 'x' }, { name_vi: 'CƠM TRẮNG' },
     { portions: '[{"vi":"1 tô","en":"1 bowl","amount":0}]' }, { portions: '[{"vi":"","en":"1 bowl","amount":5}]' }, { portions: '{"a":1}' }, { portions: '[{"vi":"a","en":"b"}]' },

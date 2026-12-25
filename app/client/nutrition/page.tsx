@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import MealCard from "@/components/meals/MealCard";
 import MealForm from "@/components/meals/MealForm";
@@ -138,6 +139,10 @@ export default function ClientNutritionPage() {
   return (
     <div className="space-y-4">
       <PageTitle eyebrow={t("nav.nutrition")} title={t("meal.pageTitle")} subtitle={t("meal.pageSubtitle")} />
+
+      <Link href="/client/library" prefetch className="flex min-h-12 items-center justify-between rounded-2xl border border-yellow-400/40 px-4 text-sm font-bold text-yellow-200">
+        {t("library.openFromNutrition")} <span aria-hidden="true">→</span>
+      </Link>
 
       <div className="grid grid-cols-7 gap-1" role="group" aria-label={t("meal.pickDay")}>
         {week.map((d) => {

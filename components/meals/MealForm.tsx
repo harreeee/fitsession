@@ -5,7 +5,7 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabaseClient";
 import { PhotoError, preparePhoto } from "@/lib/photoUpload";
 import FoodSearch from "@/components/meals/FoodSearch";
-import { loadFoods, loadRecentItems, NUTRIENT_KEYS, nutrientsFor, recentPicks, type Food, type FoodPick } from "@/lib/foods";
+import { loadFoods, loadRecentItems, NUTRIENT_KEYS, nutrientsFor, recentPicks, requestFood, type Food, type FoodPick } from "@/lib/foods";
 import { emptyItem, isMealChanged, PHOTO_BUCKET, MEAL_TYPES, saveMeal, UNITS, uploadMealPhoto, type FoodUnit, type MealDraft, type MealItem, type MealType } from "@/lib/meals";
 
 const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
@@ -265,6 +265,10 @@ export default function MealForm({
                 className={input}
                 onType={(name) => typeName(index, name)}
                 onPick={(pick) => chooseFood(index, pick)}
+                onRequest={async (name) => {
+                  const result = await requestFood(clientId, name);
+                  return t(result === "sent" ? "food.askSent" : result === "limit" ? "food.askLimit" : "food.askFailed");
+                }}
               />
               {picks[index]?.portions.length ? (
                 <div role="group" aria-label={t("food.portions")} className="mt-2 flex flex-wrap gap-2">

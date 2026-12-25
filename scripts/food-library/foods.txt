@@ -201,3 +201,23 @@
 36602|Cơm chiên (không thịt)|Fried rice, no meat|meals|cooked|1 chén~1 cup=137;1 dĩa~1 plate=300
 27002|Súp hoành thánh|Wonton soup|meals|cooked|1 chén~1 cup=241
 22953|Chả giò heo (egg roll)|Pork egg roll|meals|cooked|1 cuốn~1 roll=85
+05062|Ức gà bỏ da (sống)|Chicken breast, skinless (raw)|protein|raw|100 g~100 g=100;150 g~150 g=150
+05096|Đùi gà bỏ da (sống)|Chicken thigh, skinless (raw)|protein|raw|100 g~100 g=100
+23562|Thịt bò 10% mỡ (sống)|Ground beef, 10% fat (raw)|protein|raw|100 g~100 g=100
+10060|Thăn nội heo (sống)|Pork tenderloin (raw)|protein|raw|100 g~100 g=100
+10020|Thăn heo lẫn mỡ (sống)|Pork loin with fat (raw)|protein|raw|100 g~100 g=100
+10219|Thịt heo xay (sống)|Ground pork (raw)|protein|raw|100 g~100 g=100
+15076|Cá hồi tự nhiên (sống)|Wild salmon (raw)|protein|raw|100 g~100 g=100
+15261|Cá rô phi (sống)|Tilapia (raw)|protein|raw|100 g~100 g=100
+15234|Cá da trơn nuôi (sống)|Farmed catfish (raw)|protein|raw|100 g~100 g=100
+15015|Cá tuyết (sống)|Cod (raw)|protein|raw|100 g~100 g=100
+15270|Tôm (sống)|Shrimp (raw)|protein|raw|100 g~100 g=100
+15175|Mực (sống)|Squid (raw)|protein|raw|100 g~100 g=100
+01123|Trứng gà (sống, không vỏ)|Egg (raw, no shell)|protein|raw|1 quả~1 egg=50;2 quả~2 eggs=100
+20044|Gạo trắng (khô)|White rice (dry)|grains|raw|½ chén~½ cup=93
+20054|Gạo nếp (khô)|Sticky rice (dry)|grains|raw|½ chén~½ cup=93
+11352|Khoai tây (sống)|Potato (raw)|grains|raw|1 củ vừa~1 medium=213
+11167|Bắp ngọt (sống)|Sweet corn (raw)|grains|raw|1 trái vừa~1 medium ear=90
+12131|Hạt macca|Macadamia nuts|fats||1 nắm (28 g)~1 oz=28
+12195|Bơ hạnh nhân|Almond butter|fats||1 thìa canh~1 tbsp=16
+04042|Dầu đậu phộng|Peanut oil|fats||1 thìa cà phê~1 tsp=4.5

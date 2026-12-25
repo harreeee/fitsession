@@ -1,0 +1,4 @@
+# Starting list, taken from the FxA meal plan. Nutrition coaches change it in the app.
+# prefer: foods the plan uses that are lean or little refined. limit: its "Nên hạn chế" list.
+prefer|Cơm gạo lứt|Khoai lang luộc|Khoai tây luộc|Khoai môn|Bắp luộc|Yến mạch khô|Bánh mì nguyên cám (lát)|Chuối|Táo|Đu đủ|Cam|Ổi|Dâu tây|Ức gà (không da)|Đùi gà (không da)|Cá hồi|Cá rô phi|Cá ngừ hộp (ngâm nước)|Tôm|Thăn heo nạc|Trứng gà luộc|Đậu hũ non|Đậu nành lông (edamame, hạt)|Sữa chua Hy Lạp 0% béo|Bơ|Dầu ô liu|Óc chó|Hạt điều|Hạnh nhân|Hạt chia|Rau muống luộc|Bông cải xanh luộc|Cà chua|Dưa leo|Bí đỏ luộc|Đậu bắp luộc|Bắp cải sống
+limit|Nước ngọt cola|Bia|Trà sữa trân châu|Khoai tây chiên|Gà viên chiên (nuggets)|Xúc xích bò|Thịt xông khói|Khoai tây chiên lát (chips)
