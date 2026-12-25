@@ -1,5 +1,6 @@
 "use client";
 
+import FXABrandLogo from "@/components/FXABrandLogo";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -537,9 +538,9 @@ export default function NutritionPage() {
   return (
     <main className="min-h-screen bg-[#080808] text-white">
       <div className="mx-auto max-w-[1500px] p-4 md:p-6">
-        <header className="mb-5 flex flex-col gap-4 rounded-3xl border border-yellow-400/20 bg-[radial-gradient(circle_at_top_left,_rgba(250,204,21,0.11),_transparent_32%),#0e0e0e] p-5 md:flex-row md:items-end md:justify-between">
+        <header className="mb-5 flex flex-col gap-4 rounded-3xl border border-yellow-400/20 bg-[radial-gradient(circle_at_top_left,_rgba(252,180,38,0.11),_transparent_32%),#0e0e0e] p-5 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-[0.32em] text-yellow-400">FXA FITNESS</p>
+            <FXABrandLogo className="mb-4 h-7" />
             <h1 className="mt-1 text-3xl font-black md:text-5xl">Nutrition Management</h1>
             <p className="mt-2 max-w-2xl text-sm text-zinc-400">Follow workflow, nutrition scan history và 4R trong cùng một nơi.</p>
             {data ? <p className="mt-3 text-xs text-zinc-500">{data.viewer.fullName} · {data.viewer.role}</p> : null}

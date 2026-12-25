@@ -1,5 +1,6 @@
 "use client";
 
+import FXABrandLogo from "@/components/FXABrandLogo";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -147,9 +148,7 @@ export default function AdminNewClientPage() {
         <div className="mx-auto max-w-5xl">
           <header className="mb-8 flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.45em] text-yellow-400">
-                FXA FITNESS
-              </p>
+              <FXABrandLogo className="mb-4 h-7" />
 
               <h1 className="text-4xl font-semibold tracking-tight md:text-6xl">
                 Add Client

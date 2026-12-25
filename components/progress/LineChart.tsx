@@ -30,9 +30,9 @@ export default function LineChart({ points, unit, ariaLabel }: { points: Point[]
           </text>
         </g>
       ))}
-      <path d={path} fill="none" stroke="#facc15" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+      <path d={path} fill="none" stroke="#fcb426" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
       {points.map((p) => (
-        <circle key={`${p.x}-${p.y}`} cx={sx(p.x)} cy={sy(p.y)} r={points.length > 40 ? 1.5 : 3} fill="#facc15">
+        <circle key={`${p.x}-${p.y}`} cx={sx(p.x)} cy={sy(p.y)} r={points.length > 40 ? 1.5 : 3} fill="#fcb426">
           <title>{`${p.label}: ${p.y.toFixed(1)} ${unit}`}</title>
         </circle>
       ))}

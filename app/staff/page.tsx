@@ -1,5 +1,6 @@
 "use client";
 
+import FXABrandLogo from "@/components/FXABrandLogo";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -29,7 +30,7 @@ export default function StaffToolsPage() {
       <div className="min-h-screen rounded-[2rem] bg-[radial-gradient(circle_at_top_left,_rgba(250,180,20,0.18),_transparent_35%),linear-gradient(135deg,_#050505,_#111111_45%,_#050505)] p-5 md:p-8">
         <div className="mx-auto max-w-5xl">
           <header className="mb-7 pt-20 md:pt-16">
-            <p className="text-xs font-black uppercase tracking-[0.4em] text-yellow-400">FXA FITNESS</p>
+            <FXABrandLogo className="mb-4 h-7" />
             <h1 className="mt-2 text-4xl font-black md:text-6xl">Staff Tools</h1>
             <p className="mt-3 text-sm text-gray-400">
               {access ? `${access.fullName || "Staff"} · ${access.role || "staff"}` : "Checking access..."}

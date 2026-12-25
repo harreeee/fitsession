@@ -4,21 +4,12 @@
 // keep playing while the app moves to the next one. Every effect can be skipped with a tap,
 // and people who ask their phone for less motion get a still version.
 
-const Y = "#facc15";
+import { GOLD as Y, MARK, WORD, WORD_UNDER } from "@/lib/brand";
+
 const K = "#0c0c0d";
 const OUT = "cubic-bezier(.16,1,.3,1)";
 const SLAM = "cubic-bezier(.3,1.5,.5,1)";
 const FONT = '"FxA Display","Arial Narrow",Arial,sans-serif';
-
-// The FxA mark in the strokes it is built from (444 x 217), so each can fly in on its own line.
-export const MARK = [
-  { d: "M0 0H178V36H4L0 32Z", from: [-1, 0] },
-  { d: "M0 92 4 88H178V124H30L42 136V217H0Z", from: [-1.15, 0] },
-  { d: "M178 0H215L295 80 277 98 178 0Z", from: [-0.8, -0.8] },
-  { d: "M178 124H215L338 0H301Z", from: [0.8, -0.8] },
-  { d: "M394 0H444V217H402V172L414 160H307L343 124H402V45L230 217H178Z", from: [-1, 1] },
-] as const;
-export const WORD = "M544 0H656V23H571V55H655V78H571V137H544ZM672 0H699V137H672ZM712 0H829V23H784V137H757V23H712ZM842 0H887L949 114H951V0H977V137H933L869 23V137H842ZM996 0H1107V23H1022V55H1105V78H1022V114H1108V137H996ZM1206 136C1237 133 1255 119 1255 97C1255 80 1245 69 1224 63C1219 62 1219 62 1185 56C1155 51 1152 50 1150 42C1147 30 1160 22 1184 22C1209 22 1222 31 1225 49C1226 50 1226 51 1226 52L1227 52L1239 52C1254 52 1253 53 1252 48C1247 12 1211 -7 1164 2C1112 11 1108 62 1158 74C1161 74 1165 75 1186 79C1217 84 1216 84 1221 86C1226 89 1229 94 1228 101C1226 110 1215 115 1192 115C1165 115 1151 105 1147 85C1146 81 1148 82 1133 82C1118 82 1119 81 1120 86C1125 116 1147 134 1181 136C1183 136 1185 137 1185 137C1187 137 1202 136 1206 136ZM1350 136C1382 133 1400 119 1400 97C1400 81 1390 69 1370 63C1364 62 1363 62 1329 56C1299 51 1296 49 1295 40C1294 28 1306 22 1329 22C1354 22 1367 30 1370 48C1371 53 1370 52 1384 52C1400 52 1398 53 1397 47C1393 22 1375 6 1347 1C1316 -4 1284 5 1274 21C1264 36 1268 55 1282 65C1291 71 1298 73 1317 76C1322 77 1328 78 1330 78C1333 79 1338 80 1342 80C1362 84 1365 85 1369 88C1379 97 1372 110 1356 113C1322 120 1297 109 1292 85C1291 81 1293 82 1278 82C1263 82 1264 81 1265 86C1269 116 1291 134 1328 136C1332 137 1346 137 1350 136Z";
 
 /** Sent by the first page after signing in when its content is on screen. */
 export const HOME_READY = "fxa:home-ready";
@@ -130,7 +121,7 @@ export async function playWelcome({ greeting, name, ready }: { greeting: string;
   const { host, root } = open(`
     .half,.stage{position:absolute;inset:0}.half{will-change:transform}
     .stage{background:${K};box-shadow:0 0 0 200vmax ${K};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px}
-    .logo{position:relative;width:min(66vw,340px);aspect-ratio:444/308}
+    .logo{position:relative;width:min(66vw,340px);aspect-ratio:444/311}
     .logo svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:${Y}}
     .hi{overflow:hidden;padding:.12em .2em;font-size:clamp(25px,7.4vw,38px);line-height:1.12;color:#fff;text-align:center;max-width:92vw}
     .hi>div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:.1em}
@@ -144,8 +135,8 @@ export async function playWelcome({ greeting, name, ready }: { greeting: string;
     const half = add(root, "half");
     const stage = add(half, "stage");
     const logo = add(stage, "logo");
-    const strokes = MARK.map((s) => add(logo, "", `<svg viewBox="0 0 444 308" aria-hidden="true"><path d="${s.d}"/></svg>`).firstElementChild as SVGElement);
-    const word = add(logo, "", `<svg viewBox="0 0 444 308" aria-hidden="true"><path transform="translate(-282.2 237) scale(.5187)" fill="#fff" d="${WORD}"/></svg>`).firstElementChild as SVGElement;
+    const strokes = MARK.map((s) => add(logo, "", `<svg viewBox="0 0 444 311" aria-hidden="true"><path d="${s.d}"/></svg>`).firstElementChild as SVGElement);
+    const word = add(logo, "", `<svg viewBox="0 0 444 311" aria-hidden="true"><path transform="${WORD_UNDER}" fill-rule="evenodd" d="${WORD}"/></svg>`).firstElementChild as SVGElement;
     const line = text(add(stage, "hi d"), "", name ? `${greeting} ${name}` : greeting);
 
     if (reduced()) {
@@ -410,7 +401,7 @@ export function playAllClear(o: { title: string; detail: string }) {
   // A plate with a different meal on each card.
   const food = [
     `<path d="M62 96a38 38 0 0 1 76 0Z" fill="#a16207"/><circle cx="82" cy="122" r="15" fill="#4d7c0f"/><circle cx="116" cy="122" r="18" fill="#c2410c"/>`,
-    `<circle cx="84" cy="96" r="20" fill="#4d7c0f"/><path d="M104 84h34v44h-34z" fill="#b45309"/><circle cx="82" cy="130" r="13" fill="#facc15"/>`,
+    `<circle cx="84" cy="96" r="20" fill="#4d7c0f"/><path d="M104 84h34v44h-34z" fill="#b45309"/><circle cx="82" cy="130" r="13" fill="#fcb426"/>`,
     `<path d="M66 88h68l-10 46H76Z" fill="#ea580c"/><circle cx="88" cy="90" r="12" fill="#65a30d"/><circle cx="114" cy="90" r="12" fill="#fde68a"/>`,
   ];
   const cards = still ? [] : food.map((dish) => add(deck, "card", `<svg viewBox="0 0 200 250" aria-hidden="true"><circle cx="100" cy="106" r="66" fill="#e4e4e7"/><circle cx="100" cy="106" r="54" fill="#fff"/>${dish}<rect x="40" y="196" width="78" height="12" rx="6" fill="#d4d4d8"/><rect x="40" y="216" width="48" height="12" rx="6" fill="#e4e4e7"/><g class="ok" transform="translate(116 158) scale(.42)"><circle cx="100" cy="125" r="78" fill="${Y}"/>${tick("#111", 20)}</g></svg>`)).reverse();

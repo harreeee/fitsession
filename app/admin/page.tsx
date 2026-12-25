@@ -273,6 +273,7 @@ export default function AdminDashboardPage() {
     { href: "/admin/membership-plans", label: "admin.navMembership", icon: "💳", adminOnly: true },
     { href: "/admin/import-clients", label: "admin.navImport", icon: "📥", adminOnly: true },
     { href: "/admin/trainers", label: "admin.navStaff", icon: "🏋️", adminOnly: true },
+    { href: "/staff", label: "nav.staffTools", icon: "🧰", adminOnly: false },
   ];
 
   const visibleNavActions = navActions.filter((action) => isAdmin || !action.adminOnly);
@@ -291,7 +292,7 @@ export default function AdminDashboardPage() {
       <header className="sticky top-0 z-20 border-b border-white/[0.06] bg-[#080808]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-3.5">
           <div className="flex items-center gap-3">
-            <FXABrandLogo priority className="h-8 w-[150px] sm:h-10 sm:w-[178px]" />
+            <FXABrandLogo className="h-6 sm:h-8" />
             <p className="hidden text-[10px] uppercase leading-none tracking-widest text-zinc-600 sm:block">{t("admin.dashboardOf", { role: roleLabel })}</p>
           </div>
           <div className="flex items-center gap-2">

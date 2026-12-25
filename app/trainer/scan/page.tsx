@@ -1547,7 +1547,7 @@ export default function TrainerScanPage() {
         }
 
         ::-webkit-scrollbar-thumb {
-          background: #facc15;
+          background: #fcb426;
           border-radius: 999px;
         }
       `}</style>
@@ -1555,10 +1555,7 @@ export default function TrainerScanPage() {
       <div className="mx-auto max-w-6xl px-4 pb-8 pt-4 md:px-6 md:pt-6">
         <header id="home" className={`${activeMobileTab === "home" ? "block" : "hidden"} mb-5 md:mb-7 md:block`}>
           <div className="flex items-center justify-between gap-4">
-            <FXABrandLogo
-              priority
-              className="h-11 w-[196px] sm:h-12 sm:w-[214px]"
-            />
+            <FXABrandLogo className="h-8 sm:h-9" />
 
             <div className="flex items-center gap-2">
               <span className="hidden rounded-full border border-white/10 bg-[#101010] px-3 py-2 text-[11px] font-bold uppercase tracking-[0.16em] text-zinc-400 sm:inline-flex">
@@ -1607,6 +1604,9 @@ export default function TrainerScanPage() {
                 <button type="button" onClick={() => void openMobileTab("profile")} className="flex min-h-12 items-center justify-center rounded-2xl border border-white/15 bg-[#111] px-3 text-sm font-bold text-white md:hidden">
                   {t("scan.profileTab")}
                 </button>
+                <Link href="/staff" className="flex min-h-12 items-center justify-center rounded-2xl border border-white/15 bg-[#111] px-3 text-sm font-bold text-white">
+                  {t("nav.staffTools")}
+                </Link>
               </div>
             </div>
 
@@ -1881,7 +1881,7 @@ export default function TrainerScanPage() {
                       onClick={() => setSelectedSessionStatus("success")}
                       className={`w-full rounded-2xl border p-4 text-left transition ${
                         selectedSessionStatus === "success"
-                          ? "border-yellow-400 bg-yellow-400/[0.08] shadow-[0_0_0_1px_rgba(250,204,21,0.12)]"
+                          ? "border-yellow-400 bg-yellow-400/[0.08] shadow-[0_0_0_1px_rgba(252,180,38,0.12)]"
                           : "border-white/15 bg-[#101010] hover:border-white/30"
                       }`}
                     >
@@ -1997,7 +1997,7 @@ export default function TrainerScanPage() {
                   Position the client&apos;s QR code within the frame.
                 </p>
 
-                <div className="relative mt-7 rounded-[28px] border border-yellow-400/25 bg-[#0a0a0a] p-2 shadow-[0_0_50px_rgba(250,204,21,0.08)]">
+                <div className="relative mt-7 rounded-[28px] border border-yellow-400/25 bg-[#0a0a0a] p-2 shadow-[0_0_50px_rgba(252,180,38,0.08)]">
                   <span className="absolute left-0 top-0 z-20 h-8 w-8 rounded-tl-[24px] border-l-4 border-t-4 border-yellow-400" />
                   <span className="absolute right-0 top-0 z-20 h-8 w-8 rounded-tr-[24px] border-r-4 border-t-4 border-yellow-400" />
                   <span className="absolute bottom-0 left-0 z-20 h-8 w-8 rounded-bl-[24px] border-b-4 border-l-4 border-yellow-400" />
@@ -2562,7 +2562,7 @@ export default function TrainerScanPage() {
 
             <div className="mt-6 rounded-3xl border border-yellow-400/20 bg-[#111] p-5">
               <div className="flex flex-col items-center text-center">
-                <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-yellow-400 bg-yellow-400 text-black shadow-[0_0_28px_rgba(250,204,21,0.12)]">
+                <div className="relative h-24 w-24 overflow-hidden rounded-full border-2 border-yellow-400 bg-yellow-400 text-black shadow-[0_0_28px_rgba(252,180,38,0.12)]">
                   {profilePhotoPreview || trainerPhotoUrl ? (
                     <img
                       src={profilePhotoPreview || trainerPhotoUrl}

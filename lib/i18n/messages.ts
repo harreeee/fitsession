@@ -65,7 +65,6 @@ const vi = {
   "status.unknown": "Không rõ",
 
   // Client portal
-  "client.portal": "Cổng khách hàng",
   "client.verifying": "Đang kiểm tra quyền truy cập...",
   "client.loadingPortal": "Đang tải trang của bạn...",
   "client.noAccount": "Tài khoản này chưa được liên kết với khách hàng nào.",
@@ -297,6 +296,7 @@ const vi = {
   "nav.history": "Lịch sử",
   "nav.account": "Tài khoản",
   "nav.staffHome": "Trang chủ",
+  "nav.staffTools": "Công cụ nhân viên",
   "nav.session": "Buổi tập",
   "nav.scan": "Quét QR",
   "nav.library": "Thư viện",
@@ -978,7 +978,6 @@ const en: Record<MessageKey, string> = {
   "status.late_cancel": "Late cancel",
   "status.unknown": "Unknown",
 
-  "client.portal": "Client Portal",
   "client.verifying": "Verifying access...",
   "client.loadingPortal": "Loading your portal...",
   "client.noAccount": "No client account is linked to this login.",
@@ -1206,6 +1205,7 @@ const en: Record<MessageKey, string> = {
   "nav.history": "History",
   "nav.account": "Account",
   "nav.staffHome": "Home",
+  "nav.staffTools": "Staff tools",
   "nav.session": "Session",
   "nav.scan": "Scan",
   "nav.library": "Library",

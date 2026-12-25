@@ -196,9 +196,6 @@ export default function ClientMembershipPage() {
         <div>
           <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-[0.45em] text-yellow-400">
-                FXA FITNESS
-              </p>
 
               <h1 className="text-4xl font-black tracking-tight md:text-6xl">
                 Membership

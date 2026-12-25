@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import FXABrandLogo from "@/components/FXABrandLogo";
+import LanguageToggle from "@/components/LanguageToggle";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
 // Pages that sign people in or run full screen keep their own layout.
@@ -60,11 +61,11 @@ export default function ClientChrome({ children }: { children: React.ReactNode }
   return (
     <div className="min-h-screen bg-fxa-ink text-white">
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-fxa-ink/90 pt-[max(10px,env(safe-area-inset-top))] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-xl items-center justify-between px-4 pb-3 pt-1">
-          <Link href="/client" className="flex flex-col py-1" aria-label={t("nav.home")}>
-            <FXABrandLogo priority className="h-7 w-[132px]" />
-            <span className="mt-0.5 text-[11px] text-zinc-500">{t("client.portal")}</span>
+        <div className="mx-auto flex max-w-xl items-center justify-between px-4 pb-2">
+          <Link href="/client" className="flex min-h-12 items-center" aria-label={t("nav.home")}>
+            <FXABrandLogo className="h-[30px]" />
           </Link>
+          <LanguageToggle inline />
         </div>
       </header>
       <div key={pathname} className="fxa-page mx-auto max-w-xl px-4 pb-36 pt-5">{children}</div>

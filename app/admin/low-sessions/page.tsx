@@ -1,5 +1,6 @@
 "use client";
 
+import FXABrandLogo from "@/components/FXABrandLogo";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import Link from "next/link";
@@ -113,13 +114,8 @@ export default function LowSessionsPage() {
         <div className="max-w-6xl mx-auto">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-8">
             <div>
-              <h1 className="text-4xl md:text-5xl font-black text-yellow-400">
-                FXA FITNESS
-              </h1>
-
-              <p className="text-gray-400 tracking-[0.25em] uppercase text-sm">
-                Low Session Alerts
-              </p>
+              <FXABrandLogo className="mb-4 h-7" />
+              <h1 className="text-3xl font-black md:text-5xl">Low Session Alerts</h1>
             </div>
 
             <Link

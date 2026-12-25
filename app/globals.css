@@ -5,11 +5,19 @@
   --foreground: #171717;
 }
 
-/* FxA design tokens (client app design V2): black / charcoal / yellow. */
+/* FxA design tokens: black, charcoal and the gold of the official logo. Every yellow-* class
+   takes its shade from here, so buttons and links match the logo. */
 @theme {
+  --color-yellow-50: #fff9ed;
+  --color-yellow-100: #fff1d6;
+  --color-yellow-200: #ffe2a8;
+  --color-yellow-300: #ffce73;
+  --color-yellow-400: #fcb426;
+  --color-yellow-500: #e59a05;
+  --color-yellow-600: #b97a00;
   --color-fxa-ink: #0c0c0d;
   --color-fxa-surface: #171719;
-  --color-fxa-accent: #facc15;
+  --color-fxa-accent: #fcb426;
 }
 
 @theme inline {
@@ -44,7 +52,7 @@ body {
 
 /* Visible keyboard focus everywhere (V2 accessibility). */
 :where(a, button, input, select, textarea, summary, [role="tab"]):focus-visible {
-  outline: 2px solid #facc15;
+  outline: 2px solid #fcb426;
   outline-offset: 2px;
 }
 

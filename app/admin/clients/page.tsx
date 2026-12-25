@@ -1,4 +1,5 @@
 "use client";
+import FXABrandLogo from "@/components/FXABrandLogo";
 import { businessDate, currentPackage as selectCurrentPackage, toCalendarDate } from "@/lib/businessTime";
 
 import { useEffect, useMemo, useState } from "react";
@@ -785,7 +786,7 @@ export default function AdminClientsPage() {
         html,
         body {
           scrollbar-width: thin;
-          scrollbar-color: #facc15 #111111;
+          scrollbar-color: #fcb426 #111111;
         }
 
         ::-webkit-scrollbar {
@@ -799,18 +800,18 @@ export default function AdminClientsPage() {
         }
 
         ::-webkit-scrollbar-thumb {
-          background: linear-gradient(180deg, #facc15, #ca8a04);
+          background: linear-gradient(180deg, #fcb426, #b97a00);
           border: 3px solid #111111;
           border-radius: 999px;
         }
 
         ::-webkit-scrollbar-thumb:hover {
-          background: linear-gradient(180deg, #fde047, #facc15);
+          background: linear-gradient(180deg, #ffce73, #fcb426);
         }
 
         .fxa-scrollbar {
           scrollbar-width: thin;
-          scrollbar-color: #facc15 #111111;
+          scrollbar-color: #fcb426 #111111;
         }
       `}</style>
 
@@ -819,9 +820,7 @@ export default function AdminClientsPage() {
           <header className="mb-4 rounded-3xl border border-yellow-500/25 bg-black/50 p-5 shadow-2xl">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.28em] text-yellow-400">
-                  FXA FITNESS
-                </p>
+                <FXABrandLogo className="mb-4 h-7" />
 
                 <h1 className="text-3xl font-semibold md:text-5xl">
                   Active Client Directory

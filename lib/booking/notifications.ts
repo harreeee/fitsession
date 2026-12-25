@@ -164,19 +164,19 @@ export async function sendTrainerBookingEmail(bookingId: string) {
 
   const html = `
     <div style="font-family:Arial,sans-serif;background:#050505;color:#ffffff;padding:24px;border-radius:18px;max-width:560px">
-      <p style="margin:0 0 8px;color:#facc15;font-size:12px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase">FXA FITNESS</p>
+      <p style="margin:0 0 8px;color:#fcb426;font-size:12px;font-weight:800;letter-spacing:0.18em;text-transform:uppercase">FXA FITNESS</p>
       <h1 style="margin:0 0 18px;font-size:24px;line-height:1.2">New client booking</h1>
       <p style="margin:0 0 16px;color:#d1d5db">Hi ${escapeHtml(trainerName)}, a client has booked a session with you.</p>
       <div style="background:#111111;border:1px solid #333333;border-radius:14px;padding:18px;margin-bottom:18px">
         <p style="margin:0;color:#888888;font-size:12px;text-transform:uppercase;letter-spacing:0.12em">Client</p>
         <p style="margin:6px 0 0;font-size:20px;font-weight:800">${escapeHtml(clientName)}</p>
         <p style="margin:14px 0 0;color:#888888;font-size:12px;text-transform:uppercase;letter-spacing:0.12em">Session time</p>
-        <p style="margin:6px 0 0;font-size:18px;font-weight:800;color:#facc15">${escapeHtml(when)}</p>
+        <p style="margin:6px 0 0;font-size:18px;font-weight:800;color:#fcb426">${escapeHtml(when)}</p>
         <p style="margin:6px 0 0;color:#9ca3af;font-size:13px">Toronto time</p>
       </div>
       ${cleanBooking.client_email ? `<p style="margin:0 0 6px;color:#d1d5db">Email: ${escapeHtml(cleanBooking.client_email)}</p>` : ''}
       ${cleanBooking.client_phone ? `<p style="margin:0 0 18px;color:#d1d5db">Phone: ${escapeHtml(cleanBooking.client_phone)}</p>` : ''}
-      <a href="${escapeHtml(bookingUrl)}" style="display:inline-block;background:#facc15;color:#000000;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:12px">Open FXA calendar</a>
+      <a href="${escapeHtml(bookingUrl)}" style="display:inline-block;background:#fcb426;color:#000000;text-decoration:none;font-weight:800;padding:12px 18px;border-radius:12px">Open FXA calendar</a>
     </div>
   `;
 

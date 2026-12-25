@@ -2,17 +2,16 @@
 
 import { useState } from "react";
 import LanguageToggle from "@/components/LanguageToggle";
-import { MARK, WORD } from "@/lib/celebrate";
+import FXABrandLogo from "@/components/FXABrandLogo";
 import { useI18n } from "@/lib/i18n";
 
-/** Yellow field with the FxA mark, joined to the black panel that holds the form.
- *  The mark is cut from the same black as the panel: on a phone it stands on the
- *  panel, on a wide screen the stem of the A runs into it. */
+/** Gold field with the FxA logo, joined to the black panel that holds the form. On a phone the
+ *  mark is the same black as the panel and stands on it. */
 export default function AuthShell({ children }: { children: React.ReactNode }) {
   return (
     <main className="flex min-h-dvh flex-col bg-fxa-ink text-white lg:grid lg:grid-cols-[57fr_43fr]">
-      <section className="relative flex flex-col bg-fxa-accent px-5 pt-[max(16px,env(safe-area-inset-top))] text-fxa-ink lg:min-h-dvh lg:justify-between lg:py-10 lg:pl-10 lg:pr-0">
-        <div className="flex items-start justify-between gap-4 lg:order-last lg:pr-10">
+      <section className="relative flex flex-col bg-fxa-accent px-5 pt-[max(16px,env(safe-area-inset-top))] text-fxa-ink lg:min-h-dvh lg:justify-between lg:py-10 lg:px-10">
+        <div className="flex items-start justify-between gap-4 lg:order-last">
           <p lang="en" className="fxa-display text-[27px] !leading-[1.1] lg:text-[clamp(36px,3.6vw,56px)]">
             {/* Brand slogan: stays in English in both languages. */}
             Your work,
@@ -25,15 +24,9 @@ export default function AuthShell({ children }: { children: React.ReactNode }) {
         </div>
 
         {/* The 1px overlap hides the seam between the mark and the panel. */}
-        <div className="-mb-px mt-6 w-[min(100%,42dvh)] sm:mx-auto lg:-mr-px lg:mb-0 lg:mt-0 lg:w-[min(100%,125dvh)] lg:self-end">
-          <svg viewBox="0 0 444 217" role="img" aria-label="FxA Fitness" className="block w-full">
-            {MARK.map((stroke) => (
-              <path key={stroke.d} d={stroke.d} fill="currentColor" />
-            ))}
-          </svg>
-          <svg viewBox="544 0 857 137" aria-hidden="true" className="mt-[7%] hidden w-[40%] lg:block">
-            <path d={WORD} fill="currentColor" />
-          </svg>
+        <div className="-mb-px mt-6 w-[min(100%,42dvh)] sm:mx-auto lg:mx-0 lg:mb-0 lg:mt-0 lg:w-[min(100%,88dvh)]">
+          <FXABrandLogo variant="mark" className="w-full !text-fxa-ink lg:hidden" />
+          <FXABrandLogo variant="stacked" className="hidden w-full !text-fxa-ink lg:block" />
         </div>
       </section>
 

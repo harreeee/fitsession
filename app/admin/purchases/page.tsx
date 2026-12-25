@@ -1,5 +1,6 @@
 "use client";
 
+import FXABrandLogo from "@/components/FXABrandLogo";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
@@ -178,9 +179,7 @@ export default function AdminPurchasesPage() {
         <div className="mx-auto max-w-6xl">
           <header className="mb-8 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
-              <p className="mb-2 text-xs font-black uppercase tracking-[0.45em] text-yellow-400">
-                FXA FITNESS
-              </p>
+              <FXABrandLogo className="mb-4 h-7" />
 
               <h1 className="text-4xl font-black tracking-tight md:text-6xl">
                 Purchases

@@ -828,10 +828,10 @@ function ClientPortal() {
         @keyframes glow-pulse {
           0%,
           100% {
-            box-shadow: 0 0 24px rgba(250, 204, 21, 0.12);
+            box-shadow: 0 0 24px rgba(252, 180, 38, 0.12);
           }
           50% {
-            box-shadow: 0 0 44px rgba(250, 204, 21, 0.24);
+            box-shadow: 0 0 44px rgba(252, 180, 38, 0.24);
           }
         }
 
@@ -1094,7 +1094,7 @@ function ClientPortal() {
 
             <section className="rounded-[28px] border border-white/[0.08] bg-[#0e0e0e] p-5">
               <div className="flex flex-col items-center text-center">
-                <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-yellow-400 bg-yellow-400 text-2xl font-black text-black shadow-[0_0_32px_rgba(250,204,21,0.12)]">
+                <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-yellow-400 bg-yellow-400 text-2xl font-black text-black shadow-[0_0_32px_rgba(252,180,38,0.12)]">
                   {profilePhotoPreview || clientPhotoUrl ? (
                     <img
                       src={profilePhotoPreview || clientPhotoUrl}

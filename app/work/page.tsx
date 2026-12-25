@@ -604,17 +604,19 @@ export default function DailyWorkPage() {
         <header className="mb-5 flex items-center justify-between gap-3">
           <div>
             <p className="text-[10px] font-black uppercase tracking-[0.22em] text-yellow-400">
-              FXA FITNESS · DAILY WORK
+              FxA Fitness · Daily work
             </p>
             <h1 className="mt-1 text-2xl font-black tracking-tight">{staffName}</h1>
             <p className="mt-1 text-xs text-zinc-500">{roleLabel(role)} · {formatDate(today)}</p>
           </div>
-          <Link
-            href="/history/work"
-            className="flex h-11 items-center rounded-xl border border-white/10 bg-[#111] px-3 text-xs font-black text-zinc-300"
-          >
-            History
-          </Link>
+          <div className="flex shrink-0 flex-col items-stretch gap-2 text-center sm:flex-row">
+            <Link href="/staff" className="flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-[#111] px-3 text-xs font-black text-zinc-300">
+              Staff tools
+            </Link>
+            <Link href="/history/work" className="flex min-h-11 items-center justify-center rounded-xl border border-white/10 bg-[#111] px-3 text-xs font-black text-zinc-300">
+              History
+            </Link>
+          </div>
         </header>
 
         {message ? (
@@ -631,7 +633,7 @@ export default function DailyWorkPage() {
 
         {activeTab === "today" ? (
           <section>
-            <div className="rounded-3xl border border-yellow-400/25 bg-[radial-gradient(circle_at_top_left,_rgba(250,204,21,0.14),_transparent_45%),#0d0d0d] p-5">
+            <div className="rounded-3xl border border-yellow-400/25 bg-[radial-gradient(circle_at_top_left,_rgba(252,180,38,0.14),_transparent_45%),#0d0d0d] p-5">
               <p className="text-xs font-black uppercase tracking-[0.14em] text-yellow-400">Today</p>
               <h2 className="mt-2 text-3xl font-black">Daily Work Check-in</h2>
               <p className="mt-2 text-sm leading-6 text-zinc-400">
