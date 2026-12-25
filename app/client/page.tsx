@@ -12,6 +12,7 @@ import QRCode from "qrcode";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import NewDocuments from "@/components/library/NewDocuments";
+import { HOME_READY } from "@/lib/celebrate";
 import HomeProgressCard from "@/components/progress/HomeProgressCard";
 
 type ClientData = {
@@ -762,6 +763,11 @@ function ClientPortal() {
 
     protectClientPortal();
   }, [router]);
+
+  const homeReady = !checkingRole && !loading && Boolean(client);
+  useEffect(() => {
+    if (homeReady) window.dispatchEvent(new Event(HOME_READY));
+  }, [homeReady]);
 
   if (checkingRole || loading || !client) {
     return <PageSkeleton />;
