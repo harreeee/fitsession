@@ -95,6 +95,7 @@ function MealReview() {
         {adminSide ? <Link href="/admin" className="mb-4 inline-block text-sm font-semibold text-yellow-300">← Admin</Link> : <TrainerNav active="Meals" />}
         <h1 className="text-3xl font-black">{t("meal.reviewTitle")}</h1>
         <p className="mt-1 text-sm text-zinc-400">{t(readOnly ? "meal.readOnlyHint" : "meal.reviewHint")}</p>
+        <Link href="/coaching/foods" className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-yellow-300">{t("food.title")} →</Link>
         {clientFilter && rows[0]?.clients ? (
           <p className="mt-2 text-sm text-yellow-200">
             {rows[0].clients.full_name} · <Link href="/coaching/meals" className="underline">{t("meal.allClients")}</Link>

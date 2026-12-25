@@ -171,16 +171,16 @@ export default function ClientNutritionPage() {
           <p className="mt-2 text-sm text-zinc-400">{t("meal.noMealsDay")}</p>
         ) : dayTotal.hasAny ? (
           <>
-            <p className="mt-1 text-4xl font-black text-white">{fmt(dayTotal.sum.kcal)} <span className="text-base font-bold text-zinc-400">kcal</span></p>
+            <p className="mt-1 text-4xl font-black text-white">{dayTotal.known.kcal ? fmt(dayTotal.sum.kcal) : "?"} <span className="text-base font-bold text-zinc-400">kcal</span></p>
             <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
               {(["protein_g", "carbs_g", "fat_g"] as const).map((key) => (
                 <div key={key} className="rounded-2xl bg-black/40 p-2">
                   <p className="text-zinc-500">{t(`meal.${key}`)}</p>
-                  <p className="text-base font-black text-white">{fmt(dayTotal.sum[key])} g</p>
+                  <p className="text-base font-black text-white">{dayTotal.known[key] ? `${fmt(dayTotal.sum[key])} g` : t("food.unknown")}</p>
                 </div>
               ))}
             </div>
-            {!dayTotal.complete.kcal ? <p className="mt-2 text-xs text-amber-200">{dayTotal.photoOnly ? t("meal.partialDay", { count: dayTotal.photoOnly }) : t("meal.partialDayFoods")}</p> : null}
+            {!dayTotal.allComplete ? <p className="mt-2 text-xs text-amber-200">{dayTotal.photoOnly ? t("meal.partialDay", { count: dayTotal.photoOnly }) : t("meal.partialDayFoods")}</p> : null}
           </>
         ) : (
           <p className="mt-2 text-sm text-zinc-300">{dayTotal.photoOnly === dayMeals.length ? t("meal.photoOnlyDay", { count: dayTotal.photoOnly }) : t("meal.unknownDay", { count: dayMeals.length })}</p>

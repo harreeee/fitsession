@@ -1,9 +1,11 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabaseClient";
 import { PhotoError, preparePhoto } from "@/lib/photoUpload";
+import FoodSearch from "@/components/meals/FoodSearch";
+import { loadFoods, loadRecentItems, NUTRIENT_KEYS, nutrientsFor, recentPicks, type Food, type FoodPick } from "@/lib/foods";
 import { emptyItem, isMealChanged, PHOTO_BUCKET, MEAL_TYPES, saveMeal, UNITS, uploadMealPhoto, type FoodUnit, type MealDraft, type MealItem, type MealType } from "@/lib/meals";
 
 const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
@@ -16,8 +18,9 @@ const num = (value: string, max: number) => {
 };
 
 /**
- * Log or edit one meal: with food details (name, amount, unit, raw/cooked, optional
- * nutrients) or as a photo only. Blank nutrients are saved as unknown, not zero.
+ * Log or edit one meal: with food details or as a photo only. Picking a food from the
+ * library fills the nutrients and keeps them in step with the amount until the client types
+ * their own number. Blank nutrients are saved as unknown, not zero.
  */
 export default function MealForm({
   clientId,
@@ -45,6 +48,22 @@ export default function MealForm({
     });
     return map;
   });
+  // The picked library food per row; null once the client takes over the numbers.
+  const [picks, setPicks] = useState<(FoodPick | null)[]>([]);
+  const [foods, setFoods] = useState<Food[]>([]);
+  const [recentItems, setRecentItems] = useState<MealItem[]>([]);
+  const recent = useMemo(() => recentPicks(recentItems), [recentItems]);
+
+  useEffect(() => {
+    let alive = true;
+    // Without the library the form still works with typed numbers.
+    void loadFoods("active").then(({ data }) => { if (alive) setFoods(data); });
+    void loadRecentItems(clientId).then((items) => { if (alive) setRecentItems(items); });
+    return () => {
+      alive = false;
+    };
+  }, [clientId]);
+
   const [preview, setPreview] = useState<string | null>(photoUrl || null);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [preparing, setPreparing] = useState(false);
@@ -62,7 +81,46 @@ export default function MealForm({
   }
 
   function setNumber(index: number, key: "amount" | "kcal" | "protein_g" | "carbs_g" | "fat_g", value: string) {
-    setText((m) => ({ ...m, [`${index}.${key}`]: value }));
+    const pick = picks[index];
+    if (pick && key !== "amount") setPick(index, null);
+    const filled = pick && key === "amount" ? nutrientsFor(pick, num(value, 10000) ?? NaN, draft.items[index].unit ?? "g") : null;
+    setText((m) => ({ ...m, [`${index}.${key}`]: value, ...(filled ? nutrientText(index, filled) : {}) }));
+  }
+
+  const nutrientText = (index: number, values: Record<(typeof NUTRIENT_KEYS)[number], number | null>) =>
+    Object.fromEntries(NUTRIENT_KEYS.map((key) => [`${index}.${key}`, values[key] === null ? "" : String(values[key])]));
+
+  function setPick(index: number, pick: FoodPick | null) {
+    setPicks((list) => {
+      const next = [...list];
+      next[index] = pick;
+      return next;
+    });
+  }
+
+  function chooseFood(index: number, pick: FoodPick) {
+    setPick(index, pick);
+    patchItem(index, { name: pick.name, unit: pick.unit, food_state: pick.food_state });
+    const filled = nutrientsFor(pick, pick.amount, pick.unit);
+    setText((m) => ({ ...m, [`${index}.amount`]: String(pick.amount), ...(filled ? nutrientText(index, filled) : {}) }));
+  }
+
+  function typeName(index: number, name: string) {
+    patchItem(index, { name });
+    if (!picks[index]) return;
+    // The filled numbers belong to the food picked before, not to the name typed now.
+    setPick(index, null);
+    setText((m) => ({ ...m, ...nutrientText(index, { kcal: null, protein_g: null, carbs_g: null, fat_g: null }) }));
+  }
+
+  function changeUnit(index: number, unit: FoodUnit) {
+    patchItem(index, { unit });
+    const pick = picks[index];
+    if (!pick) return;
+    const amount = num(text[`${index}.amount`] ?? "", 10000);
+    const filled = nutrientsFor(pick, amount ?? NaN, unit);
+    if (filled) setText((m) => ({ ...m, ...nutrientText(index, filled) }));
+    else setPick(index, null);
   }
 
   async function choosePhoto(f: File | null) {
@@ -82,6 +140,7 @@ export default function MealForm({
 
   function removeItem(index: number) {
     setDraft((d) => ({ ...d, items: d.items.filter((_, i) => i !== index) }));
+    setPicks((list) => Array.from({ length: Math.max(list.length, index + 1) }, (_, i) => list[i] ?? null).filter((_, i) => i !== index));
     setText((m) => {
       const next: Record<string, string> = {};
       for (const [key, value] of Object.entries(m)) {
@@ -199,11 +258,30 @@ export default function MealForm({
         <ol className="mt-4 space-y-3">
           {draft.items.map((item, index) => (
             <li key={index} className="rounded-2xl border border-white/[0.08] bg-black/40 p-3">
-              <input aria-label={t("meal.food")} placeholder={t("meal.foodPlaceholder")} value={item.name} onChange={(e) => patchItem(index, { name: e.target.value.slice(0, 120) })} className={input} />
+              <FoodSearch
+                value={item.name}
+                foods={foods}
+                recent={recent}
+                className={input}
+                onType={(name) => typeName(index, name)}
+                onPick={(pick) => chooseFood(index, pick)}
+              />
+              {picks[index]?.portions.length ? (
+                <div role="group" aria-label={t("food.portions")} className="mt-2 flex flex-wrap gap-2">
+                  {picks[index]!.portions.map((portion) => {
+                    const on = item.unit === picks[index]!.unit && Number(text[`${index}.amount`]) === portion.amount;
+                    return (
+                      <button key={portion.label} type="button" aria-pressed={on} onClick={() => chooseFood(index, { ...picks[index]!, amount: portion.amount })} className={`min-h-11 rounded-full px-3 text-xs font-bold ${on ? "bg-yellow-400 text-black" : "border border-white/15 text-zinc-200"}`}>
+                        {portion.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : null}
               <div className="mt-2 grid grid-cols-3 gap-2">
                 <label className="text-[11px] text-zinc-400">{t("meal.amount")}<input inputMode="decimal" value={text[`${index}.amount`] ?? ""} onChange={(e) => setNumber(index, "amount", e.target.value)} className={input} /></label>
                 <label className="text-[11px] text-zinc-400">{t("meal.unit")}
-                  <select value={item.unit ?? "g"} onChange={(e) => patchItem(index, { unit: e.target.value as FoodUnit })} className={input}>
+                  <select value={item.unit ?? "g"} onChange={(e) => changeUnit(index, e.target.value as FoodUnit)} className={input}>
                     {UNITS.map((unit) => <option key={unit} value={unit}>{t(`meal.unit.${unit}` as MessageKey)}</option>)}
                   </select>
                 </label>
@@ -222,6 +300,7 @@ export default function MealForm({
                   </label>
                 ))}
               </div>
+              {picks[index] ? <p className="mt-2 text-[11px] text-zinc-500">{t(picks[index]!.estimate ? "food.autoEstimate" : "food.auto")}</p> : null}
               {draft.items.length > 1 ? (
                 <button type="button" onClick={() => removeItem(index)} className="mt-2 min-h-11 text-xs font-bold text-rose-300">{t("meal.removeFood")}</button>
               ) : null}

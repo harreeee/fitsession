@@ -1,0 +1,203 @@
+# ndb | Vietnamese | English | category | state | portions (vi~en=grams or ml) | "ml" for drinks
+20045|Cơm trắng|White rice|grains|cooked|1 chén~1 cup=158;½ chén~½ cup=79;1½ chén~1½ cups=237
+20053|Cơm gạo tròn (kiểu Nhật)|Short-grain white rice|grains|cooked|1 chén~1 cup=186
+20037|Cơm gạo lứt|Brown rice|grains|cooked|1 chén~1 cup=202;½ chén~½ cup=101
+20055|Cơm nếp (xôi trắng)|Sticky rice|grains|cooked|1 chén~1 cup=174
+20134|Bún / bánh phở|Rice noodles|grains|cooked|1 chén~1 cup=176
+16082|Miến khô|Glass noodles, dry|grains|raw|1 nắm~1 handful=40
+20110|Mì trứng|Egg noodles|grains|cooked|1 chén~1 cup=160
+20121|Mì Ý (nui, spaghetti)|Pasta|grains|cooked|1 chén~1 cup=140
+08120|Yến mạch khô|Oats, dry|grains|raw|½ chén~½ cup=40;⅓ chén~⅓ cup=27
+08121|Cháo yến mạch (nấu nước)|Oatmeal, cooked with water|grains|cooked|1 chén~1 cup=234
+20137|Hạt diêm mạch (quinoa)|Quinoa|grains|cooked|1 chén~1 cup=185
+20029|Couscous|Couscous|grains|cooked|1 chén~1 cup=157
+18069|Bánh mì trắng (lát)|White bread|grains||1 lát~1 slice=29;2 lát~2 slices=58
+18075|Bánh mì nguyên cám (lát)|Whole-wheat bread|grains||1 lát~1 slice=32;2 lát~2 slices=64
+18029|Bánh mì baguette (không nhân)|Baguette, plain|grains||½ ổ~½ loaf=60;1 ổ nhỏ~1 small loaf=100
+18001|Bánh mì bagel|Bagel, plain|grains||1 cái vừa~1 medium=105
+18364|Bánh tortilla bột mì|Flour tortilla|grains||1 cái vừa~1 medium=48;1 cái lớn~1 large=72
+18239|Bánh sừng bò (croissant)|Butter croissant|grains||1 cái vừa~1 medium=57
+18293|Bánh pancake|Pancakes, plain|grains|cooked|1 cái~1 pancake=38
+08020|Ngũ cốc corn flakes|Corn flakes|grains||1 chén~1 cup=28
+08037|Granola|Granola|grains||½ chén~½ cup=61
+11367|Khoai tây luộc|Boiled potato|grains|cooked|1 củ vừa~1 medium=167
+11508|Khoai lang nướng|Baked sweet potato|grains|cooked|1 củ vừa~1 medium=114
+11510|Khoai lang luộc|Boiled sweet potato|grains|cooked|1 củ vừa~1 medium=151
+11519|Khoai môn|Taro|grains|cooked|1 chén~1 cup=132
+11168|Bắp luộc|Corn on the cob|grains|cooked|1 trái vừa~1 medium ear=103;1 chén hạt~1 cup kernels=149
+05064|Ức gà (không da)|Chicken breast, skinless|protein|cooked|100 g~100 g=100;150 g~150 g=150;½ ức~½ breast=86
+05060|Ức gà (có da)|Chicken breast, with skin|protein|cooked|100 g~100 g=100;150 g~150 g=150
+05098|Đùi gà (không da)|Chicken thigh, skinless|protein|cooked|1 cái~1 thigh=116;100 g~100 g=100
+05094|Đùi gà (có da)|Chicken thigh, with skin|protein|cooked|1 cái~1 thigh=137;100 g~100 g=100
+05069|Tỏi gà (có da)|Chicken drumstick, with skin|protein|cooked|1 cái~1 drumstick=105
+05103|Cánh gà|Chicken wing|protein|cooked|1 cái~1 wing=85
+05333|Gà xay|Ground chicken|protein|cooked|100 g~100 g=100
+05220|Ức gà tây|Turkey breast|protein|cooked|100 g~100 g=100
+05306|Gà tây xay|Ground turkey|protein|cooked|100 g~100 g=100
+05140|Thịt vịt (có da)|Duck, with skin|protein|cooked|100 g~100 g=100
+05142|Thịt vịt (không da)|Duck, skinless|protein|cooked|100 g~100 g=100
+23563|Bò xay 90% nạc|Ground beef, 90% lean|protein|cooked|100 g~100 g=100;1 miếng~1 patty=85
+23573|Bò xay 80% nạc|Ground beef, 80% lean|protein|cooked|100 g~100 g=100;1 miếng~1 patty=85
+13452|Bò bít tết (thăn ngoại)|Sirloin steak|protein|cooked|100 g~100 g=100;200 g~200 g=200
+13067|Thịt bò nạm (flank)|Flank steak|protein|cooked|100 g~100 g=100
+13228|Bắp bò|Beef shank, lean|protein|cooked|100 g~100 g=100
+13148|Sườn bò|Beef short ribs|protein|cooked|100 g~100 g=100
+10061|Thăn heo nạc|Pork tenderloin|protein|cooked|100 g~100 g=100
+10030|Sườn heo cốt lết|Pork chop|protein|cooked|1 miếng~1 chop=120;100 g~100 g=100
+10011|Thịt đùi heo nạc|Pork leg, lean|protein|cooked|100 g~100 g=100
+10081|Thịt vai heo|Pork shoulder|protein|cooked|100 g~100 g=100
+10220|Thịt heo xay|Ground pork|protein|cooked|100 g~100 g=100
+10089|Sườn non heo|Pork spareribs|protein|cooked|100 g~100 g=100
+10005|Thịt ba chỉ (cân lúc sống)|Pork belly (raw weight)|protein|raw|100 g~100 g=100
+10862|Thịt xông khói|Bacon|protein|cooked|1 lát~1 slice=11.5;3 lát~3 slices=34.5
+07029|Giăm bông lát|Sliced ham|protein||1 lát~1 slice=28
+07945|Xúc xích bò|Beef hot dog sausage|protein|cooked|1 cây~1 sausage=48
+17018|Đùi cừu nạc|Lamb leg, lean|protein|cooked|100 g~100 g=100
+15237|Cá hồi|Salmon|protein|cooked|100 g~100 g=100;½ phi lê~½ fillet=178
+15121|Cá ngừ hộp (ngâm nước)|Canned tuna in water|protein||1 hộp~1 can=165;½ hộp~½ can=83
+15016|Cá tuyết|Cod|protein|cooked|100 g~100 g=100
+15262|Cá rô phi|Tilapia|protein|cooked|100 g~100 g=100
+15235|Cá catfish (da trơn)|Catfish|protein|cooked|100 g~100 g=100
+15047|Cá thu|Mackerel|protein|cooked|100 g~100 g=100
+15088|Cá mòi hộp (ngâm dầu)|Canned sardines in oil|protein||1 hộp~1 can=92
+15102|Cá hồng (snapper)|Snapper|protein|cooked|100 g~100 g=100
+15241|Cá hồi vân (trout)|Rainbow trout|protein|cooked|100 g~100 g=100
+15151|Tôm|Shrimp|protein|cooked|100 g~100 g=100;4 con lớn~4 large=22
+15140|Thịt cua|Crab meat|protein|cooked|100 g~100 g=100
+15176|Mực chiên|Fried squid|protein|cooked|100 g~100 g=100
+15159|Nghêu|Clams|protein|cooked|100 g~100 g=100
+01129|Trứng gà luộc|Boiled egg|protein|cooked|1 quả~1 egg=50;2 quả~2 eggs=100
+01128|Trứng gà chiên|Fried egg|protein|cooked|1 quả~1 egg=46;2 quả~2 eggs=92
+01124|Lòng trắng trứng|Egg white|protein|raw|1 quả~1 egg white=33;3 quả~3 egg whites=99
+16126|Đậu hũ (cứng vừa)|Tofu, firm|protein||¼ hộp~¼ block=81
+16127|Đậu hũ non|Soft tofu|protein||1 miếng~1 piece=120
+16129|Đậu hũ chiên|Fried tofu|protein|cooked|1 miếng nhỏ~1 small piece=13;100 g~100 g=100
+16174|Tempeh|Tempeh|protein|cooked|100 g~100 g=100
+11212|Đậu nành lông (edamame, hạt)|Edamame, shelled|protein|cooked|1 chén~1 cup=155
+16070|Đậu lăng|Lentils|protein|cooked|1 chén~1 cup=198
+16057|Đậu gà|Chickpeas|protein|cooked|1 chén~1 cup=164
+16015|Đậu đen|Black beans|protein|cooked|1 chén~1 cup=172
+16033|Đậu đỏ (kidney)|Kidney beans|protein|cooked|1 chén~1 cup=177
+16081|Đậu xanh|Mung beans|protein|cooked|1 chén~1 cup=202
+01077|Sữa tươi nguyên kem|Whole milk|dairy||1 ly~1 cup=240|ml|1.031
+01079|Sữa tươi 2%|2% milk|dairy||1 ly~1 cup=240|ml|1.031
+01082|Sữa tươi 1%|1% milk|dairy||1 ly~1 cup=240|ml|1.031
+01085|Sữa tách béo|Skim milk|dairy||1 ly~1 cup=240|ml|1.035
+16222|Sữa đậu nành không đường|Unsweetened soy milk|dairy||1 ly~1 cup=240|ml|1.027
+01116|Sữa chua nguyên kem không đường|Plain whole-milk yogurt|dairy||1 hũ nhỏ~1 small cup=113;1 hũ~1 container=170
+01256|Sữa chua Hy Lạp 0% béo|Greek yogurt, nonfat|dairy||1 hũ~1 container=170
+01293|Sữa chua Hy Lạp nguyên kem|Greek yogurt, whole milk|dairy||1 hũ~1 container=170
+01120|Sữa chua trái cây ít béo|Low-fat fruit yogurt|dairy||1 hũ~1 container=170
+01009|Phô mai cheddar|Cheddar cheese|dairy||1 lát~1 slice=28
+01028|Phô mai mozzarella|Mozzarella, part-skim|dairy||30 g~1 oz=28
+01015|Phô mai cottage 2%|Cottage cheese, 2%|dairy||½ chén~½ cup=113
+01032|Phô mai parmesan bào|Grated parmesan|dairy||1 thìa canh~1 tbsp=5
+01017|Kem phô mai (cream cheese)|Cream cheese|dairy||1 thìa canh~1 tbsp=14.5
+01095|Sữa đặc có đường|Sweetened condensed milk|dairy||1 thìa canh~1 tbsp=19;2 thìa canh~2 tbsp=38
+19095|Kem vani|Vanilla ice cream|sweets||½ chén~½ cup=66
+09040|Chuối|Banana|fruit||1 quả vừa~1 medium=118;1 quả nhỏ~1 small=101
+09003|Táo|Apple|fruit||1 quả vừa~1 medium=182;1 quả nhỏ~1 small=149
+09200|Cam|Orange|fruit||1 quả~1 fruit=131
+09218|Quýt|Mandarin|fruit||1 quả~1 fruit=88
+09176|Xoài|Mango|fruit||1 chén~1 cup=165
+09226|Đu đủ|Papaya|fruit||1 chén~1 cup=145
+09266|Thơm (dứa)|Pineapple|fruit||1 chén~1 cup=165;1 lát~1 slice=84
+09326|Dưa hấu|Watermelon|fruit||1 chén~1 cup=152;1 miếng~1 wedge=286
+09181|Dưa lưới|Cantaloupe|fruit||1 chén~1 cup=160
+09132|Nho|Grapes|fruit||1 chén~1 cup=151;10 trái~10 grapes=49
+09316|Dâu tây|Strawberries|fruit||1 chén~1 cup=144
+09050|Việt quất|Blueberries|fruit||1 chén~1 cup=148;½ chén~½ cup=74
+09302|Mâm xôi|Raspberries|fruit||1 chén~1 cup=123
+09037|Bơ|Avocado|fruit||½ quả~½ avocado=100;1 quả~1 avocado=201
+09139|Ổi|Guava|fruit||1 quả nhỏ~1 small=55;100 g~100 g=100
+09172|Nhãn|Longan|fruit||10 trái~10 fruits=32
+09164|Vải|Lychee|fruit||10 trái~10 fruits=96
+09422|Sầu riêng|Durian|fruit||1 múi (100 g)~100 g=100
+09144|Mít|Jackfruit|fruit||1 chén~1 cup=165
+09295|Bưởi|Pomelo|fruit||1 chén~1 cup=190
+09112|Bưởi chùm (grapefruit)|Grapefruit|fruit||½ quả~½ fruit=123
+09148|Kiwi|Kiwi|fruit||1 quả~1 fruit=69
+09252|Lê|Pear|fruit||1 quả vừa~1 medium=178
+09236|Đào|Peach|fruit||1 quả vừa~1 medium=150
+09070|Cherry|Cherries|fruit||1 chén~1 cup=154
+09263|Hồng giòn|Persimmon|fruit||1 quả~1 fruit=168
+09279|Mận|Plum|fruit||1 quả~1 fruit=66
+09421|Chà là|Medjool dates|fruit||1 quả~1 date=24
+09298|Nho khô|Raisins|fruit||1 hộp nhỏ~1 small box=43
+11091|Bông cải xanh luộc|Broccoli, boiled|vegetables|cooked|1 chén~1 cup=156
+11136|Bông cải trắng luộc|Cauliflower, boiled|vegetables|cooked|1 chén~1 cup=124
+11458|Rau chân vịt luộc|Spinach, boiled|vegetables|cooked|1 chén~1 cup=180
+11457|Rau chân vịt sống|Spinach, raw|vegetables|raw|1 chén~1 cup=30
+11504|Rau muống luộc|Water spinach, boiled|vegetables|cooked|1 chén~1 cup=98
+11117|Cải thìa luộc|Bok choy, boiled|vegetables|cooked|1 chén~1 cup=170
+11109|Bắp cải sống|Cabbage, raw|vegetables|raw|1 chén~1 cup=89
+11118|Kim chi|Kimchi|vegetables||½ chén~½ cup=75
+11124|Cà rốt sống|Carrot, raw|vegetables|raw|1 củ vừa~1 medium=61
+11125|Cà rốt luộc|Carrot, boiled|vegetables|cooked|½ chén~½ cup=78
+11529|Cà chua|Tomato|vegetables|raw|1 quả vừa~1 medium=123
+11205|Dưa leo|Cucumber|vegetables|raw|½ chén~½ cup=52;1 trái~1 cucumber=301
+11253|Xà lách|Leaf lettuce|vegetables|raw|1 chén~1 cup=36
+11821|Ớt chuông đỏ|Red bell pepper|vegetables|raw|1 trái vừa~1 medium=119
+11282|Hành tây|Onion|vegetables|raw|½ củ~½ onion=55
+11260|Nấm trắng|White mushrooms|vegetables|raw|1 chén~1 cup=70
+11053|Đậu que luộc|Green beans, boiled|vegetables|cooked|1 chén~1 cup=125
+11305|Đậu Hà Lan|Green peas|vegetables|cooked|½ chén~½ cup=80
+11012|Măng tây luộc|Asparagus, boiled|vegetables|cooked|4 cọng~4 spears=60
+11478|Bí ngòi luộc|Zucchini, boiled|vegetables|cooked|1 chén~1 cup=180
+11210|Cà tím luộc|Eggplant, boiled|vegetables|cooked|1 chén~1 cup=99
+11279|Đậu bắp luộc|Okra, boiled|vegetables|cooked|½ chén~½ cup=80
+11025|Khổ qua luộc|Bitter melon, boiled|vegetables|cooked|1 chén~1 cup=124
+11423|Bí đỏ luộc|Pumpkin, boiled|vegetables|cooked|1 chén~1 cup=245
+11043|Giá sống|Bean sprouts, raw|vegetables|raw|1 chén~1 cup=104
+11027|Măng luộc|Bamboo shoots, boiled|vegetables|cooked|1 chén~1 cup=120
+11233|Cải xoăn (kale)|Kale, raw|vegetables|raw|1 chén~1 cup=67
+11143|Cần tây|Celery|vegetables|raw|1 cọng~1 stalk=40
+16390|Đậu phộng rang|Dry-roasted peanuts|fats||1 nắm (28 g)~1 oz=28
+16098|Bơ đậu phộng|Peanut butter|fats||1 thìa canh~1 tbsp=16;2 thìa canh~2 tbsp=32
+12061|Hạnh nhân|Almonds|fats||1 nắm (23 hạt)~23 almonds=28;10 hạt~10 almonds=12
+12085|Hạt điều|Cashews|fats||1 nắm (28 g)~1 oz=28
+12155|Óc chó|Walnuts|fats||1 nắm (14 nửa)~14 halves=28
+12151|Hạt dẻ cười|Pistachios|fats||1 nắm (28 g)~1 oz=28
+12006|Hạt chia|Chia seeds|fats||1 thìa canh~1 tbsp=12
+12036|Hạt hướng dương|Sunflower seeds|fats||1 nắm (28 g)~1 oz=28
+12118|Nước cốt dừa (hộp)|Canned coconut milk|fats||¼ chén~¼ cup=57
+04053|Dầu ô liu|Olive oil|fats||1 thìa cà phê~1 tsp=4.5;1 thìa canh~1 tbsp=13.5
+04582|Dầu ăn (dầu cải)|Canola oil|fats||1 thìa cà phê~1 tsp=4.5;1 thìa canh~1 tbsp=14
+04058|Dầu mè|Sesame oil|fats||1 thìa cà phê~1 tsp=4.5
+01001|Bơ lạt / bơ mặn|Butter|fats||1 thìa cà phê~1 tsp=4.7;1 thìa canh~1 tbsp=14.2
+04025|Sốt mayonnaise|Mayonnaise|fats||1 thìa canh~1 tbsp=13.8
+04639|Sốt ranch|Ranch dressing|fats||1 thìa canh~1 tbsp=15
+06179|Nước mắm|Fish sauce|sauces||1 thìa canh~1 tbsp=18
+16123|Nước tương|Soy sauce|sauces||1 thìa canh~1 tbsp=16
+06175|Tương đen (hoisin)|Hoisin sauce|sauces||1 thìa canh~1 tbsp=16
+06176|Dầu hào|Oyster sauce|sauces||1 thìa canh~1 tbsp=18
+11935|Tương cà|Ketchup|sauces||1 thìa canh~1 tbsp=17
+19335|Đường|Sugar|sauces||1 thìa cà phê~1 tsp=4.2;1 thìa canh~1 tbsp=12.6
+19296|Mật ong|Honey|sauces||1 thìa canh~1 tbsp=21
+16158|Sốt hummus|Hummus|sauces||2 thìa canh~2 tbsp=30
+19297|Mứt|Jam|sweets||1 thìa canh~1 tbsp=20
+19904|Sô-cô-la đen 70–85%|Dark chocolate, 70–85%|sweets||1 ô (10 g)~1 square=10;28 g~1 oz=28
+19120|Sô-cô-la sữa|Milk chocolate|sweets||1 thanh~1 bar=44
+18159|Bánh quy sô-cô-la chip|Chocolate chip cookie|sweets||1 cái nhỏ~1 small=13;1 cái lớn~1 large=40
+18250|Bánh donut|Glazed cake doughnut|sweets||1 cái~1 doughnut=45
+18274|Bánh muffin việt quất|Blueberry muffin|sweets||1 cái vừa~1 medium=113
+19411|Khoai tây chiên lát (chips)|Potato chips|sweets||1 gói nhỏ~1 oz=28
+19034|Bắp rang (không dầu)|Air-popped popcorn|sweets||3 chén~3 cups=24
+14209|Cà phê đen không đường|Black coffee|drinks||1 ly~1 cup=240|ml|1
+14278|Trà xanh không đường|Green tea, unsweetened|drinks||1 ly~1 cup=240|ml|1
+14148|Nước ngọt cola|Cola|drinks||1 lon~1 can=355|ml|1.04
+09206|Nước cam ép|Orange juice|drinks||1 ly~1 cup=240|ml|1.048
+09016|Nước táo ép|Apple juice|drinks||1 ly~1 cup=240|ml|1.048
+12119|Nước dừa tươi|Coconut water|drinks||1 ly~1 cup=240|ml|1.014
+14154|Nước tăng lực Red Bull|Red Bull|drinks||1 lon~1 can=250|ml|1.04
+14003|Bia|Beer, regular|drinks||1 lon~1 can=355|ml|1.004
+14006|Bia nhẹ|Light beer|drinks||1 lon~1 can=355|ml|0.998
+14096|Rượu vang đỏ|Red wine|drinks||1 ly~1 glass (5 oz)=148|ml|0.994
+14106|Rượu vang trắng|White wine|drinks||1 ly~1 glass (5 oz)=148|ml|0.994
+21299|Pizza phô mai|Cheese pizza|meals|cooked|1 miếng~1 slice=107;2 miếng~2 slices=214
+21233|Cheeseburger|Cheeseburger|meals|cooked|1 cái~1 burger=119
+21238|Khoai tây chiên|French fries|meals|cooked|1 phần nhỏ~1 small=71;1 phần vừa~1 medium=117
+21309|Gà viên chiên (nuggets)|Chicken nuggets|meals|cooked|6 miếng~6 pieces=95;10 miếng~10 pieces=159
+36602|Cơm chiên (không thịt)|Fried rice, no meat|meals|cooked|1 chén~1 cup=137;1 dĩa~1 plate=300
+27002|Súp hoành thánh|Wonton soup|meals|cooked|1 chén~1 cup=241
+22953|Chả giò heo (egg roll)|Pork egg roll|meals|cooked|1 cuốn~1 roll=85
