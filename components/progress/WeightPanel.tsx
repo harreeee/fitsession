@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import LineChart from "@/components/progress/LineChart";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { playGoalReached, prepareCelebrations } from "@/lib/celebrate";
 import {
   averageKg,
   changeTone,
@@ -12,11 +13,12 @@ import {
   inRange,
   latestPair,
   nowLocalInput,
+  reachedWeightGoal,
   saveUnit,
   toKg,
   torontoLocalToIso,
+  type ClientGoals,
   type Range,
-  type WeightDirection,
   type WeightEntry,
   type WeightUnit,
 } from "@/lib/progress";
@@ -30,7 +32,7 @@ type Draft = { id: string | null; value: string; when: string; notes: string };
 export default function WeightPanel({
   clientId,
   entries,
-  direction,
+  goals,
   unit,
   onUnit,
   viewer,
@@ -40,7 +42,7 @@ export default function WeightPanel({
 }: {
   clientId: string;
   entries: WeightEntry[];
-  direction: WeightDirection | null;
+  goals: ClientGoals | null;
   unit: WeightUnit;
   onUnit: (unit: WeightUnit) => void;
   viewer: "client" | "staff";
@@ -54,6 +56,11 @@ export default function WeightPanel({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [showAll, setShowAll] = useState(false);
+  const direction = goals?.weight_direction ?? null;
+
+  useEffect(() => {
+    if (viewer === "client") void prepareCelebrations();
+  }, [viewer]);
 
   const { latest, previous } = latestPair(entries);
   const delta = latest && previous ? Number(latest.weight_kg) - Number(previous.weight_kg) : null;
@@ -97,8 +104,32 @@ export default function WeightPanel({
       setMessage(result.error.message);
       return;
     }
+    if (viewer === "client" && !draft.id) celebrate(fields);
     setDraft(null);
     onChanged();
+  }
+
+  /** Once per target: weight moves up and down a little around it. */
+  function celebrate(saved: { weight_kg: number; measured_at: string }) {
+    const reached = reachedWeightGoal(entries, saved, goals);
+    if (!reached) return;
+    const key = `fxa-goal-met:${clientId}`;
+    const mark = `${goals?.weight_direction}:${goals?.target_weight_kg}`;
+    try {
+      if (window.localStorage.getItem(key) === mark) return;
+      window.localStorage.setItem(key, mark);
+    } catch {
+      /* Storage blocked: it may play again. */
+    }
+    const amount = `${fromKg(reached.changeKg, unit).toFixed(1)} ${unit}`;
+    playGoalReached({
+      title: t("celebrate.goal"),
+      from: fromKg(reached.from, unit),
+      to: fromKg(reached.to, unit),
+      unit,
+      detail: t(goals?.weight_direction === "gain" ? "celebrate.gained" : "celebrate.lost", { amount, date: formatDay(reached.since, { day: "numeric", month: "long" }) }),
+      action: t("celebrate.continue"),
+    });
   }
 
   async function remove(entry: WeightEntry) {

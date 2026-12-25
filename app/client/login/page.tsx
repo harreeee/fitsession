@@ -1,12 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useI18n } from "@/lib/i18n";
+import { HOME_READY, playWelcome, prepareCelebrations } from "@/lib/celebrate";
 
 export default function ClientLoginPage() {
   const router = useRouter();
+  const { t } = useI18n();
+
+  useEffect(() => {
+    void prepareCelebrations();
+    router.prefetch("/client");
+  }, [router]);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,7 +40,7 @@ export default function ClientLoginPage() {
 
     const { data: profile, error: profileError } = await supabase
       .from("profiles")
-      .select("role")
+      .select("role, full_name")
       .eq("id", userId)
       .single();
 
@@ -50,6 +58,9 @@ export default function ClientLoginPage() {
       return;
     }
 
+    // Plays over the page change and opens onto the client home once that has loaded.
+    const ready = new Promise((resolve) => window.addEventListener(HOME_READY, resolve, { once: true }));
+    void playWelcome({ greeting: t("client.welcome"), name: (profile.full_name || "").trim().split(/\s+/)[0] || "", ready });
     router.push("/client");
   }
 

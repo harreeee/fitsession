@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
-import { describeSets, recordedName, sortItems, type ClientWorkout, type SetLog } from "@/lib/workouts";
+import { describeSets, recordedName, sortItems, type ClientWorkout, type SavedSet, type SetLog } from "@/lib/workouts";
 import {
   clearLocal,
   currentUserId,
@@ -55,7 +55,7 @@ export default function WorkoutLogger({
 }: {
   workout: ClientWorkout;
   lastSets: Map<string, SetLog[]>;
-  onSaved: () => void;
+  onSaved: (sets: SavedSet[], sessionId: string | null) => void;
   onCancel: () => void;
 }) {
   const { t, lang, time: formatClock } = useI18n();
@@ -244,7 +244,7 @@ export default function WorkoutLogger({
     setSaving(true);
     setMessage("");
     await flush();
-    const { error } = await supabase.rpc("log_workout_session", {
+    const { data, error } = await supabase.rpc("log_workout_session", {
       p_client_workout_id: workout.id,
       p_sets: sets,
       p_notes: notes.trim() || null,
@@ -260,7 +260,13 @@ export default function WorkoutLogger({
     pending.current = null;
     window.clearTimeout(timer.current);
     if (userId.current) clearLocal(workout.id, userId.current);
-    onSaved();
+    onSaved(
+      sets.map((set) => {
+        const item = items.find((row) => row.id === set.item_id)!;
+        return { exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, weight_kg: set.weight_kg, reps: set.reps };
+      }),
+      typeof data === "string" ? data : null,
+    );
   }
 
   if (!ready) return <div className="h-64 animate-pulse rounded-3xl bg-white/[0.05]" aria-hidden="true" />;
