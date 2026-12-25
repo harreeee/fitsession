@@ -15,6 +15,9 @@ create policy meals_coach_review on public.meals for update to authenticated
 create policy meal_items_client_write on public.meal_items for all to authenticated
   using (exists (select 1 from public.meals m where m.id = meal_id and public.fxa_is_own_client(m.client_id)))
   with check (exists (select 1 from public.meals m where m.id = meal_id and public.fxa_is_own_client(m.client_id)));
+create policy client_workout_items_coach_write on public.client_workout_items for all to authenticated
+  using (public.current_user_role() <> 'manager' and exists (select 1 from public.client_workouts w where w.id = client_workout_id and public.fxa_can_coach_client(w.client_id)))
+  with check (public.current_user_role() <> 'manager' and exists (select 1 from public.client_workouts w where w.id = client_workout_id and public.fxa_can_coach_client(w.client_id)));
 grant insert, update on public.meals to authenticated;
 grant insert, update, delete on public.meal_items, public.workout_template_items, public.client_workout_items to authenticated;
 grant insert, delete on public.client_workouts to authenticated;

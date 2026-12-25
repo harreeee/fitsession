@@ -47,6 +47,7 @@ drop policy if exists meals_coach_review on public.meals;
 drop policy if exists meals_client_insert on public.meals;
 drop policy if exists meals_client_update on public.meals;
 drop policy if exists meal_items_client_write on public.meal_items;
+drop policy if exists client_workout_items_coach_write on public.client_workout_items;
 revoke insert, update on public.meals from authenticated;
 revoke insert, update, delete on public.meal_items from authenticated;
 revoke insert, update, delete on public.workout_template_items from authenticated;

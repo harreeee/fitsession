@@ -818,6 +818,10 @@ create policy client_workouts_coach_update on public.client_workouts for update 
 create policy client_workout_items_coach_read on public.client_workout_items for select to authenticated
   using (exists (select 1 from public.client_workouts w where w.id = client_workout_id
     and w.client_id in (select public.fxa_viewable_client_ids())));
+-- The app version before Milestone 1 edits a client's exercises directly; step 3 removes this.
+create policy client_workout_items_coach_write on public.client_workout_items for all to authenticated
+  using (public.current_user_role() <> 'manager' and exists (select 1 from public.client_workouts w where w.id = client_workout_id and public.fxa_can_coach_client(w.client_id)))
+  with check (public.current_user_role() <> 'manager' and exists (select 1 from public.client_workouts w where w.id = client_workout_id and public.fxa_can_coach_client(w.client_id)));
 create policy workout_sessions_coach_read on public.workout_sessions for select to authenticated
   using (client_id in (select public.fxa_viewable_client_ids()));
 create policy workout_set_logs_coach_read on public.workout_set_logs for select to authenticated

@@ -97,6 +97,22 @@ before(async () => {
   assert.equal((await one('select fxa_can_coach_client($1) v', [cA])).v, false);
   await root();
   await db.exec(read(M + '20261225100000_v32_m1_foundation.sql'));
+  // Between step 2 and the deployment the previous app still edits exercises directly.
+  exercise = (await one('select id from workout_exercises order by name limit 1')).id;
+  const w = (await one("insert into client_workouts(client_id,title,mode) values($1,'old app','pt') returning id", [cA])).id;
+  const direct = (sets) => db.query('insert into client_workout_items(client_workout_id,position,exercise_id,exercise_name,sets,reps) values($1,0,$2,$3,$4,$5) returning id', [w, exercise, 'Squat', sets, '10']);
+  await as(u.ptA);
+  const row = (await direct(3)).rows[0].id;
+  assert.equal((await db.query('update client_workout_items set sets=4 where id=$1', [row])).affectedRows, 1);
+  for (const who of ['ptB', 'ncB']) {
+    await as(u[who]);
+    await assert.rejects(direct(3), denied);
+    assert.equal((await db.query('update client_workout_items set sets=9 where id=$1', [row])).affectedRows, 0);
+  }
+  await as(u.ptA);
+  assert.equal((await db.query('delete from client_workout_items where id=$1', [row])).affectedRows, 1);
+  await root();
+  await db.query('delete from client_workouts where id=$1', [w]);
   await db.exec(read(M + '20261225110000_v32_m1_lockdown.sql'));
   exercise = (await one('select id from workout_exercises order by name limit 1')).id;
 });
