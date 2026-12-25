@@ -1,0 +1,11 @@
+# Dishes and figures exactly as printed in the FxA meal plan (one serving).
+# Vietnamese | English | total grams | kcal | protein | carbs | fat | ingredients
+Phở bò (phần FxA)|Beef pho (FxA portion)|542|314|23|39|7|Bún / bánh phở (chín) 125 g; Thịt bò 10% mỡ (sống) 70 g; Nước dùng bò 280 g; Giá đỗ 40 g; Hành tây 20 g; Nước mắm 7 g
+Tôm tỏi, cơm gạo lứt (phần FxA)|Garlic shrimp with brown rice (FxA portion)|335|321|32|29|11|Tôm tỏi (chín) 105 g; Trứng gà luộc 20 g; Cơm gạo lứt (chín) 80 g; Dâu tây 30 g; Bông cải xanh 50 g; Giá đỗ 50 g
+Bánh mì trứng ốp la (phần FxA)|Fried egg banh mi (FxA portion)|232|313|17|34|12|Bánh mì Việt Nam 55 g; Trứng gà nguyên quả (sống) 80 g; Dưa chuột 65 g; Cà rốt 25 g; Dầu hạt cải 3 g; Nước tương 4 g
+Cơm cá kho tộ, rau muống luộc (phần FxA)|Braised fish, rice and water spinach (FxA portion)|338|319|22|41|6|Cơm trắng (chín) 110 g; Cá da trơn nuôi (sống) 105 g; Rau muống 110 g; Nước mắm 9 g; Đường trắng 4 g
+Cơm tấm sườn nướng (phần FxA)|Grilled pork chop with broken rice (FxA portion)|276|317|21|38|8|Cơm trắng (chín) 105 g; Cốt lết heo nướng (chín) 60 g; Dưa chuột 70 g; Cà rốt 30 g; Nước mắm 8 g; Đường trắng 3 g
+Bún chả (phần FxA)|Grilled pork with noodles (FxA portion)|310|318|19|37|10|Bún / bánh phở (chín) 110 g; Thăn heo lẫn mỡ (sống) 80 g; Rau lá trộn salad 75 g; Cà rốt 30 g; Nước mắm 11 g; Đường trắng 4 g
+Canh chua cá, cơm trắng (phần FxA)|Sour fish soup with rice (FxA portion)|379|317|24|40|7|Cơm trắng (chín) 95 g; Cá, trung bình (sống) 110 g; Cà chua 75 g; Dứa (thơm) 45 g; Đậu bắp 45 g; Nước mắm 9 g
+Tôm rim, canh bí đỏ, cơm (phần FxA)|Braised shrimp, pumpkin soup and rice (FxA portion)|372|315|26|41|5|Cơm trắng (chín) 95 g; Tôm (sống) 110 g; Bí ngô (bí đỏ) 150 g; Dầu hạt cải 4 g; Nước mắm 9 g; Đường trắng 4 g
+Gỏi gà bắp cải, cơm trắng (phần FxA)|Chicken cabbage salad with rice (FxA portion)|351|316|29|37|6|Cơm trắng (chín) 90 g; Ức gà bỏ da (sống) 95 g; Bắp cải 120 g; Cà rốt 30 g; Đậu phộng (lạc) 8 g; Nước mắm 8 g

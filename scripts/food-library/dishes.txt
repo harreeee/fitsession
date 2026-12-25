@@ -1,0 +1,36 @@
+# Vietnamese | English | portion vi | portion en | ingredients ndb:grams (W = water)
+Phở bò|Beef pho|1 tô|1 bowl|20134:200,13067:80,06170:450,04002:5,11282:15,11043:30
+Phở gà|Chicken pho|1 tô|1 bowl|20134:200,05098:80,06194:450,04002:5,11282:15,11043:30
+Bún bò Huế|Spicy beef noodle soup (bun bo Hue)|1 tô|1 bowl|20134:220,13228:60,10011:40,06170:450,04582:10,11043:30
+Bún riêu cua|Crab noodle soup (bun rieu)|1 tô|1 bowl|20134:200,16129:40,15140:40,01129:25,11529:60,04582:10,06170:400
+Hủ tiếu|Pork and shrimp noodle soup (hu tieu)|1 tô|1 bowl|20134:200,10220:40,15151:30,10011:30,06170:450,04582:5
+Bún chả|Grilled pork with noodles (bun cha)|1 phần|1 serving|20134:180,10081:120,19335:10,06179:20,11253:50
+Bún thịt nướng chả giò|Grilled pork noodle bowl with egg roll|1 tô|1 bowl|20134:180,10081:90,22953:60,16390:10,06179:20,19335:10,11253:40,11124:20
+Cơm tấm sườn trứng|Broken rice with pork chop and egg|1 dĩa|1 plate|20045:250,10030:120,01128:46,19335:8,04582:5,11205:40,06179:20
+Cơm gà (đùi có da)|Chicken and rice|1 dĩa|1 plate|20045:250,05094:120,04582:5,11205:40
+Bánh mì thịt|Vietnamese pork sandwich (banh mi)|1 ổ|1 sandwich|18029:100,10011:50,07029:30,07053:15,04025:12,11124:20,11205:30
+Bánh mì trứng|Egg banh mi|1 ổ|1 sandwich|18029:100,01128:92,04025:10,11205:30
+Gỏi cuốn tôm thịt|Fresh spring roll|1 cuốn|1 roll|20061:10,20134:20,15151:20,10011:15,11253:15,W:12
+Chả giò (cuốn nhỏ)|Fried spring roll, small|1 cuốn|1 roll|10220:15,18368:8,04582:5,16082:3,11124:5
+Bánh xèo|Crispy pancake (banh xeo)|1 cái|1 pancake|20061:60,12118:40,04582:25,10011:40,15151:40,11043:80,W:60
+Bánh cuốn thịt|Steamed rice rolls with pork|1 dĩa|1 plate|20061:60,W:120,10220:40,04582:8,11043:30,06179:15
+Bánh bao thịt trứng|Steamed pork bun|1 cái|1 bun|20081:55,10220:30,01129:12,19335:8,04582:4,W:30
+Mì xào bò|Beef stir-fried noodles|1 dĩa|1 plate|20110:200,13067:80,11117:80,04582:15,16123:10
+Thịt kho trứng|Braised pork and egg|1 phần|1 serving|10081:100,01129:50,19335:8,06179:15,12119:80
+Cá kho tộ|Caramelized braised fish|1 phần|1 serving|15235:120,19335:8,06179:15,04582:3
+Bò kho (không bánh)|Beef stew (no bread)|1 tô|1 bowl|13228:120,11125:60,06170:200,04582:8,19335:4
+Cà ri gà|Chicken curry|1 tô|1 bowl|05094:120,12118:80,11367:80,06194:100,04582:5
+Bò lúc lắc|Shaking beef|1 phần|1 serving|13452:150,04582:10,11282:40,11821:40,16123:10,19335:3
+Canh chua cá|Sour fish soup|1 tô|1 bowl|15235:60,11529:50,09266:40,11279:30,11043:30,19335:8,06194:250
+Canh rau thịt bằm|Greens and pork soup|1 chén|1 bowl|11458:60,10220:20,06194:200
+Rau muống xào tỏi|Water spinach with garlic|1 dĩa|1 plate|11504:150,04582:10,11215:5,06179:5
+Đậu hũ sốt cà|Tofu in tomato sauce|1 phần|1 serving|16129:120,11529:80,04582:5,19335:3,06179:8
+Trứng chiên thịt|Vietnamese pork omelette|1 phần|1 serving|01128:92,10220:30,04582:3
+Gỏi gà bắp cải|Chicken cabbage salad|1 dĩa|1 plate|05064:80,11109:120,11124:20,16390:8,19335:8,06179:15
+Cháo gà|Chicken congee|1 tô|1 bowl|20045:120,05064:60,06194:300
+Xôi đậu xanh|Sticky rice with mung bean|1 phần|1 serving|20055:180,16081:40,12118:15,04582:3,19335:3
+Chè đậu xanh|Sweet mung bean soup|1 chén|1 bowl|16081:100,19335:25,12118:30,W:100
+Cà phê sữa đá|Vietnamese iced milk coffee|1 ly (chưa tính đá)|1 glass (without ice)|14209:120,01095:40
+Bạc xỉu|White coffee (bac xiu)|1 ly (chưa tính đá)|1 glass (without ice)|14209:40,01095:30,01077:100
+Trà sữa trân châu|Milk tea with pearls|1 ly (chưa tính đá)|1 cup (without ice)|14355:300,01077:80,19335:30,20068:30,W:60
+Sinh tố bơ|Avocado smoothie|1 ly (chưa tính đá)|1 glass (without ice)|09037:120,01095:30,01077:80

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { playBadge } from "@/lib/celebrate";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { averageLogged, cardioMinutes, lastNDays, stepsByDay, torontoDay, type ActivityEntry, type ClientGoals } from "@/lib/progress";
@@ -66,6 +67,18 @@ export default function ActivityPanel({
         : await supabase.from("activity_entries").insert(row);
     setBusy(false);
     if (error) return setMessage(error.message);
+    if (viewer === "client") {
+      const stepGoal = goals?.daily_steps;
+      const cardioGoal = goals?.weekly_cardio_min;
+      if (draft.kind === "steps") {
+        const steps = Number(row.steps);
+        if (stepGoal && draft.day === today && (todaySteps ?? 0) < stepGoal && steps >= stepGoal) {
+          playBadge({ value: t("celebrate.steps", { count: steps.toLocaleString() }), label: t("celebrate.daily") });
+        }
+      } else if (cardioGoal && week.includes(draft.day) && cardio < cardioGoal && cardio + Number(row.duration_min || 0) >= cardioGoal) {
+        playBadge({ value: t("celebrate.cardio", { count: cardio + Number(row.duration_min || 0) }), label: t("celebrate.weekly") });
+      }
+    }
     setDraft(null);
     setMessage("");
     onChanged();

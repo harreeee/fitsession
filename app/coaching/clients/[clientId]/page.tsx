@@ -198,6 +198,7 @@ export default function ClientWorkoutsPage() {
         )}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="text-2xl font-semibold">{t("workout.clientWorkouts", { name: clientName || t("common.client") })}</h1>
+          {canEdit ? <Link href={`/coaching/documents?client=${clientId}`} className="text-sm font-semibold text-yellow-300">{t("library.sendDocument")} →</Link> : null}
           <Link href={`/coaching/clients/${clientId}/progress`} className="text-sm font-semibold text-yellow-300">{t("progress.openProgress")} →</Link>
           <Link href={`/coaching/meals?client=${clientId}`} className="text-sm font-semibold text-yellow-300">{t("meal.openMeals")} →</Link>
         </div>

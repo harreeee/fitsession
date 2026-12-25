@@ -63,7 +63,7 @@ export default function ProgressView({ clientId, viewer, userId, canWrite, canSe
   return (
     <div className="space-y-4">
       <GoalsCard goals={goals} unit={unit} clientId={clientId} userId={userId} canEdit={canSetGoals} onSaved={load} />
-      <WeightPanel clientId={clientId} entries={weights} direction={goals?.weight_direction ?? null} unit={unit} onUnit={setUnit} viewer={viewer} userId={userId} canWrite={canWrite} onChanged={load} />
+      <WeightPanel clientId={clientId} entries={weights} goals={goals} unit={unit} onUnit={setUnit} viewer={viewer} userId={userId} canWrite={canWrite} onChanged={load} />
       <ActivityPanel clientId={clientId} entries={activity} goals={goals} viewer={viewer} userId={userId} canWrite={canWrite} onChanged={load} />
       <MeasurementsPanel clientId={clientId} viewer={viewer} userId={userId} canWrite={canWrite} />
       <RecoveryPanel clientId={clientId} viewer={viewer} />

@@ -16,6 +16,7 @@ export default function MealCard({ meal, photoUrl, actions }: { meal: Meal; phot
   const { t, time } = useI18n();
   const items = sortedItems(meal.meal_items);
   const total = totals([meal]);
+  const sumOf = (key: "kcal" | "protein_g" | "carbs_g" | "fat_g") => (total.known[key] ? fmt(total.sum[key]) : "?");
   const reviewedOlder = meal.review_status === "pending" && meal.reviewed_version !== null && meal.coach_feedback;
 
   return (
@@ -55,8 +56,8 @@ export default function MealCard({ meal, photoUrl, actions }: { meal: Meal; phot
 
       {meal.mode === "detailed" && total.hasAny ? (
         <p className="mt-2 text-xs text-zinc-400">
-          {fmt(total.sum.kcal)} kcal · P {fmt(total.sum.protein_g)} g · C {fmt(total.sum.carbs_g)} g · F {fmt(total.sum.fat_g)} g
-          {!total.complete.kcal || !total.complete.protein_g ? <span className="text-amber-200"> · {t("meal.partial")}</span> : null}
+          {sumOf("kcal")} kcal · P {sumOf("protein_g")} g · C {sumOf("carbs_g")} g · F {sumOf("fat_g")} g
+          {!total.allComplete ? <span className="text-amber-200"> · {t("meal.partial")}</span> : null}
         </p>
       ) : null}
       {meal.notes ? <p className="mt-2 text-sm text-zinc-300">{meal.notes}</p> : null}

@@ -104,6 +104,32 @@ export function changeTone(deltaKg: number, direction: WeightDirection | null | 
   return deltaKg > 0 ? "good" : "bad";
 }
 
+/**
+ * A new weigh-in that takes the client to the target weight their coach set, or null.
+ * Counts only the newest entry, only when crossing the target, and only for a believable
+ * step from the last one, so a typing slip such as 26 for 62 is not celebrated.
+ */
+export function reachedWeightGoal(
+  before: Pick<WeightEntry, "measured_at" | "weight_kg">[],
+  saved: { measured_at: string; weight_kg: number },
+  goals: Pick<ClientGoals, "weight_direction" | "target_weight_kg"> | null,
+) {
+  const target = Number(goals?.target_weight_kg || 0);
+  const direction = goals?.weight_direction;
+  if (!target || (direction !== "lose" && direction !== "gain") || !before.length) return null;
+  const sorted = [...before].sort((a, b) => Date.parse(a.measured_at) - Date.parse(b.measured_at));
+  const previous = sorted[sorted.length - 1];
+  const from = Number(previous.weight_kg);
+  if (Date.parse(saved.measured_at) < Date.parse(previous.measured_at)) return null;
+  if (Math.abs(saved.weight_kg - from) > from * 0.08) return null;
+  const crossed = direction === "lose" ? from > target && saved.weight_kg <= target : from < target && saved.weight_kg >= target;
+  if (!crossed) return null;
+  // Measured from the heaviest entry when losing and the lightest when gaining.
+  const sign = direction === "lose" ? 1 : -1;
+  const first = sorted.reduce((a, b) => (sign * Number(b.weight_kg) > sign * Number(a.weight_kg) ? b : a));
+  return { from, to: saved.weight_kg, changeKg: Math.abs(saved.weight_kg - Number(first.weight_kg)), since: first.measured_at };
+}
+
 /** Local calendar date (YYYY-MM-DD) in Toronto for a Date. */
 export function torontoDay(date = new Date()) {
   return date.toLocaleDateString("en-CA", { timeZone: "America/Toronto" });

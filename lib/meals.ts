@@ -54,13 +54,14 @@ const NUTRIENTS: Nutrient[] = ["kcal", "protein_g", "carbs_g", "fat_g"];
 /**
  * Totals over items with a known value. `complete` is false when any item in a detailed
  * meal is missing that value, or when a meal was logged as photo only — so a partial
- * total is never shown as if it were the whole day.
+ * total is never shown as if it were the whole day. `known` counts the items behind each
+ * total: with none, the total is unknown and must not be shown as 0.
  */
 export function totals(meals: Pick<Meal, "mode" | "meal_items">[]) {
   const sum: Record<Nutrient, number> = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
   const complete: Record<Nutrient, boolean> = { kcal: true, protein_g: true, carbs_g: true, fat_g: true };
   let photoOnly = 0;
-  let known = 0;
+  const known: Record<Nutrient, number> = { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
   for (const meal of meals) {
     // A meal with named foods is never "photo only", even when no nutrient is known.
     if (meal.mode === "photo_only" || !meal.meal_items?.length) {
@@ -73,12 +74,12 @@ export function totals(meals: Pick<Meal, "mode" | "meal_items">[]) {
         if (item[n] === null || item[n] === undefined) complete[n] = false;
         else {
           sum[n] += Number(item[n]);
-          known += 1;
+          known[n] += 1;
         }
       }
     }
   }
-  return { sum, complete, photoOnly, hasAny: known > 0 };
+  return { sum, complete, known, photoOnly, allComplete: NUTRIENTS.every((n) => complete[n]), hasAny: NUTRIENTS.some((n) => known[n] > 0) };
 }
 
 /** Day status for weekly summaries: missing, photo-only, partial or complete. */

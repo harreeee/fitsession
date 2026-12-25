@@ -117,6 +117,44 @@ export async function loadWorkoutSessions(clientId: string, limit = 20) {
     .limit(limit);
 }
 
+export type SavedSet = Pick<SetLog, "exercise_name" | "exercise_name_en" | "weight_kg" | "reps">;
+
+/** Sets, and the total lifted where both weight and reps were recorded. */
+export function summarizeSets(sets: SavedSet[]) {
+  return { sets: sets.length, volumeKg: Math.round(sets.reduce((sum, set) => sum + (set.weight_kg || 0) * (set.reps || 0), 0)) };
+}
+
+/**
+ * The exercise with the biggest gain over the client's heaviest earlier weight. An exercise
+ * recorded for the first time has nothing to beat, so it is not a personal best.
+ */
+export function personalBest(sets: SavedSet[], earlier: { exercise_name: string; weight_kg: number | null }[]) {
+  const max = (rows: { exercise_name: string; weight_kg: number | null }[], name: string) =>
+    Math.max(0, ...rows.filter((row) => row.exercise_name === name).map((row) => Number(row.weight_kg || 0)));
+  let best: { set: SavedSet; gain: number } | null = null;
+  for (const set of sets) {
+    const before = max(earlier, set.exercise_name);
+    const gain = Number(set.weight_kg || 0) / before - 1;
+    if (before > 0 && gain > 0 && (!best || gain > best.gain)) best = { set, gain };
+  }
+  return best?.set ?? null;
+}
+
+/** Every earlier weight for these exercises, except the session that was just saved. */
+export async function loadEarlierWeights(clientId: string, names: string[], sessionId: string) {
+  const { data, error } = await supabase
+    .from("workout_set_logs")
+    .select("exercise_name, weight_kg, workout_sessions!inner(client_id)")
+    .eq("workout_sessions.client_id", clientId)
+    .in("exercise_name", names)
+    .neq("session_id", sessionId)
+    .not("weight_kg", "is", null)
+    .order("weight_kg", { ascending: false })
+    .limit(1000);
+  // Without the complete list a "personal best" could be wrong, so none is claimed.
+  return error || !data || data.length === 1000 ? [] : (data as unknown as { exercise_name: string; weight_kg: number }[]);
+}
+
 /** Latest recorded sets per workout item, for "last time" hints and pre-filled weights. */
 export function lastSetsByItem(sessions: WorkoutSession[]) {
   const result = new Map<string, SetLog[]>();
