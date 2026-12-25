@@ -79,7 +79,7 @@ function fourRPayload(body: Record<string, unknown>) {
 async function requireActiveClient(admin: SupabaseClient, clientId: string) {
   const { data, error } = await admin
     .from("clients")
-    .select("id, status, assigned_nutrition_coach_id")
+    .select("id, status, assigned_trainer_id, assigned_nutrition_coach_id")
     .eq("id", clientId)
     .single();
 
@@ -105,12 +105,26 @@ async function getEffectiveNutritionCoachId(
   return (data?.nutrition_coach_id as string | null) || fallbackCoachId || null;
 }
 
+/** Follow-up records follow the active assignment; management sees every client. */
+function isAssignedTo(
+  profile: { id: string; role: string },
+  client: { assigned_trainer_id?: unknown; assigned_nutrition_coach_id?: unknown },
+) {
+  if (profile.role === "admin" || profile.role === "manager") return true;
+  if (profile.role === "trainer") return client.assigned_trainer_id === profile.id;
+  return profile.role === "nutrition_coach" && client.assigned_nutrition_coach_id === profile.id;
+}
+
 async function requireClientAccess(
   admin: SupabaseClient,
-  _profile: { id: string; role: string },
+  profile: { id: string; role: string },
   clientId: string,
 ) {
-  return requireActiveClient(admin, clientId);
+  const client = await requireActiveClient(admin, clientId);
+  if (!isAssignedTo(profile, client)) {
+    throw new NutritionAccessError("You are not assigned to this client.", 403);
+  }
+  return client;
 }
 
 async function requireNutritionCoach(admin: SupabaseClient, coachId: string) {
@@ -145,8 +159,8 @@ export async function GET(request: Request) {
         ),
       admin
         .from("profiles")
-        .select("id, full_name, email, role")
-        .in("role", ["trainer", "nutrition_coach", "admin", "manager"])
+        .select("id, full_name, role")
+        .in("role", ["trainer", "nutrition_coach", "admin", "manager", "deactivated"])
         .order("full_name", { ascending: true }),
     ]);
 
@@ -158,7 +172,7 @@ export async function GET(request: Request) {
     const activeClients = (clientsResult.data || []).filter(
       (client) => String(client.status || "").toLowerCase() !== "inactive",
     );
-    const visibleClients = activeClients;
+    const visibleClients = activeClients.filter((client) => isAssignedTo(profile, client));
     const visibleClientIds = visibleClients.map((client) => client.id as string);
     const visibleClientSet = new Set(visibleClientIds);
     const visibleStatuses = statusRows.filter((row) =>
@@ -340,6 +354,14 @@ export async function PATCH(request: Request) {
       .single();
 
     if (error) throw error;
+    // The client's assignment is the single source for access; choosing a coach here sets it.
+    if (Object.prototype.hasOwnProperty.call(patch, "nutrition_coach_id")) {
+      const { error: assignError } = await admin
+        .from("clients")
+        .update({ assigned_nutrition_coach_id: patch.nutrition_coach_id })
+        .eq("id", clientId);
+      if (assignError) throw assignError;
+    }
     return Response.json(data, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     return nutritionFail(error);

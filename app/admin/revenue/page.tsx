@@ -490,7 +490,7 @@ export default function RevenuePage() {
       supabase
         .from("profiles")
         .select("id, full_name, email, role")
-        .in("role", ["trainer", "nutrition_coach"])
+        .in("role", ["trainer", "nutrition_coach", "deactivated"])
         .order("full_name"),
       supabase
         .from("client_purchases")
@@ -1755,7 +1755,7 @@ export default function RevenuePage() {
                           <span className="text-xs font-semibold text-yellow-300">PT / nhân sự nhận lương *</span>
                           <select value={transactionTrainerId} onChange={(event) => setTransactionTrainerId(event.target.value)} disabled={!isAdmin} className={selectClass()} required>
                             <option value="">Chọn PT</option>
-                            {staff.map((person) => <option key={person.id} value={person.id}>{staffName(person)}</option>)}
+                            {staff.filter((person) => person.role !== "deactivated").map((person) => <option key={person.id} value={person.id}>{staffName(person)}</option>)}
                           </select>
                         </label>
                       ) : null}
@@ -1854,7 +1854,7 @@ export default function RevenuePage() {
                     <form onSubmit={addPayable} className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
                       <label className="grid gap-1"><span className="text-xs text-zinc-400">Danh mục chi phí</span><select value={payableCategoryId} onChange={(event) => setPayableCategoryId(event.target.value)} disabled={!isAdmin} className={selectClass()}>{activeExpenseCategories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
                       {selectedPayableCategory?.system_key === "salary" ? (
-                        <label className="grid gap-1"><span className="text-xs font-semibold text-yellow-300">PT / nhân sự *</span><select value={payableTrainerId} onChange={(event) => setPayableTrainerId(event.target.value)} disabled={!isAdmin} className={selectClass()} required><option value="">Chọn PT</option>{staff.map((person) => <option key={person.id} value={person.id}>{staffName(person)}</option>)}</select></label>
+                        <label className="grid gap-1"><span className="text-xs font-semibold text-yellow-300">PT / nhân sự *</span><select value={payableTrainerId} onChange={(event) => setPayableTrainerId(event.target.value)} disabled={!isAdmin} className={selectClass()} required><option value="">Chọn PT</option>{staff.filter((person) => person.role !== "deactivated").map((person) => <option key={person.id} value={person.id}>{staffName(person)}</option>)}</select></label>
                       ) : (
                         <label className="grid gap-1"><span className="text-xs text-zinc-400">Đối tượng phải trả</span><input value={payableCounterparty} onChange={(event) => setPayableCounterparty(event.target.value)} disabled={!isAdmin} className={inputClass()} required /></label>
                       )}
@@ -2085,7 +2085,7 @@ export default function RevenuePage() {
                       required
                     >
                       <option value="">Chọn PT / nhân sự</option>
-                      {staff.map((person) => <option key={person.id} value={person.id}>{staffName(person)}</option>)}
+                      {staff.filter((person) => person.role !== "deactivated").map((person) => <option key={person.id} value={person.id}>{staffName(person)}</option>)}
                     </select>
                   </label>
                 ) : (

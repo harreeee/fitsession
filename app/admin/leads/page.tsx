@@ -183,7 +183,7 @@ export default function AdminLeadsPage() {
       supabase
         .from("profiles")
         .select("id, full_name, email, role")
-        .in("role", ["trainer", "nutrition_coach"])
+        .in("role", ["trainer", "nutrition_coach", "deactivated"])
         .order("full_name", { ascending: true }),
       supabase
         .from("marketing_campaigns")
@@ -561,7 +561,7 @@ export default function AdminLeadsPage() {
             <input type="datetime-local" value={demoAt} onChange={(e) => setDemoAt(e.target.value)} className="rounded-2xl border border-white/15 bg-black/70 px-4 py-3" />
             <select value={assignedTrainerId} onChange={(e) => setAssignedTrainerId(e.target.value)} className="rounded-2xl border border-white/15 bg-white px-4 py-3 text-black">
               <option value="">Assign later</option>
-              {staff.map((person) => <option key={person.id} value={person.id}>{person.full_name || person.email} {person.role === "nutrition_coach" ? "(NC)" : "(PT)"}</option>)}
+              {staff.filter((person) => person.role !== "deactivated").map((person) => <option key={person.id} value={person.id}>{person.full_name || person.email} {person.role === "nutrition_coach" ? "(NC)" : "(PT)"}</option>)}
             </select>
             <select value={marketingCampaignId} onChange={(e) => setMarketingCampaignId(e.target.value)} className="rounded-2xl border border-white/15 bg-white px-4 py-3 text-black">
               <option value="">No linked campaign</option>

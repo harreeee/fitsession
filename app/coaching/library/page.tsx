@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import TrainerNav from "@/components/TrainerNav";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { fetchMyClients } from "@/lib/staffNames";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import { isMissingWorkoutSchema, isWorkoutChanged, libraryName, sortItems, type Exercise, type Template, type TemplateItem, type WorkoutLevel } from "@/lib/workouts";
 
@@ -34,9 +35,9 @@ export default function WorkoutLibraryPage() {
     const [templateRes, exerciseRes, clientRes] = await Promise.all([
       supabase.from("workout_templates").select("id, title, description, level, is_active, updated_at, workout_template_items(id, position, exercise_id, sets, reps, rest_seconds, notes)").eq("is_active", true).order("title"),
       supabase.from("workout_exercises").select("id, name, name_en, category, equipment, video_url, is_active").order("name"),
-      supabase.from("clients").select("id, full_name").eq("status", "active").order("full_name"),
+      fetchMyClients(),
     ]);
-    setClients((clientRes.data || []) as { id: string; full_name: string }[]);
+    setClients(clientRes.data.filter((client) => client.relation === "assigned"));
     const failure = templateRes.error || exerciseRes.error;
     if (failure) {
       setError(isMissingWorkoutSchema(failure) ? t("workout.migrationMissing") : failure.message);

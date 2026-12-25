@@ -1,80 +1,11 @@
--- V3.2 Milestone 1, step A: security fixes and atomic writes.
+-- V3.2 Milestone 1, step 2 of 3: atomic writes, drafts, substitute access, account status.
 --
--- Safe to apply while the previous app version is still running: it adds tables,
--- columns and functions, fixes permission checks and tightens client-workout access.
--- The old broad grants are removed later by 20261225110000_v32_m1_lockdown.sql,
--- after the new app version is live. No existing business row is changed.
+-- Apply after 20261225090000_v32_m1_hotfix.sql, while the previous app version is still
+-- running: it adds tables, columns and functions and tightens client-workout access.
+-- 20261225110000_v32_m1_lockdown.sql follows once the new app version is live.
+-- No existing business row is changed.
 --
 -- Rollback: supabase/rollback/20261225100000_v32_m1_foundation_down.sql
-
--- 1. Functions that skipped their role check for anonymous callers -------------------------
--- "null not in (...)" is null, not true, so a caller without a profile was not rejected.
-
-create or replace function public.staff_update_client_note(p_client_id uuid, p_client_note text)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  perform fxa_private.require_role(array['admin', 'trainer', 'nutrition_coach']);
-  if not public.fxa_can_coach_client(p_client_id) then
-    raise exception 'Access denied.' using errcode = '42501';
-  end if;
-  if char_length(p_client_note) > 5000 then
-    raise exception 'The note is too long.';
-  end if;
-  update public.clients set client_note = nullif(btrim(p_client_note), '') where id = p_client_id;
-end;
-$$;
-
-do $do$
-declare
-  f record;
-  v_def text;
-  v_fixed text;
-begin
-  for f in
-    select p.oid, p.proname from pg_proc p
-    where p.pronamespace = 'public'::regnamespace
-      and p.proname in ('convert_lead_to_client', 'start_staff_task', 'submit_staff_work_report', 'record_staff_work_checkin', 'rotate_staff_checkin_code')
-  loop
-    v_def := pg_get_functiondef(f.oid);
-    v_fixed := regexp_replace(v_def, '\mif\s+v_role\s+not\s+in\s*\(', 'if coalesce(v_role, '''') not in (', 'gi');
-    v_fixed := regexp_replace(v_fixed, '\mif\s+v_role\s*<>\s*''admin''', 'if v_role is distinct from ''admin''', 'gi');
-    if v_fixed = v_def and v_def !~* 'coalesce\(v_role|v_role is distinct from' then
-      raise exception 'Expected role check not found in %.', f.proname;
-    end if;
-    execute v_fixed;
-  end loop;
-end
-$do$;
-
--- 2. No anonymous execution of privileged functions ------------------------------------------
--- The three role lookups stay callable: policies use them and they return null when signed out.
-
-do $do$
-declare
-  f record;
-begin
-  for f in
-    select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as is_trigger,
-           has_function_privilege('authenticated', p.oid, 'execute') as for_users
-    from pg_proc p
-    where p.pronamespace = 'public'::regnamespace and p.prosecdef
-      and has_function_privilege('anon', p.oid, 'execute')
-      and p.proname not in ('current_user_role', 'current_profile_role', 'fxa_work_role')
-  loop
-    execute format('revoke execute on function %s from public, anon', f.sig);
-    execute format('grant execute on function %s to service_role', f.sig);
-    if f.is_trigger then
-      execute format('revoke execute on function %s from authenticated', f.sig);
-    elsif f.for_users then
-      execute format('grant execute on function %s to authenticated', f.sig);
-    end if;
-  end loop;
-end
-$do$;
 
 -- 3. Names without contact details -----------------------------------------------------------
 
@@ -115,7 +46,8 @@ begin
 end;
 $$;
 
--- Staff directory for pickers: id, name and role only.
+-- Staff directory: id, name and role only. Deactivated people stay listed (with that role)
+-- so that history keeps their names; pickers filter by role.
 create or replace function public.fxa_staff_directory()
 returns table (id uuid, full_name text, role text)
 language plpgsql
@@ -127,13 +59,42 @@ begin
   perform fxa_private.require_role(array['admin', 'manager', 'trainer', 'nutrition_coach', 'marketing_manager']);
   return query
     select p.id, p.full_name, p.role::text from public.profiles p
-    where p.role in ('admin', 'manager', 'trainer', 'nutrition_coach', 'marketing_manager')
+    where p.role in ('admin', 'manager', 'trainer', 'nutrition_coach', 'marketing_manager', 'deactivated')
     order by p.full_name;
 end;
 $$;
 
 -- 4. Staff deactivation ------------------------------------------------------------------------
+-- Every policy, function and server route decides by profiles.role. Moving the account to the
+-- role 'deactivated' therefore closes all of them at once, also for a session that is still
+-- open. The earlier role is kept so that reactivation restores exactly that.
 alter table public.profiles add column if not exists deactivated_at timestamptz;
+alter table public.profiles add column if not exists role_before_deactivation text;
+do $do$
+declare
+  c text;
+begin
+  for c in select conname from pg_constraint where conrelid = 'public.profiles'::regclass and contype = 'c' and pg_get_constraintdef(oid) ilike '%role%' loop
+    execute format('alter table public.profiles drop constraint %I', c);
+  end loop;
+end
+$do$;
+alter table public.profiles add constraint profiles_role_check
+  check (role in ('admin', 'manager', 'marketing_manager', 'trainer', 'nutrition_coach', 'client', 'deactivated'));
+
+create table if not exists public.staff_account_events (
+  id uuid primary key default gen_random_uuid(),
+  staff_id uuid not null references public.profiles(id) on delete cascade,
+  action text not null check (action in ('deactivated', 'reactivated')),
+  role text not null,
+  actor_id uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+alter table public.staff_account_events enable row level security;
+create policy staff_account_events_admin_read on public.staff_account_events for select to authenticated
+  using (public.current_user_role() = 'admin');
+revoke all on public.staff_account_events from anon, authenticated;
+grant select on public.staff_account_events to authenticated;
 
 create or replace function fxa_private.profile_deactivation_guard()
 returns trigger
@@ -141,9 +102,12 @@ language plpgsql
 set search_path = ''
 as $$
 begin
-  -- Set only by the server (service role) from the admin staff page.
-  if current_user in ('authenticated', 'anon') and new.deactivated_at is distinct from old.deactivated_at then
-    raise exception 'Account status can only be changed by an administrator.' using errcode = '42501';
+  if current_user in ('authenticated', 'anon') and (
+    new.deactivated_at is distinct from old.deactivated_at
+    or new.role_before_deactivation is distinct from old.role_before_deactivation
+    or (new.role is distinct from old.role and 'deactivated' in (new.role, old.role))
+  ) then
+    raise exception 'Account status can only be changed on the staff page.' using errcode = '42501';
   end if;
   return new;
 end;
@@ -151,6 +115,281 @@ $$;
 drop trigger if exists profiles_deactivation_guard on public.profiles;
 create trigger profiles_deactivation_guard before update on public.profiles
   for each row execute function fxa_private.profile_deactivation_guard();
+
+-- Called by the server with the service role after it verified the admin's session.
+create or replace function public.fxa_set_staff_active(p_actor uuid, p_staff uuid, p_active boolean)
+returns text
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_staff public.profiles%rowtype;
+begin
+  if not exists (select 1 from public.profiles where id = p_actor and role = 'admin') then
+    raise exception 'Admin access is required.' using errcode = '42501';
+  end if;
+  if p_actor = p_staff then
+    raise exception 'You cannot change your own account.';
+  end if;
+  select * into v_staff from public.profiles where id = p_staff for update;
+  if v_staff.id is null or v_staff.role = 'client' then
+    raise exception 'Staff account not found.';
+  end if;
+
+  if p_active then
+    if v_staff.role <> 'deactivated' then
+      return v_staff.role;
+    end if;
+    update public.profiles
+       set role = v_staff.role_before_deactivation, role_before_deactivation = null, deactivated_at = null
+     where id = p_staff
+    returning * into v_staff;
+    insert into public.staff_account_events (staff_id, action, role, actor_id) values (p_staff, 'reactivated', v_staff.role, p_actor);
+  elsif v_staff.role <> 'deactivated' then
+    insert into public.staff_account_events (staff_id, action, role, actor_id) values (p_staff, 'deactivated', v_staff.role, p_actor);
+    update public.profiles set role_before_deactivation = role, role = 'deactivated', deactivated_at = now() where id = p_staff;
+    -- Temporary access does not come back with the account.
+    update public.session_access_grants set revoked_at = now(), revoked_by = p_actor
+     where user_id = p_staff and revoked_at is null and ends_at > now();
+  end if;
+  return (select role from public.profiles where id = p_staff);
+end;
+$$;
+
+-- 4b. Substitute access for one session ------------------------------------------------------------
+-- Admin or manager lets a coach cover one client for a limited time. It covers the PT workouts,
+-- their earlier results and recording; nothing else (no nutrition, measurements, contact
+-- details, private files or editing of the program).
+create table if not exists public.session_access_grants (
+  id uuid primary key default gen_random_uuid(),
+  client_id uuid not null references public.clients(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  starts_at timestamptz not null,
+  ends_at timestamptz not null,
+  note text check (note is null or char_length(note) <= 500),
+  granted_by uuid references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  revoked_at timestamptz,
+  revoked_by uuid references public.profiles(id) on delete set null,
+  check (ends_at > starts_at and ends_at <= starts_at + interval '24 hours')
+);
+create index if not exists session_access_grants_user_idx on public.session_access_grants (user_id, client_id, ends_at desc);
+alter table public.session_access_grants enable row level security;
+create policy session_access_grants_read on public.session_access_grants for select to authenticated
+  using (public.current_user_role() in ('admin', 'manager')
+    or (user_id = auth.uid() and public.current_user_role() in ('trainer', 'nutrition_coach')));
+revoke all on public.session_access_grants from anon, authenticated;
+grant select on public.session_access_grants to authenticated;
+
+create or replace function public.fxa_can_conduct_session(p_client_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.fxa_can_coach_client(p_client_id) or (
+    public.current_user_role() in ('trainer', 'nutrition_coach')
+    and exists (
+      select 1 from public.session_access_grants g
+      where g.client_id = p_client_id and g.user_id = auth.uid() and g.revoked_at is null
+        and now() >= g.starts_at and now() < g.ends_at
+    )
+  );
+$$;
+
+create or replace function public.fxa_grant_session_access(p_client_id uuid, p_user_id uuid, p_starts_at timestamptz, p_ends_at timestamptz, p_note text default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor uuid := fxa_private.require_role(array['admin', 'manager']);
+  v_id uuid;
+begin
+  if not exists (select 1 from public.profiles where id = p_user_id and role in ('trainer', 'nutrition_coach')) then
+    raise exception 'Choose an active PT or nutrition coach.';
+  end if;
+  if not exists (select 1 from public.clients where id = p_client_id and status = 'active') then
+    raise exception 'Choose an active client.';
+  end if;
+  if p_starts_at is null or p_ends_at is null or p_ends_at <= now() or p_ends_at <= p_starts_at or p_ends_at > p_starts_at + interval '24 hours' then
+    raise exception 'The access must end in the future and last at most 24 hours.';
+  end if;
+  insert into public.session_access_grants (client_id, user_id, starts_at, ends_at, note, granted_by)
+  values (p_client_id, p_user_id, p_starts_at, p_ends_at, nullif(btrim(p_note), ''), v_actor)
+  returning id into v_id;
+  return v_id;
+end;
+$$;
+
+create or replace function public.fxa_revoke_session_access(p_grant_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor uuid := fxa_private.require_role(array['admin', 'manager']);
+begin
+  update public.session_access_grants set revoked_at = now(), revoked_by = v_actor where id = p_grant_id and revoked_at is null;
+end;
+$$;
+
+-- Clients a coach may see in lists: assigned ones for the row policies of step 3.
+create or replace function public.fxa_my_client_ids()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.id from public.clients c
+  where (public.current_user_role() = 'trainer' and c.assigned_trainer_id = auth.uid())
+     or (public.current_user_role() = 'nutrition_coach' and c.assigned_nutrition_coach_id = auth.uid());
+$$;
+
+-- Names only: assigned clients, clients being covered now, and people from the coach's own
+-- past sessions and bookings. There is no list of everyone else; an unknown client is
+-- identified by scanning their QR code.
+create or replace function public.fxa_my_clients()
+returns table (id uuid, full_name text, relation text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := fxa_private.require_role(array['admin', 'manager', 'trainer', 'nutrition_coach']);
+  v_all boolean := public.current_user_role() in ('admin', 'manager');
+begin
+  return query
+    select c.id, c.full_name,
+      case when v_all or c.id in (select public.fxa_my_client_ids()) then 'assigned' else 'substitute' end
+    from public.clients c
+    where c.status = 'active' and (v_all or public.fxa_can_conduct_session(c.id))
+    order by c.full_name;
+end;
+$$;
+
+create or replace function public.fxa_client_names(p_ids uuid[])
+returns table (id uuid, full_name text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := fxa_private.require_role(array['admin', 'manager', 'trainer', 'nutrition_coach']);
+begin
+  if coalesce(array_length(p_ids, 1), 0) > 1000 then
+    raise exception 'Too many ids.';
+  end if;
+  return query
+    select c.id, c.full_name from public.clients c
+    where c.id = any (p_ids) and (
+      public.fxa_can_conduct_session(c.id)
+      or exists (select 1 from public.session_history sh where sh.client_id = c.id and sh.trainer_id = v_uid)
+      or exists (select 1 from public.bookings b where b.client_id = c.id and b.trainer_id = v_uid)
+    );
+end;
+$$;
+
+-- 4c. Assignment conflicts and past bookings, for management ---------------------------------------
+-- The follow-up list keeps its own coach field, which can differ from the client's assignment.
+create or replace function public.fxa_coach_mismatches()
+returns table (client_id uuid, full_name text, assigned_coach_id uuid, follow_up_coach_id uuid)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  perform fxa_private.require_role(array['admin', 'manager']);
+  return query
+    select c.id, c.full_name, c.assigned_nutrition_coach_id, n.nutrition_coach_id
+    from public.nutrition_client_status n join public.clients c on c.id = n.client_id
+    where c.status = 'active' and n.nutrition_coach_id is not null
+      and n.nutrition_coach_id is distinct from c.assigned_nutrition_coach_id
+    order by c.full_name;
+end;
+$$;
+
+-- From now on a changed assignment also changes the follow-up list. Existing differences are
+-- left alone until someone decides them with fxa_set_nutrition_coach().
+create or replace function fxa_private.sync_follow_up_coach()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.nutrition_client_status set nutrition_coach_id = new.assigned_nutrition_coach_id
+   where client_id = new.id and nutrition_coach_id is distinct from new.assigned_nutrition_coach_id;
+  return null;
+end;
+$$;
+drop trigger if exists clients_sync_follow_up_coach on public.clients;
+create trigger clients_sync_follow_up_coach after update on public.clients
+  for each row when (old.assigned_nutrition_coach_id is distinct from new.assigned_nutrition_coach_id)
+  execute function fxa_private.sync_follow_up_coach();
+
+create or replace function public.fxa_set_nutrition_coach(p_client_id uuid, p_coach_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform fxa_private.require_role(array['admin', 'manager']);
+  if not exists (select 1 from public.profiles where id = p_coach_id and role = 'nutrition_coach') then
+    raise exception 'Choose an active nutrition coach.';
+  end if;
+  update public.clients set assigned_nutrition_coach_id = p_coach_id where id = p_client_id;
+  update public.nutrition_client_status set nutrition_coach_id = p_coach_id where client_id = p_client_id;
+end;
+$$;
+
+-- Closes a past booking. "completed" needs an existing training record of the same client and
+-- day, so attendance is never invented; "cancelled" needs a reason. Balances never change.
+create or replace function public.fxa_resolve_past_booking(p_booking_id uuid, p_outcome text, p_session_id uuid default null, p_reason text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_actor uuid := fxa_private.require_role(array['admin', 'manager']);
+  v_booking public.bookings%rowtype;
+  v_session public.session_history%rowtype;
+begin
+  select * into v_booking from public.bookings where id = p_booking_id for update;
+  if v_booking.id is null or v_booking.status <> 'booked' or v_booking.ends_at >= now() then
+    raise exception 'Only past bookings that are still open can be closed here.';
+  end if;
+  if p_outcome = 'completed' then
+    select * into v_session from public.session_history where id = p_session_id for update;
+    if v_session.id is null or v_session.client_id is distinct from v_booking.client_id
+       or coalesce(v_session.session_type, 'training') <> 'training' or v_session.booking_id is not null
+       or (v_session.created_at at time zone 'America/Toronto')::date <> (v_booking.starts_at at time zone 'America/Toronto')::date then
+      raise exception 'Choose an unlinked training record of this client on the same day.';
+    end if;
+    update public.session_history set booking_id = v_booking.id where id = v_session.id;
+    update public.bookings set status = 'completed', updated_at = now() where id = v_booking.id;
+  elsif p_outcome = 'cancelled' then
+    if btrim(coalesce(p_reason, '')) = '' then
+      raise exception 'A reason is required.';
+    end if;
+    update public.bookings
+       set status = 'cancelled', cancelled_by = v_actor, cancelled_at = now(), cancel_reason = left(btrim(p_reason), 1000), updated_at = now()
+     where id = v_booking.id;
+  else
+    raise exception 'Invalid outcome.';
+  end if;
+end;
+$$;
 
 -- 5. Admin dashboard counts, without opening the nutrition tables --------------------------------
 create or replace function public.fxa_nutrition_overview(p_month_start date)
@@ -180,6 +419,11 @@ begin
   -- Removing a staff account clears recorded_by through the foreign key (a nested trigger).
   if pg_trigger_depth() > 1 and new.recorded_by is null and old.recorded_by is not null
      and (to_jsonb(new) - 'recorded_by') = (to_jsonb(old) - 'recorded_by') then
+    return new;
+  end if;
+  -- set_daily_steps() replaces the day's total and records who typed it.
+  if current_user <> 'authenticated' and tg_table_name = 'activity_entries' and new.client_id = old.client_id then
+    new.updated_at := now();
     return new;
   end if;
   if new.client_id <> old.client_id or new.source <> old.source or new.recorded_by is distinct from old.recorded_by then
@@ -230,6 +474,44 @@ create trigger recovery_not_future before insert or update on public.recovery_lo
 drop trigger if exists meals_not_future on public.meals;
 create trigger meals_not_future before insert or update on public.meals
   for each row execute function fxa_private.reject_future_entry('eaten_at', 'instant');
+
+-- One manual step total per client and day, whoever typed it last. A connected device could
+-- later add its own row; totals are chosen by source, never added together.
+create unique index if not exists activity_entries_manual_steps_unique
+  on public.activity_entries (client_id, activity_date) where kind = 'steps' and source in ('client', 'coach');
+
+create or replace function public.set_daily_steps(p_client_id uuid, p_date date, p_steps integer, p_notes text default null)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_source text;
+  v_id uuid;
+begin
+  if public.fxa_is_own_client(p_client_id) then
+    v_source := 'client';
+  elsif public.current_user_role() in ('admin', 'trainer', 'nutrition_coach') and public.fxa_can_coach_client(p_client_id) then
+    v_source := 'coach';
+  else
+    raise exception 'new row violates row-level security: access denied' using errcode = '42501';
+  end if;
+  if p_steps is null or p_steps < 0 or p_steps > 200000 then
+    raise exception 'Steps must be between 0 and 200000.';
+  end if;
+  if p_date is null or p_date > (now() at time zone 'America/Toronto')::date then
+    raise exception 'The date cannot be in the future.' using errcode = '22007';
+  end if;
+  insert into public.activity_entries (client_id, activity_date, kind, steps, notes, source, recorded_by)
+  values (p_client_id, p_date, 'steps', p_steps, nullif(btrim(p_notes), ''), v_source, v_uid)
+  on conflict (client_id, activity_date) where kind = 'steps' and source in ('client', 'coach')
+  do update set steps = excluded.steps, notes = excluded.notes, source = excluded.source, recorded_by = excluded.recorded_by
+  returning id into v_id;
+  return v_id;
+end;
+$$;
 
 -- 7. Meals: atomic save, version-checked review, protected review fields ---------------------------
 alter table public.meals add column if not exists request_id uuid;
@@ -469,16 +751,18 @@ drop policy if exists workout_sessions_staff_read on public.workout_sessions;
 drop policy if exists workout_set_logs_staff_read on public.workout_set_logs;
 
 create policy client_workouts_coach_read on public.client_workouts for select to authenticated
-  using (public.fxa_can_coach_client(client_id));
+  using (public.fxa_can_coach_client(client_id) or (status = 'active' and mode = 'pt' and public.fxa_can_conduct_session(client_id)));
 create policy client_workouts_coach_update on public.client_workouts for update to authenticated
   using (public.current_user_role() <> 'manager' and public.fxa_can_coach_client(client_id))
   with check (public.current_user_role() <> 'manager' and public.fxa_can_coach_client(client_id));
 create policy client_workout_items_coach_read on public.client_workout_items for select to authenticated
-  using (exists (select 1 from public.client_workouts w where w.id = client_workout_id and public.fxa_can_coach_client(w.client_id)));
+  using (exists (select 1 from public.client_workouts w where w.id = client_workout_id
+    and (public.fxa_can_coach_client(w.client_id) or (w.status = 'active' and w.mode = 'pt' and public.fxa_can_conduct_session(w.client_id)))));
 create policy workout_sessions_coach_read on public.workout_sessions for select to authenticated
-  using (public.fxa_can_coach_client(client_id));
+  using (public.fxa_can_coach_client(client_id) or (mode = 'pt' and public.fxa_can_conduct_session(client_id)));
 create policy workout_set_logs_coach_read on public.workout_set_logs for select to authenticated
-  using (exists (select 1 from public.workout_sessions s where s.id = session_id and public.fxa_can_coach_client(s.client_id)));
+  using (exists (select 1 from public.workout_sessions s where s.id = session_id
+    and (public.fxa_can_coach_client(s.client_id) or (s.mode = 'pt' and public.fxa_can_conduct_session(s.client_id)))));
 
 create or replace function fxa_private.client_workout_guard()
 returns trigger
@@ -721,7 +1005,8 @@ begin
     if p_workout.mode <> 'self' then
       raise exception 'This workout is recorded by your trainer.';
     end if;
-  elsif v_role not in ('admin', 'trainer', 'nutrition_coach') or not public.fxa_can_coach_client(p_workout.client_id) then
+  elsif v_role not in ('admin', 'trainer', 'nutrition_coach')
+     or not (public.fxa_can_coach_client(p_workout.client_id) or (p_workout.mode = 'pt' and public.fxa_can_conduct_session(p_workout.client_id))) then
     raise exception 'Access denied.' using errcode = '42501';
   end if;
   return auth.uid();
@@ -848,7 +1133,10 @@ declare
   f text;
 begin
   foreach f in array array[
-    'public.staff_update_client_note(uuid, text)', 'public.fxa_staff_names(uuid[])', 'public.fxa_staff_directory()',
+    'public.fxa_can_conduct_session(uuid)', 'public.fxa_grant_session_access(uuid, uuid, timestamptz, timestamptz, text)',
+    'public.fxa_revoke_session_access(uuid)', 'public.fxa_my_client_ids()', 'public.fxa_my_clients()', 'public.fxa_client_names(uuid[])',
+    'public.fxa_coach_mismatches()', 'public.fxa_set_nutrition_coach(uuid, uuid)', 'public.fxa_resolve_past_booking(uuid, text, uuid, text)', 'public.set_daily_steps(uuid, date, integer, text)',
+    'public.fxa_staff_names(uuid[])', 'public.fxa_staff_directory()',
     'public.fxa_nutrition_overview(date)', 'public.save_meal(uuid, uuid, integer, jsonb, jsonb)',
     'public.review_meal(uuid, integer, text, text)', 'public.save_workout_template(uuid, timestamptz, jsonb, jsonb)',
     'public.save_client_workout_items(uuid, timestamptz, jsonb)', 'public.save_workout_draft(uuid, uuid, integer, jsonb)',
@@ -859,4 +1147,6 @@ begin
   end loop;
 end
 $do$;
+revoke execute on function public.fxa_set_staff_active(uuid, uuid, boolean) from public, anon, authenticated;
+grant execute on function public.fxa_set_staff_active(uuid, uuid, boolean) to service_role;
 revoke execute on function fxa_private.require_workout_recorder(public.client_workouts) from public;

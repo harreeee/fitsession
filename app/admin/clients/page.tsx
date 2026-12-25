@@ -425,7 +425,7 @@ export default function AdminClientsPage() {
         supabase
           .from("profiles")
           .select("id, full_name, email, role")
-          .in("role", ["trainer", "nutrition_coach"])
+          .in("role", ["trainer", "nutrition_coach", "deactivated"])
           .order("full_name", { ascending: true }),
       ]);
 

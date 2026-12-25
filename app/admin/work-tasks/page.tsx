@@ -229,7 +229,7 @@ export default function AdminWorkTasksPage() {
         supabase
           .from("profiles")
           .select("id, full_name, email, role")
-          .in("role", ["trainer", "nutrition_coach", "marketing_manager"])
+          .in("role", ["trainer", "nutrition_coach", "marketing_manager", "deactivated"])
           .order("full_name", { ascending: true }),
         supabase
           .from("staff_tasks")
@@ -583,7 +583,7 @@ export default function AdminWorkTasksPage() {
                     className="min-h-12 w-full rounded-xl border border-white/15 bg-black px-4 text-base outline-none focus:border-yellow-400"
                   >
                     <option value="">Choose staff...</option>
-                    {staff.map((person) => (
+                    {staff.filter((person) => String(person.role) !== "deactivated").map((person) => (
                       <option key={person.id} value={person.id}>
                         {person.full_name || person.email || "Staff"} — {roleLabel(person.role)}
                       </option>

@@ -7,6 +7,7 @@ import TrainerNav from "@/components/TrainerNav";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
+import { fetchMyClients, type MyClient } from "@/lib/staffNames";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import { addDays, businessDate, torontoInstant } from "@/lib/businessTime";
 import { loadOpenDraftIds } from "@/lib/workoutDraft";
@@ -21,7 +22,7 @@ import {
   type WorkoutSession,
 } from "@/lib/workouts";
 
-type ClientRow = { id: string; full_name: string; assigned_trainer_id: string | null; assigned_nutrition_coach_id: string | null };
+type ClientRow = MyClient;
 type Step = "client" | "workout" | "log" | "done";
 
 const input = "min-h-12 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
@@ -68,7 +69,7 @@ export default function StartSessionPage() {
     if (!access.ready || !access.userId) return;
     const today = businessDate();
     void Promise.all([
-      supabase.from("clients").select("id, full_name, assigned_trainer_id, assigned_nutrition_coach_id").eq("status", "active").order("full_name"),
+      fetchMyClients(),
       supabase
         .from("bookings")
         .select("client_id, starts_at")
@@ -115,7 +116,8 @@ export default function StartSessionPage() {
   const query = search.trim().toLowerCase();
   const bookedIds = new Map(booked.map((b) => [b.client_id, b.starts_at]));
   const todayClients = clients.filter((c) => bookedIds.has(c.id));
-  const mine = clients.filter((c) => !bookedIds.has(c.id) && (c.assigned_trainer_id === access.userId || c.assigned_nutrition_coach_id === access.userId));
+  const isManagement = access.role === "admin" || access.role === "manager";
+  const mine = isManagement ? [] : clients.filter((c) => !bookedIds.has(c.id));
   const matches = query ? clients.filter((c) => c.full_name.toLowerCase().includes(query)).slice(0, 30) : [];
 
   const steps: { id: Step; label: string }[] = [
@@ -132,6 +134,7 @@ export default function StartSessionPage() {
       <li key={row.id}>
         <button type="button" onClick={() => chooseClient(row)} disabled={busy} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] px-4 text-left disabled:opacity-50">
           <span className="font-semibold text-white">{row.full_name}</span>
+          {row.relation === "substitute" ? <span className="text-xs font-semibold text-sky-300">{t("session.covering")}</span> : null}
           {startsAt ? <span className="text-sm text-yellow-300">{formatClock(startsAt)}</span> : null}
         </button>
       </li>
@@ -188,6 +191,7 @@ export default function StartSessionPage() {
                     <ul className="space-y-2">{[...todayClients].sort((a, b) => (bookedIds.get(a.id) || "").localeCompare(bookedIds.get(b.id) || "")).map(clientButton)}</ul>
                   </div>
                 ) : null}
+                {!mine.length && !todayClients.length ? <p className="text-sm text-zinc-400">{t(isManagement ? "session.searchHint" : "session.noClients")}</p> : null}
                 {mine.length ? (
                   <div>
                     <h2 className="mb-2 text-sm font-semibold text-zinc-400">{t("session.myClients")}</h2>
@@ -219,7 +223,8 @@ export default function StartSessionPage() {
                 ))}
               </ul>
             ) : null}
-              <div className="rounded-2xl border border-white/10 bg-[#111] p-4">
+              {client.relation === "assigned" ? (
+<div className="rounded-2xl border border-white/10 bg-[#111] p-4">
               <p className="text-sm text-zinc-300">{t(workouts.length ? "session.otherTemplate" : "session.noWorkout")}</p>
               <select aria-label={t("workout.assignFrom")} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${input} mt-3`}>
                 <option value="">{t("workout.assignFrom")}…</option>
@@ -231,7 +236,10 @@ export default function StartSessionPage() {
                 {t("session.assignAndStart")}
               </button>
             </div>
-            <Link href={`/coaching/clients/${client.id}`} className="block text-center text-sm text-zinc-400 underline">{t("session.editWorkouts")}</Link>
+            ) : (
+              <p className="rounded-2xl border border-sky-300/20 bg-sky-300/[0.06] p-4 text-sm text-sky-100">{t(workouts.length ? "session.coveringHint" : "session.coveringNoWorkout")}</p>
+            )}
+            {client.relation === "assigned" ? <Link href={`/coaching/clients/${client.id}`} className="block text-center text-sm text-zinc-400 underline">{t("session.editWorkouts")}</Link> : null}
           </section>
         ) : null}
 

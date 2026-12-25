@@ -19,3 +19,22 @@ export async function fetchStaffDirectory(roles?: string[]) {
   const rows = ((data || []) as StaffEntry[]).filter((row) => !roles || roles.includes(row.role));
   return { data: error ? null : rows, error };
 }
+
+export type MyClient = { id: string; full_name: string; relation: "assigned" | "substitute" };
+
+/** Active clients this coach may work with now: assigned, or covered for a session. */
+export async function fetchMyClients() {
+  const { data, error } = await supabase.rpc("fxa_my_clients");
+  return { data: (data || []) as MyClient[], error };
+}
+
+/** Names for clients the coach is assigned to, covers, or has had a session or booking with. */
+export async function fetchClientNames(ids: (string | null | undefined)[]) {
+  const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+  const names = new Map<string, string>();
+  for (let i = 0; i < unique.length; i += 500) {
+    const { data } = await supabase.rpc("fxa_client_names", { p_ids: unique.slice(i, i + 500) });
+    for (const row of (data || []) as { id: string; full_name: string }[]) names.set(row.id, row.full_name);
+  }
+  return names;
+}

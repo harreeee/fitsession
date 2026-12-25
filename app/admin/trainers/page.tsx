@@ -22,6 +22,7 @@ type StaffRow = {
   role: string | null;
   created_at: string | null;
   deactivated_at: string | null;
+  role_before_deactivation: string | null;
 };
 
 type SessionHistoryRow = {
@@ -205,8 +206,8 @@ export default function AdminTrainersPage() {
     const [staffResult, sessionResult] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, full_name, email, phone, role, created_at, deactivated_at")
-        .in("role", STAFF_ROLES)
+        .select("id, full_name, email, phone, role, created_at, deactivated_at, role_before_deactivation")
+        .in("role", [...STAFF_ROLES, "deactivated"])
         .order("created_at", { ascending: false }),
 
       fetchAllPages<SessionHistoryRow>((from, to) =>
@@ -352,7 +353,7 @@ export default function AdminTrainersPage() {
 
   async function setStaffActive(staffId: string, active: boolean) {
     const name = staff.find((item) => item.id === staffId)?.full_name || "this staff member";
-    if (!window.confirm(active ? `Reactivate ${name}? They can sign in again.` : `Deactivate ${name}?\n\nThey can no longer sign in. Sessions, reports and client history stay. Reassign their clients separately.`)) return;
+    if (!window.confirm(active ? `Reactivate ${name}? They can sign in again.` : `Deactivate ${name}?\n\nThey lose access at once and can no longer sign in. Sessions, reports and client history stay. Reassign their clients separately.`)) return;
     setDeletingStaffId(staffId);
     try {
       const { data } = await supabase.auth.getSession();
@@ -453,11 +454,11 @@ export default function AdminTrainersPage() {
         name: staffMember.full_name || "-",
         email: staffMember.email || "-",
         phone: staffMember.phone || "-",
-        role: normalizeStaffRole(staffMember.role),
+        role: normalizeStaffRole(staffMember.role_before_deactivation || staffMember.role),
         totalSessions: staffSessions.length,
         monthlySessions: monthlySessions.length,
         joinedDate: staffMember.created_at,
-        active: !staffMember.deactivated_at,
+        active: staffMember.role !== "deactivated",
       };
     });
 
@@ -793,7 +794,7 @@ export default function AdminTrainersPage() {
                           <td className="border-r border-white/15 px-3 py-3">
                             <select
                               value={row.role}
-                              disabled={isUpdating || isDeleting}
+                              disabled={isUpdating || isDeleting || !row.active}
                               onChange={(event) => {
                                 const nextRole = event.target.value;
 

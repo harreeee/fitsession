@@ -1,5 +1,6 @@
 "use client";
 import { currentPackage as selectCurrentPackage } from "@/lib/businessTime";
+import { effectivePackageStatus } from "@/lib/packageStatus";
 
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
@@ -28,6 +29,7 @@ type ClientData = {
     status: string | null;
     created_at?: string | null;
     expires_at?: string | null;
+    starts_at?: string | null;
   }[];
 };
 
@@ -664,7 +666,7 @@ function ClientPortal() {
       .from("clients")
       .select(
         `id, full_name, email, phone, qr_token, status, assigned_trainer_id, assigned_nutrition_coach_id,
-        session_packages (total_sessions, used_sessions, remaining_sessions, status, created_at, expires_at)`
+        session_packages (total_sessions, used_sessions, remaining_sessions, status, created_at, expires_at, starts_at)`
       )
       .or(`profile_id.eq.${userData.user.id},email.eq.${loginEmail}`)
       .limit(1)
@@ -765,6 +767,7 @@ function ClientPortal() {
   }
 
   const activePackage = selectCurrentPackage(client.session_packages || []);
+  const packageStatus = activePackage ? effectivePackageStatus(activePackage) : null;
 
   const usedPct = getSessionBarWidth(
     activePackage?.used_sessions ?? 0,
@@ -892,7 +895,11 @@ function ClientPortal() {
                     </span>
                     <span className="text-sm text-zinc-500">{t("client.ofTotal", { total: activePackage?.total_sessions ?? 0 })}</span>
                   </p>
-                  {activePackage?.expires_at ? (
+                  {packageStatus === "expired" ? (
+                    <p className="mt-1 text-xs font-semibold text-rose-300">
+                      {t("client.packageExpired", { date: formatDay(activePackage.expires_at, { day: "numeric", month: "short", year: "numeric" }) })}
+                    </p>
+                  ) : activePackage?.expires_at ? (
                     <p className="mt-1 text-[11px] text-zinc-500">
                       {t("client.expires", { date: formatDay(activePackage.expires_at, { day: "numeric", month: "short", year: "numeric" }) })}
                     </p>

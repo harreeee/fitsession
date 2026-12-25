@@ -139,7 +139,7 @@ export default function AdminSurveysPage() {
       supabase
         .from("profiles")
         .select("id, full_name, email, role")
-        .in("role", ["trainer", "nutrition_coach", "admin", "manager"]),
+        .in("role", ["trainer", "nutrition_coach", "admin", "manager", "deactivated"]),
     ]);
 
     const firstError = [surveyResult.error, anonymousResult.error, flagResult.error, peopleResult.error].find(Boolean);
@@ -237,7 +237,7 @@ export default function AdminSurveysPage() {
   }, [surveys]);
 
   const openFlags = flags.filter((flag) => flag.status !== "resolved");
-  const staffPeople = people.filter((person) => person.role !== "client");
+  const staffPeople = people.filter((person) => person.role !== "client" && person.role !== "deactivated");
   const feedback = surveys.filter((row) => row.q5_text);
 
   async function runFlagAction(flag: FlagRow, action: "assign" | "start") {

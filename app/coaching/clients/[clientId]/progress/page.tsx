@@ -6,7 +6,7 @@ import { useParams } from "next/navigation";
 import TrainerNav from "@/components/TrainerNav";
 import ProgressView from "@/components/progress/ProgressView";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
-import { supabase } from "@/lib/supabaseClient";
+import { fetchClientNames } from "@/lib/staffNames";
 import { useI18n } from "@/lib/i18n";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 
@@ -20,12 +20,7 @@ export default function StaffClientProgressPage() {
 
   useEffect(() => {
     if (!access.ready) return;
-    void supabase
-      .from("clients")
-      .select("full_name")
-      .eq("id", clientId)
-      .maybeSingle()
-      .then(({ data }) => setName((data as { full_name: string } | null)?.full_name || ""));
+    void fetchClientNames([clientId]).then((names) => setName(names.get(clientId) || ""));
   }, [access.ready, clientId]);
 
   const isManager = access.role === "manager";

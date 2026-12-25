@@ -8,6 +8,7 @@ import { businessDate, torontoInstant } from "../../../lib/businessTime";
 import { Html5Qrcode } from "html5-qrcode";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
+import { fetchClientNames } from "@/lib/staffNames";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
 import StaffBottomNav from "@/components/StaffBottomNav";
@@ -759,37 +760,8 @@ export default function TrainerScanPage() {
       return;
     }
 
-    const { data: clientsById, error: clientsByIdError } = await supabase
-      .from("clients")
-      .select("id, profile_id, full_name, email")
-      .in("id", logClientIds);
-
-    if (clientsByIdError) {
-      console.error("clients by id error:", clientsByIdError.message);
-    }
-
-    ((clientsById || []) as ClientInfo[]).forEach((client) => {
-      nextClientMap.set(client.id, client);
-      if (client.profile_id) nextClientMap.set(client.profile_id, client);
-    });
-
-    const { data: clientsByProfileId, error: clientsByProfileError } =
-      await supabase
-        .from("clients")
-        .select("id, profile_id, full_name, email")
-        .in("profile_id", logClientIds);
-
-    if (clientsByProfileError) {
-      console.error(
-        "clients by profile id error:",
-        clientsByProfileError.message
-      );
-    }
-
-    ((clientsByProfileId || []) as ClientInfo[]).forEach((client) => {
-      nextClientMap.set(client.id, client);
-      if (client.profile_id) nextClientMap.set(client.profile_id, client);
-    });
+    const names = await fetchClientNames(logClientIds);
+    names.forEach((full_name, id) => nextClientMap.set(id, { id, profile_id: null, full_name, email: null }));
 
     setClientMap(nextClientMap);
   }

@@ -7,7 +7,7 @@ import TrainerNav from "@/components/TrainerNav";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import { supabase } from "@/lib/supabaseClient";
-import { fetchStaffNames } from "@/lib/staffNames";
+import { fetchClientNames, fetchMyClients, fetchStaffNames } from "@/lib/staffNames";
 import { useI18n } from "@/lib/i18n";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import {
@@ -37,6 +37,7 @@ export default function ClientWorkoutsPage() {
   const params = useParams<{ clientId: string }>();
   const clientId = params.clientId;
   const [clientName, setClientName] = useState("");
+  const [relation, setRelation] = useState<"assigned" | "substitute" | "none">("none");
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [templates, setTemplates] = useState<{ id: string; title: string }[]>([]);
@@ -51,7 +52,7 @@ export default function ClientWorkoutsPage() {
 
   const load = useCallback(async () => {
     const [clientRes, workoutRes, sessionRes, templateRes, exerciseRes] = await Promise.all([
-      supabase.from("clients").select("full_name").eq("id", clientId).maybeSingle(),
+      Promise.all([fetchMyClients(), fetchClientNames([clientId])]),
       loadClientWorkouts(clientId),
       loadWorkoutSessions(clientId, 30),
       supabase.from("workout_templates").select("id, title").eq("is_active", true).order("title"),
@@ -62,7 +63,9 @@ export default function ClientWorkoutsPage() {
       setError(isMissingWorkoutSchema(failure) ? t("workout.migrationMissing") : failure.message);
       return;
     }
-    setClientName((clientRes.data as { full_name: string } | null)?.full_name || "");
+    const [mine, names] = clientRes;
+    setClientName(names.get(clientId) || "");
+    setRelation(mine.data.find((c) => c.id === clientId)?.relation || (access.role === "admin" || access.role === "manager" ? "assigned" : "none"));
     const loaded = (workoutRes.data || []) as ClientWorkout[];
     setWorkouts(loaded);
     // Opened from the scanner with ?log=1: go straight to recording when there is one PT workout.
@@ -80,7 +83,7 @@ export default function ClientWorkoutsPage() {
     if (staffIds.length) {
       setStaffNames(await fetchStaffNames(staffIds));
     }
-  }, [clientId, t]);
+  }, [clientId, t, access.role]);
 
   useEffect(() => {
     if (!access.ready) return;
@@ -89,6 +92,7 @@ export default function ClientWorkoutsPage() {
 
   const lastSets = useMemo(() => lastSetsByItem(sessions), [sessions]);
   const titles = useMemo(() => new Map(workouts.map((w) => [w.id, w.title])), [workouts]);
+  const canEdit = relation === "assigned" && access.role !== "manager";
   const active = workouts.filter((w) => w.status === "active");
   const archived = workouts.filter((w) => w.status === "archived");
 
@@ -194,12 +198,17 @@ export default function ClientWorkoutsPage() {
         )}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="text-2xl font-semibold">{t("workout.clientWorkouts", { name: clientName || t("common.client") })}</h1>
+          {relation === "assigned" ? <>
           <Link href={`/coaching/clients/${clientId}/progress`} className="text-sm font-semibold text-yellow-300">{t("progress.openProgress")} →</Link>
           <Link href={`/coaching/meals?client=${clientId}`} className="text-sm font-semibold text-yellow-300">{t("meal.openMeals")} →</Link>
+          </> : null}
         </div>
 
         {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
         {message ? <p role="status" className="mt-4 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}
+
+        {relation === "substitute" ? <p className="mt-4 rounded-2xl border border-sky-300/20 bg-sky-300/[0.06] p-4 text-sm text-sky-100">{t("session.coveringHint")}</p> : null}
+        {relation === "none" && !error ? <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-zinc-300">{t("session.notAssigned")}</p> : null}
 
         {logging ? (
           <div className="mt-4">
@@ -254,7 +263,7 @@ export default function ClientWorkoutsPage() {
           </section>
         ) : (
           <>
-            <section className="mt-4 rounded-3xl border border-white/10 bg-[#111] p-4">
+            {canEdit ? <section className="mt-4 rounded-3xl border border-white/10 bg-[#111] p-4">
               <h2 className="font-semibold">{t("workout.assign")}</h2>
               <div className="mt-3 grid gap-2">
                 <select aria-label={t("workout.assignFrom")} value={assign.templateId} onChange={(e) => setAssign({ ...assign, templateId: e.target.value })} className={input}>
@@ -277,7 +286,7 @@ export default function ClientWorkoutsPage() {
                   <Link href="/coaching/library" className="text-sm text-yellow-300 underline">{t("workout.newTemplate")}</Link>
                 ) : null}
               </div>
-            </section>
+            </section> : null}
 
             <section className="mt-4">
               <h2 className="mb-2 font-semibold">{t("workout.active")}</h2>
@@ -292,9 +301,9 @@ export default function ClientWorkoutsPage() {
                           {workout.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
                         </span>
                       </div>
-                      <button type="button" onClick={() => setMode(workout, workout.mode === "pt" ? "self" : "pt")} className="text-xs text-zinc-400 underline">
+                      {canEdit ? <button type="button" onClick={() => setMode(workout, workout.mode === "pt" ? "self" : "pt")} className="text-xs text-zinc-400 underline">
                         {workout.mode === "pt" ? t("workout.modeSelf") : t("workout.modePt")}
-                      </button>
+                      </button> : null}
                     </div>
                     <ol className="mt-3 space-y-1 text-sm text-zinc-300">
                       {sortItems(workout.client_workout_items).map((item) => (
@@ -305,9 +314,11 @@ export default function ClientWorkoutsPage() {
                       ))}
                     </ol>
                     <div className="mt-3 grid grid-cols-3 gap-2">
-                      <button type="button" onClick={() => { setMessage(""); setLogging(workout); }} className="min-h-11 rounded-xl bg-yellow-400 text-sm font-bold text-black">{t("workout.start")}</button>
+                      {access.role === "manager" ? null : <button type="button" onClick={() => { setMessage(""); setLogging(workout); }} className="min-h-11 rounded-xl bg-yellow-400 text-sm font-bold text-black">{t("workout.start")}</button>}
+                      {canEdit ? <>
                       <button type="button" onClick={() => startEdit(workout)} className="min-h-11 rounded-xl border border-white/15 text-sm text-white">{t("workout.edit")}</button>
                       <button type="button" onClick={() => setStatus(workout, "archived")} className="min-h-11 rounded-xl border border-white/10 text-sm text-zinc-400">{t("workout.archive")}</button>
+                      </> : null}
                     </div>
                   </li>
                 ))}
@@ -319,7 +330,7 @@ export default function ClientWorkoutsPage() {
                     {archived.map((workout) => (
                       <li key={workout.id} className="flex items-center justify-between gap-2">
                         <span>{workout.title}</span>
-                        <button type="button" onClick={() => setStatus(workout, "active")} className="text-yellow-300">{t("workout.restore")}</button>
+                        {canEdit ? <button type="button" onClick={() => setStatus(workout, "active")} className="text-yellow-300">{t("workout.restore")}</button> : null}
                       </li>
                     ))}
                   </ul>

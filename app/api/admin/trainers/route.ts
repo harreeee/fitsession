@@ -167,6 +167,16 @@ export async function POST(request: NextRequest) {
 
     let userId = existingUser?.id;
 
+    if (userId) {
+      const { data: current } = await supabaseAdmin.from("profiles").select("role").eq("id", userId).maybeSingle();
+      if (current?.role === "deactivated") {
+        return NextResponse.json(
+          { error: "This person has a deactivated account. Use Reactivate instead." },
+          { status: 409 },
+        );
+      }
+    }
+
     if (!userId) {
       const { data: createdUser, error: createUserError } =
         await supabaseAdmin.auth.admin.createUser({
@@ -290,6 +300,13 @@ export async function DELETE(request: NextRequest) {
       );
     }
 
+    if (targetProfile.role === "deactivated") {
+      return NextResponse.json(
+        { error: "This account is already deactivated. It is kept so that the history stays complete." },
+        { status: 409 },
+      );
+    }
+
     if (!isValidStaffRole(String(targetProfile.role || ""))) {
       return NextResponse.json(
         { error: "This account is not a removable staff role." },
@@ -357,22 +374,19 @@ export async function PUT(request: NextRequest) {
       return NextResponse.json({ error: "You cannot deactivate your own account." }, { status: 400 });
     }
 
-    const { data: target, error: targetError } = await supabaseAdmin.from("profiles").select("id, role").eq("id", staffId).maybeSingle();
-    if (targetError) return NextResponse.json({ error: targetError.message }, { status: 500 });
-    if (!target || !isValidStaffRole(String(target.role || ""))) {
-      return NextResponse.json({ error: "Staff account not found." }, { status: 404 });
-    }
-
-    // Block the login first: a profile marked inactive must never still be able to sign in.
-    const { error: banError } = await supabaseAdmin.auth.admin.updateUserById(staffId, { ban_duration: body.active ? "none" : "876000h" });
-    if (banError) return NextResponse.json({ error: `Could not change the login: ${banError.message}` }, { status: 500 });
-
-    const { error: profileError } = await supabaseAdmin
-      .from("profiles")
-      .update({ deactivated_at: body.active ? null : new Date().toISOString() })
-      .eq("id", staffId);
-    if (profileError) {
-      return NextResponse.json({ error: `The login was changed but the status was not saved: ${profileError.message}. Please try again.` }, { status: 500 });
+    if (!body.active) {
+      // The role closes first: it takes effect at once, also for a session that is still open.
+      const { error } = await supabaseAdmin.rpc("fxa_set_staff_active", { p_actor: adminUserId, p_staff: staffId, p_active: false });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+      const { error: banError } = await supabaseAdmin.auth.admin.updateUserById(staffId, { ban_duration: "876000h" });
+      if (banError) {
+        return NextResponse.json({ error: `Access is closed, but the login service did not confirm the block: ${banError.message}. Press Deactivate again.` }, { status: 502 });
+      }
+    } else {
+      const { error: banError } = await supabaseAdmin.auth.admin.updateUserById(staffId, { ban_duration: "none" });
+      if (banError) return NextResponse.json({ error: `Could not reopen the login: ${banError.message}` }, { status: 502 });
+      const { error } = await supabaseAdmin.rpc("fxa_set_staff_active", { p_actor: adminUserId, p_staff: staffId, p_active: true });
+      if (error) return NextResponse.json({ error: error.message }, { status: 400 });
     }
     return NextResponse.json({ success: true });
   } catch (error) {
