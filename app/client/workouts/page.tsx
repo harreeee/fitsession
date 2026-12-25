@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import OwnWorkoutForm, { fromSession, newOwnWorkout, readOwnDraft, type OwnWorkout } from "@/components/workouts/OwnWorkoutForm";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -15,15 +16,17 @@ import {
   describeSets,
   isMissingWorkoutSchema,
   lastSetsByItem,
+  lastSetsByName,
   loadClientWorkouts,
   loadWorkoutSessions,
   recordedName,
+  setsByExercise,
   sortItems,
   type ClientWorkout,
   type WorkoutSession,
 } from "@/lib/workouts";
 
-// The client's own workouts: only what their PT or coach assigned to them.
+// Workouts assigned by the PT or coach, and workouts the client does alone.
 // PT workouts are read-only here (the PT records weights in the session);
 // self-training workouts can be recorded by the client.
 export default function ClientWorkoutsPage() {
@@ -38,6 +41,9 @@ export default function ClientWorkoutsPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [logging, setLogging] = useState<ClientWorkout | null>(null);
+  const [userId, setUserId] = useState("");
+  const [own, setOwn] = useState<OwnWorkout | null>(null);
+  const [hasDraft, setHasDraft] = useState(false);
 
   const load = useCallback(async (id: string) => {
     const [workoutRes, sessionRes, bookingRes] = await Promise.all([
@@ -59,7 +65,8 @@ export default function ClientWorkoutsPage() {
       setLoading(false);
       return;
     }
-    setWorkouts((workoutRes.data || []) as ClientWorkout[]);
+    const workoutRows = (workoutRes.data || []) as ClientWorkout[];
+    setWorkouts(workoutRows);
     const sessionRows = (sessionRes.data || []) as WorkoutSession[];
     setSessions(sessionRows);
     const staffIds = [
@@ -72,6 +79,7 @@ export default function ClientWorkoutsPage() {
     }
     setBookings(bookingRows.map((b) => ({ id: b.id, starts_at: b.starts_at, ends_at: b.ends_at, trainer_name: (b.trainer_id && nameMap.get(b.trainer_id)) || "" })));
     setLoading(false);
+    return workoutRows;
   }, [t]);
 
   useEffect(() => {
@@ -90,7 +98,16 @@ export default function ClientWorkoutsPage() {
         return;
       }
       setClientId(id);
-      await load(id);
+      setUserId(user.id);
+      const draft = readOwnDraft(user.id);
+      setHasDraft(Boolean(draft));
+      const assigned = await load(id);
+      if (!alive || !assigned) return;
+      // "+ Workout" on the home page: straight to writing, unless there is a plan to choose.
+      if (new URLSearchParams(window.location.search).has("new")) {
+        window.history.replaceState(null, "", window.location.pathname);
+        if (!assigned.some((w) => w.status === "active" && w.mode === "self")) setOwn(draft || newOwnWorkout());
+      }
     })();
     return () => {
       alive = false;
@@ -99,17 +116,52 @@ export default function ClientWorkoutsPage() {
 
   const lastSets = useMemo(() => lastSetsByItem(sessions), [sessions]);
   const titles = useMemo(() => new Map(workouts.map((w) => [w.id, w.title])), [workouts]);
+  const lastByName = useMemo(() => lastSetsByName(sessions), [sessions]);
+  const recent = useMemo(() => [...lastByName.values()].map(([log]) => ({ name: log.exercise_name, name_en: log.exercise_name_en })), [lastByName]);
+
+  function openOwn(workout: OwnWorkout) {
+    setMessage("");
+    setOwn(workout);
+    window.scrollTo({ top: 0 });
+  }
+  function closeOwn() {
+    setOwn(null);
+    setHasDraft(Boolean(readOwnDraft(userId)));
+  }
+  async function deleteOwn(session: WorkoutSession) {
+    if (!clientId || !window.confirm(t("own.confirmDelete", { name: session.title || "" }))) return;
+    const { error: deleteError } = await supabase.rpc("delete_own_workout", { p_session_id: session.id });
+    setMessage(deleteError ? deleteError.message : t("own.deleted"));
+    void load(clientId);
+  }
+
   const activeWorkouts = workouts.filter((w) => w.status === "active");
 
   return (
     <div>
-        <PageTitle eyebrow={t("nav.training")} title={t("workout.myWorkouts")} subtitle={t("workout.myWorkoutsHint")} />
+        <PageTitle eyebrow={t("nav.training")} title={t(own ? "own.title" : "workout.myWorkouts")} subtitle={own ? undefined : t("own.pageHint")} />
 
         {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
         {message ? <p role="status" className="mt-4 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200">{message}</p> : null}
 
         {loading ? (
           <PageSkeleton />
+        ) : own && clientId ? (
+          <OwnWorkoutForm
+            key={own.requestId}
+            userId={userId}
+            start={own}
+            lastByName={lastByName}
+            recent={recent}
+            onClose={closeOwn}
+            onSaved={(sets, sessionId, changed) => {
+              closeOwn();
+              setMessage(t(changed ? "workout.saved" : "workout.finished"));
+              window.scrollTo({ top: 0 });
+              void load(clientId);
+              if (!changed) void celebrateWorkout({ clientId, sets, sessionId, t, lang });
+            }}
+          />
         ) : logging && clientId ? (
           <div className="mt-4">
             <WorkoutLogger
@@ -126,6 +178,11 @@ export default function ClientWorkoutsPage() {
           </div>
         ) : (
           <>
+            {clientId && !error ? (
+              <button type="button" onClick={() => openOwn(readOwnDraft(userId) || newOwnWorkout())} className="mb-4 mt-4 min-h-14 w-full rounded-2xl bg-yellow-400 px-4 text-base font-black text-black">
+                {hasDraft ? t("own.continue") : `+ ${t("own.start")}`}
+              </button>
+            ) : null}
             <section className="rounded-3xl border border-white/[0.08] bg-[#0e0e0e] p-4">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-base font-semibold">{t("training.upcoming")}</h2>
@@ -155,7 +212,7 @@ export default function ClientWorkoutsPage() {
             </section>
 
             {activeWorkouts.length === 0 && !error ? (
-              <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm text-zinc-400">{t("workout.noWorkouts")}</p>
+              <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm text-zinc-400">{t("own.noPlan")}</p>
             ) : null}
             <ul className="mt-5 space-y-3">
               {activeWorkouts.map((workout) => (
@@ -205,7 +262,11 @@ export default function ClientWorkoutsPage() {
               <Link href="/client/history" className="text-sm font-semibold text-yellow-300">{t("workout.trainingHistory")} →</Link>
             </div>
             <div className="mt-3">
-              <WorkoutHistory sessions={sessions} titles={titles} names={names} />
+              <WorkoutHistory sessions={sessions} titles={titles} names={names} own={{
+                onEdit: (session) => openOwn(fromSession(session, setsByExercise(session), false)),
+                onRepeat: (session) => { if (!hasDraft || window.confirm(t("own.confirmReplace"))) openOwn(fromSession(session, setsByExercise(session), true)); },
+                onDelete: (session) => void deleteOwn(session),
+              }} />
             </div>
           </>
         )}

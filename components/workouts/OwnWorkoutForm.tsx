@@ -1,0 +1,234 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { addDays, businessDate } from "@/lib/businessTime";
+import { plain } from "@/lib/foods";
+import { useI18n } from "@/lib/i18n";
+import { torontoLocalToIso } from "@/lib/progress";
+import { supabase } from "@/lib/supabaseClient";
+import { describeSets, type SavedSet, type SetLog } from "@/lib/workouts";
+
+type Row = { kg: string; reps: string };
+type LibraryExercise = { id: string; name: string; name_en: string | null };
+export type OwnExercise = { id: string | null; name: string; name_en: string | null; rows: Row[] };
+/** `sessionId` is set when an earlier workout is being changed. */
+export type OwnWorkout = { requestId: string; sessionId: string | null; performedAt: string | null; title: string; day: string; exercises: OwnExercise[]; notes: string };
+
+const emptyRow = (): Row => ({ kg: "", reps: "" });
+export const newOwnWorkout = (exercises: OwnExercise[] = [], title = ""): OwnWorkout => ({
+  requestId: crypto.randomUUID(), sessionId: null, performedAt: null, title, day: businessDate(), exercises, notes: "",
+});
+const isEmpty = (w: OwnWorkout) => !w.title.trim() && !w.notes.trim() && !w.exercises.length;
+
+// A new workout is kept on this phone until it is saved, so a call or a closed tab loses nothing.
+const key = (userId: string) => `fxa-own-workout:${userId}`;
+export function readOwnDraft(userId: string): OwnWorkout | null {
+  try {
+    const draft = JSON.parse(window.localStorage.getItem(key(userId)) || "null") as OwnWorkout | null;
+    return draft?.requestId && Array.isArray(draft.exercises) && !isEmpty(draft) ? draft : null;
+  } catch {
+    return null;
+  }
+}
+function writeOwnDraft(userId: string, workout: OwnWorkout | null) {
+  try {
+    if (workout && !isEmpty(workout)) window.localStorage.setItem(key(userId), JSON.stringify(workout));
+    else window.localStorage.removeItem(key(userId));
+  } catch {
+    /* Private mode: the form still works while it is open. */
+  }
+}
+
+const input = "min-h-12 w-full rounded-xl border border-white/15 bg-black px-3 text-base text-white outline-none placeholder:text-zinc-500 focus:border-yellow-400";
+const sameName = (a: string, b: string) => plain(a) === plain(b);
+
+/** A workout the client did alone: any exercises, or just a note. */
+export default function OwnWorkoutForm({
+  userId,
+  start,
+  lastByName,
+  recent,
+  onSaved,
+  onClose,
+}: {
+  userId: string;
+  start: OwnWorkout;
+  lastByName: Map<string, SetLog[]>;
+  recent: { name: string; name_en: string | null }[];
+  onSaved: (sets: SavedSet[], sessionId: string | null, changed: boolean) => void;
+  onClose: () => void;
+}) {
+  const { t, lang } = useI18n();
+  const [workout, setWorkout] = useState(start);
+  const [library, setLibrary] = useState<LibraryExercise[]>([]);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const editing = Boolean(workout.sessionId);
+  const today = businessDate();
+
+  useEffect(() => {
+    let alive = true;
+    void supabase.rpc("client_exercises").then(({ data }) => { if (alive) setLibrary((data || []) as LibraryExercise[]); });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  function change(patch: Partial<OwnWorkout>) {
+    const next = { ...workout, ...patch };
+    setWorkout(next);
+    setMessage("");
+    if (!next.sessionId) writeOwnDraft(userId, next);
+  }
+  const changeRows = (index: number, rows: Row[]) => change({ exercises: workout.exercises.map((e, i) => (i === index ? { ...e, rows } : e)) });
+  const has = (name: string) => workout.exercises.some((e) => sameName(e.name, name) || sameName(e.name_en || "", name));
+
+  function add(exercise: { id?: string | null; name: string; name_en: string | null }) {
+    const known = library.find((l) => l.name === exercise.name);
+    const name = exercise.name.trim().slice(0, 120);
+    setQuery("");
+    if (!name || has(name) || workout.exercises.length >= 30) return;
+    const sets = Math.min(20, Math.max(1, lastByName.get(name)?.length || 3));
+    change({ exercises: [...workout.exercises, { id: exercise.id ?? known?.id ?? null, name, name_en: exercise.name_en, rows: Array.from({ length: sets }, emptyRow) }] });
+  }
+
+  const label = (e: { name: string; name_en: string | null }) => (lang === "en" ? e.name_en || e.name : e.name);
+  const wanted = plain(query);
+  const matches = useMemo(() => (wanted ? library.filter((e) => plain(`${e.name} ${e.name_en || ""}`).includes(wanted)).slice(0, 6) : []), [library, wanted]);
+  const exact = library.some((e) => sameName(e.name, query) || sameName(e.name_en || "", query));
+  const suggestions = recent.filter((e) => !has(e.name)).slice(0, 6);
+
+  async function save() {
+    const filled = workout.exercises.map((e) => ({ ...e, rows: e.rows.filter((r) => r.kg.trim() || r.reps.trim()) }));
+    const numbers = filled.flatMap((e) => e.rows);
+    if (numbers.some((r) => (r.kg.trim() && !(Number(r.kg) >= 0 && Number(r.kg) <= 1000)) || (r.reps.trim() && !(Number.isInteger(Number(r.reps)) && Number(r.reps) >= 0 && Number(r.reps) <= 200)))) {
+      return setMessage(t("own.badNumber"));
+    }
+    const done = filled.filter((e) => e.rows.length);
+    const skipped = filled.filter((e) => !e.rows.length);
+    if (!done.length && !workout.notes.trim()) return setMessage(t("own.nothing"));
+    if (skipped.length && !window.confirm(t("own.confirmSkipped", { names: skipped.map(label).join(", ") }))) return;
+    if (!workout.day || workout.day > today) return setMessage(t("own.badDate"));
+
+    // An unchanged day keeps its moment; today means now; an earlier day has no known hour, so noon.
+    const kept = workout.performedAt && businessDate(workout.performedAt) === workout.day ? workout.performedAt : null;
+    const at = kept || (workout.day === today ? new Date().toISOString() : torontoLocalToIso(`${workout.day}T12:00`));
+    setBusy(true);
+    setMessage("");
+    const { data, error } = await supabase.rpc("save_own_workout", {
+      p_request_id: workout.requestId,
+      p_session_id: workout.sessionId,
+      p_title: workout.title.trim() || t("own.defaultTitle"),
+      p_performed_at: at,
+      p_notes: workout.notes.trim() || null,
+      p_exercises: done.map((e) => ({ exercise_id: e.id, name: e.name, sets: e.rows.map((r) => ({ weight_kg: r.kg.trim() || null, reps: r.reps.trim() || null })) })),
+    });
+    setBusy(false);
+    if (error) return setMessage(`${t("own.notSaved")} ${error.message}`);
+    if (!editing) writeOwnDraft(userId, null);
+    onSaved(
+      done.flatMap((e) => e.rows.map((r) => ({ exercise_name: e.name, exercise_name_en: e.name_en, weight_kg: r.kg.trim() ? Number(r.kg) : null, reps: r.reps.trim() ? Number(r.reps) : null }))),
+      typeof data === "string" ? data : null,
+      editing,
+    );
+  }
+
+  function discard() {
+    if (!window.confirm(t("own.confirmDiscard"))) return;
+    writeOwnDraft(userId, null);
+    onClose();
+  }
+
+  return (
+    <section aria-label={t("own.title")}>
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm leading-6 text-zinc-300">{t("own.hint")}</p>
+        <button type="button" onClick={onClose} className="min-h-12 shrink-0 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white">{t(editing ? "workout.cancel" : "own.close")}</button>
+      </div>
+
+      <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+        <label className="min-w-0 text-sm text-zinc-300">{t("own.name")}
+          <input value={workout.title} maxLength={120} placeholder={t("own.defaultTitle")} onChange={(e) => change({ title: e.target.value })} className={`${input} mt-1`} />
+        </label>
+        <label className="text-sm text-zinc-300">{t("workout.date")}
+          <input type="date" value={workout.day} max={today} min={editing ? undefined : addDays(today, -31)} onChange={(e) => change({ day: e.target.value })} className={`${input} mt-1 [color-scheme:dark]`} />
+        </label>
+      </div>
+
+      <ol className="mt-5 space-y-3">
+        {workout.exercises.map((exercise, index) => {
+          const last = lastByName.get(exercise.name);
+          const firstKg = exercise.rows.find((r) => r.kg.trim())?.kg;
+          return (
+            <li key={`${exercise.name}-${index}`} className="rounded-3xl border border-white/10 bg-[#121212] p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h3 className="text-base font-semibold text-white">{label(exercise)}</h3>
+                  {last?.length ? <p className="mt-0.5 text-sm text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
+                </div>
+                <button type="button" aria-label={`${t("workout.remove")} ${label(exercise)}`} onClick={() => change({ exercises: workout.exercises.filter((_, i) => i !== index) })} className="-mr-2 -mt-2 flex h-12 w-12 shrink-0 items-center justify-center text-2xl text-zinc-400">×</button>
+              </div>
+              <div className="mt-2 grid grid-cols-[1.5rem_1fr_1fr] items-center gap-2 text-sm text-zinc-400">
+                <span aria-hidden="true">#</span><span>{t("workout.kg")}</span><span>{t("workout.reps")}</span>
+                {exercise.rows.map((row, i) => (
+                  <div key={i} className="contents">
+                    <span>{i + 1}</span>
+                    {(["kg", "reps"] as const).map((field) => (
+                      <input key={field} inputMode={field === "kg" ? "decimal" : "numeric"} value={row[field]} aria-label={`${label(exercise)} · ${i + 1} · ${t(`workout.${field}`)}`}
+                        placeholder={String((field === "kg" ? last?.[i]?.weight_kg : last?.[i]?.reps) ?? "")}
+                        onChange={(e) => changeRows(index, exercise.rows.map((r, n) => (n === i ? { ...r, [field]: e.target.value.replace(",", ".") } : r)))} className={input} />
+                    ))}
+                  </div>
+                ))}
+              </div>
+              <div className="mt-1 flex flex-wrap gap-x-5 text-sm font-semibold text-yellow-300">
+                {exercise.rows.length < 20 ? <button type="button" onClick={() => changeRows(index, [...exercise.rows, emptyRow()])} className="min-h-12">+ {t("draft.addSet")}</button> : null}
+                {firstKg && exercise.rows.some((r) => !r.kg.trim()) ? <button type="button" onClick={() => changeRows(index, exercise.rows.map((r) => (r.kg.trim() ? r : { ...r, kg: firstKg })))} className="min-h-12">{t("draft.copyWeight")}</button> : null}
+                {exercise.rows.length > 1 ? <button type="button" onClick={() => changeRows(index, exercise.rows.slice(0, -1))} className="min-h-12 text-zinc-300">{t("draft.removeSet")}</button> : null}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+
+      <div className="mt-3 rounded-3xl border border-white/10 bg-[#121212] p-4">
+        <label className="text-base font-semibold text-white">{t("own.addExercise")}
+          <input type="search" enterKeyHint="done" value={query} maxLength={120} placeholder={t("own.searchExercise")} onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const hit = library.find((l) => sameName(l.name, query) || sameName(l.name_en || "", query)); if (query.trim()) add(hit || { name: query, name_en: null }); } }}
+            className={`${input} mt-2 font-normal`} />
+        </label>
+        {query.trim() ? (
+          <ul className="mt-2 divide-y divide-white/10">
+            {matches.map((e) => (
+              <li key={e.id}><button type="button" disabled={has(e.name)} onClick={() => add(e)} className="flex min-h-12 w-full items-center justify-between gap-3 text-left text-base text-white disabled:text-zinc-500">{label(e)}<span className="text-sm font-semibold text-yellow-300">{has(e.name) ? t("own.added") : `+ ${t("own.add")}`}</span></button></li>
+            ))}
+            {!exact ? <li><button type="button" disabled={has(query)} onClick={() => add({ name: query, name_en: null })} className="min-h-12 w-full text-left text-base font-semibold text-yellow-300 disabled:text-zinc-500">+ {t("own.addTyped", { name: query.trim() })}</button></li> : null}
+          </ul>
+        ) : suggestions.length ? (
+          <div className="mt-3 flex flex-wrap gap-2" aria-label={t("own.recent")}>
+            {suggestions.map((e) => <button key={e.name} type="button" onClick={() => add(e)} className="min-h-12 rounded-full border border-white/20 px-4 text-sm font-semibold text-white">+ {label(e)}</button>)}
+          </div>
+        ) : null}
+      </div>
+
+      <label className="mt-5 block text-base font-semibold text-white">{t("workout.notes")}
+        <textarea value={workout.notes} maxLength={2000} rows={3} placeholder={t("own.notesHint")} onChange={(e) => change({ notes: e.target.value })} className={`${input} mt-2 py-3 font-normal leading-6`} />
+      </label>
+
+      {message ? <p role="alert" className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-100">{message}</p> : null}
+      <button type="button" disabled={busy} onClick={save} className="mt-4 min-h-14 w-full rounded-2xl bg-yellow-400 text-base font-black text-black disabled:opacity-50">{t(busy ? "workout.saving" : editing ? "own.saveChanges" : "workout.finish")}</button>
+      {!editing && !isEmpty(workout) ? <button type="button" onClick={discard} className="mt-2 min-h-12 w-full text-sm font-semibold text-rose-200">{t("draft.discard")}</button> : null}
+    </section>
+  );
+}
+
+/** Turns a recorded own workout back into the form, with its numbers or as a fresh copy. */
+export function fromSession(session: { id: string; title: string | null; notes: string | null; performed_at: string; workout_set_logs: SetLog[] }, sets: Map<string, SetLog[]>, copy: boolean): OwnWorkout {
+  const exercises = [...sets.values()].map((logs) => ({
+    id: null, name: logs[0].exercise_name, name_en: logs[0].exercise_name_en,
+    rows: logs.map((l) => (copy ? emptyRow() : { kg: l.weight_kg === null ? "" : String(Number(l.weight_kg)), reps: l.reps === null ? "" : String(l.reps) })),
+  }));
+  if (copy) return newOwnWorkout(exercises, session.title || "");
+  return { requestId: crypto.randomUUID(), sessionId: session.id, performedAt: session.performed_at, title: session.title || "", day: businessDate(session.performed_at), exercises, notes: session.notes || "" };
+}
