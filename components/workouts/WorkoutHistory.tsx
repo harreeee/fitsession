@@ -1,17 +1,20 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n";
-import { describeSets, recordedName, type SetLog, type WorkoutSession } from "@/lib/workouts";
+import { describeSets, recordedName, setsByExercise, type WorkoutSession } from "@/lib/workouts";
 
 /** Recorded workouts, newest first, with the sets grouped by exercise. */
 export default function WorkoutHistory({
   sessions,
   titles,
   names,
+  own,
 }: {
   sessions: WorkoutSession[];
   titles: Map<string, string>;
   names?: Map<string, string>;
+  /** For the client: change, repeat or remove a workout they recorded themselves. */
+  own?: { onEdit: (session: WorkoutSession) => void; onRepeat: (session: WorkoutSession) => void; onDelete: (session: WorkoutSession) => void };
 }) {
   const { t, lang, date: formatDay, time: formatClock } = useI18n();
 
@@ -22,32 +25,36 @@ export default function WorkoutHistory({
   return (
     <ul className="space-y-2">
       {sessions.map((session) => {
-        const groups = new Map<string, SetLog[]>();
-        for (const log of [...(session.workout_set_logs || [])].sort((a, b) => a.set_no - b.set_no)) {
-          const name = recordedName(log, lang);
-          groups.set(name, [...(groups.get(name) || []), log]);
-        }
+        const groups = setsByExercise(session);
+        const alone = !session.client_workout_id;
         const recorder = session.logged_by ? names?.get(session.logged_by) : undefined;
         return (
           <li key={session.id} className="rounded-2xl border border-white/[0.08] bg-black/30 p-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <p className="font-semibold text-white">{titles.get(session.client_workout_id) || "—"}</p>
+              <p className="font-semibold text-white">{session.client_workout_id ? titles.get(session.client_workout_id) || "—" : session.title}</p>
               <p className="text-xs text-zinc-400">
-                {formatDay(session.performed_at, { weekday: "short", day: "numeric", month: "short" })} · {formatClock(session.performed_at)}
+                {formatDay(session.performed_at, { weekday: "short", day: "numeric", month: "short" })} {alone ? "" : ` · ${formatClock(session.performed_at)}`}
               </p>
             </div>
             <p className="text-[11px] text-zinc-500">
-              {session.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
+              {alone ? t("own.label") : session.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
               {recorder ? ` · ${t("workout.by", { name: recorder })}` : ""}
             </p>
             <ul className="mt-2 space-y-1 text-sm text-zinc-300">
               {[...groups.entries()].map(([name, logs]) => (
                 <li key={name}>
-                  <span className="text-zinc-100">{name}</span>: {describeSets(logs, t("workout.kg"))}
+                  <span className="text-zinc-100">{recordedName(logs[0], lang)}</span>: {describeSets(logs, t("workout.kg"))}
                 </li>
               ))}
             </ul>
-            {session.notes ? <p className="mt-2 text-xs text-zinc-400">{session.notes}</p> : null}
+            {session.notes ? <p className={`mt-2 whitespace-pre-line ${alone ? "text-sm text-zinc-300" : "text-xs text-zinc-400"}`}>{session.notes}</p> : null}
+            {own && alone ? (
+              <div className="mt-1 flex gap-x-6 text-sm font-semibold">
+                <button type="button" onClick={() => own.onEdit(session)} className="min-h-12 text-yellow-300">{t("workout.edit")}</button>
+                {groups.size ? <button type="button" onClick={() => own.onRepeat(session)} className="min-h-12 text-yellow-300">{t("own.repeat")}</button> : null}
+                <button type="button" onClick={() => own.onDelete(session)} className="ml-auto min-h-12 text-rose-200">{t("workout.remove")}</button>
+              </div>
+            ) : null}
           </li>
         );
       })}

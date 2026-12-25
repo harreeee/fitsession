@@ -859,7 +859,7 @@ function ClientPortal() {
               {([
                 ["/client/nutrition", "home.logMeal"],
                 ["/client/progress", "home.logWeight"],
-                ["/client/workouts", "home.logWorkout"],
+                ["/client/workouts?new=1", "home.logWorkout"],
               ] as const).map(([href, label]) => (
                 <Link key={href} href={href} prefetch className="flex min-h-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-2 text-center text-xs font-bold text-white active:scale-[0.98]">
                   + {t(label)}

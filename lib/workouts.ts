@@ -63,6 +63,7 @@ export type ClientWorkout = {
 
 export type SetLog = {
   id: string;
+  created_at: string;
   item_id: string | null;
   exercise_name: string;
   exercise_name_en: string | null;
@@ -73,7 +74,9 @@ export type SetLog = {
 
 export type WorkoutSession = {
   id: string;
-  client_workout_id: string;
+  /** Null for a workout the client did alone, which has its own title. */
+  client_workout_id: string | null;
+  title: string | null;
   mode: WorkoutMode;
   performed_at: string;
   logged_by: string | null;
@@ -111,7 +114,7 @@ export async function loadClientWorkouts(clientId: string) {
 export async function loadWorkoutSessions(clientId: string, limit = 20) {
   return supabase
     .from("workout_sessions")
-    .select("id, client_workout_id, mode, performed_at, logged_by, notes, workout_set_logs(id, item_id, exercise_name, exercise_name_en, set_no, weight_kg, reps)")
+    .select("*, workout_set_logs(id, created_at, item_id, exercise_name, exercise_name_en, set_no, weight_kg, reps)")
     .eq("client_id", clientId)
     .order("performed_at", { ascending: false })
     .limit(limit);
@@ -172,5 +175,20 @@ export function lastSetsByItem(sessions: WorkoutSession[]) {
 }
 
 export function describeSets(logs: SetLog[], kg: string) {
-  return logs.map((log) => `${log.weight_kg ?? "–"}${kg}×${log.reps ?? "–"}`).join(", ");
+  return logs.map((log) => (log.weight_kg === null ? `×${log.reps ?? "–"}` : `${log.weight_kg}${kg}×${log.reps ?? "–"}`)).join(", ");
+}
+
+/** The sets of one session by exercise, in the order they were done. */
+export function setsByExercise(session: Pick<WorkoutSession, "workout_set_logs">) {
+  const groups = new Map<string, SetLog[]>();
+  const logs = [...(session.workout_set_logs || [])].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.set_no - b.set_no);
+  for (const log of logs) groups.set(log.exercise_name, [...(groups.get(log.exercise_name) || []), log]);
+  return groups;
+}
+
+/** The latest sets of each exercise in any session, newest session first. */
+export function lastSetsByName(sessions: WorkoutSession[]) {
+  const result = new Map<string, SetLog[]>();
+  for (const session of sessions) for (const [name, logs] of setsByExercise(session)) if (!result.has(name)) result.set(name, logs);
+  return result;
 }
