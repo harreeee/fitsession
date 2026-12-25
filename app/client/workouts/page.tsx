@@ -7,6 +7,7 @@ import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
 import { supabase } from "@/lib/supabaseClient";
+import { fetchStaffNames } from "@/lib/staffNames";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -15,6 +16,7 @@ import {
   lastSetsByItem,
   loadClientWorkouts,
   loadWorkoutSessions,
+  recordedName,
   sortItems,
   type ClientWorkout,
   type WorkoutSession,
@@ -25,7 +27,7 @@ import {
 // self-training workouts can be recorded by the client.
 export default function ClientWorkoutsPage() {
   const router = useRouter();
-  const { t, date: formatDay, time: formatClock } = useI18n();
+  const { t, lang, date: formatDay, time: formatClock } = useI18n();
   const [bookings, setBookings] = useState<{ id: string; starts_at: string; ends_at: string; trainer_name: string }[]>([]);
   const [clientId, setClientId] = useState<string | null>(null);
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
@@ -64,8 +66,7 @@ export default function ClientWorkoutsPage() {
     ];
     let nameMap = new Map<string, string>();
     if (staffIds.length) {
-      const { data } = await supabase.from("profiles").select("id, full_name").in("id", staffIds);
-      nameMap = new Map(((data || []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name || ""]));
+      nameMap = await fetchStaffNames(staffIds);
       setNames(nameMap);
     }
     setBookings(bookingRows.map((b) => ({ id: b.id, starts_at: b.starts_at, ends_at: b.ends_at, trainer_name: (b.trainer_id && nameMap.get(b.trainer_id)) || "" })));
@@ -170,7 +171,7 @@ export default function ClientWorkoutsPage() {
                       return (
                         <li key={item.id} className="rounded-2xl bg-black/40 p-3">
                           <div className="flex items-start justify-between gap-2">
-                            <p className="font-medium text-white">{item.exercise_name}</p>
+                            <p className="font-medium text-white">{recordedName(item, lang)}</p>
                             {item.video_url ? (
                               <a href={item.video_url} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-semibold text-yellow-300 underline">{t("workout.watch")}</a>
                             ) : null}

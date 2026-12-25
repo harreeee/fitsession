@@ -7,19 +7,22 @@ import TrainerNav from "@/components/TrainerNav";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
+import { fetchMyClients, type MyClient } from "@/lib/staffNames";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import { addDays, businessDate, torontoInstant } from "@/lib/businessTime";
+import { loadOpenDraftIds } from "@/lib/workoutDraft";
 import {
   isMissingWorkoutSchema,
   lastSetsByItem,
   loadClientWorkouts,
   loadWorkoutSessions,
+  recordedName,
   sortItems,
   type ClientWorkout,
   type WorkoutSession,
 } from "@/lib/workouts";
 
-type ClientRow = { id: string; full_name: string; assigned_trainer_id: string | null; assigned_nutrition_coach_id: string | null };
+type ClientRow = MyClient;
 type Step = "client" | "workout" | "log" | "done";
 
 const input = "min-h-12 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
@@ -28,7 +31,7 @@ const input = "min-h-12 w-full rounded-xl border border-white/10 bg-black px-3 t
 // PT records the weights -> PT scans the client's QR on the scanner.
 export default function StartSessionPage() {
   const access = useCoachingAccess();
-  const { t, time: formatClock } = useI18n();
+  const { t, lang, time: formatClock } = useI18n();
   const [step, setStep] = useState<Step>("client");
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [booked, setBooked] = useState<{ client_id: string; starts_at: string }[]>([]);
@@ -41,13 +44,15 @@ export default function StartSessionPage() {
   const [workout, setWorkout] = useState<ClientWorkout | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [openDrafts, setOpenDrafts] = useState<Set<string>>(new Set());
 
   const chooseClient = useCallback(async (picked: ClientRow) => {
     setClient(picked);
     setWorkout(null);
     setError("");
     setBusy(true);
-    const [workoutRes, sessionRes] = await Promise.all([loadClientWorkouts(picked.id), loadWorkoutSessions(picked.id, 20)]);
+    const [workoutRes, sessionRes, drafts] = await Promise.all([loadClientWorkouts(picked.id), loadWorkoutSessions(picked.id, 20), loadOpenDraftIds()]);
+    setOpenDrafts(drafts);
     setBusy(false);
     const failure = workoutRes.error || sessionRes.error;
     if (failure) {
@@ -64,7 +69,7 @@ export default function StartSessionPage() {
     if (!access.ready || !access.userId) return;
     const today = businessDate();
     void Promise.all([
-      supabase.from("clients").select("id, full_name, assigned_trainer_id, assigned_nutrition_coach_id").eq("status", "active").order("full_name"),
+      fetchMyClients(),
       supabase
         .from("bookings")
         .select("client_id, starts_at")
@@ -93,7 +98,7 @@ export default function StartSessionPage() {
     const { data, error: rpcError } = await supabase.rpc("assign_workout_template", { p_client_id: client.id, p_template_id: templateId, p_mode: "pt", p_title: null });
     if (rpcError) {
       setBusy(false);
-      setError(rpcError.message);
+      setError(/not assigned/.test(rpcError.message) ? t("session.notAssigned") : rpcError.message);
       return;
     }
     const { data: rows } = await loadClientWorkouts(client.id);
@@ -111,7 +116,8 @@ export default function StartSessionPage() {
   const query = search.trim().toLowerCase();
   const bookedIds = new Map(booked.map((b) => [b.client_id, b.starts_at]));
   const todayClients = clients.filter((c) => bookedIds.has(c.id));
-  const mine = clients.filter((c) => !bookedIds.has(c.id) && (c.assigned_trainer_id === access.userId || c.assigned_nutrition_coach_id === access.userId));
+  const isManagement = access.role === "admin" || access.role === "manager";
+  const mine = isManagement ? [] : clients.filter((c) => !bookedIds.has(c.id));
   const matches = query ? clients.filter((c) => c.full_name.toLowerCase().includes(query)).slice(0, 30) : [];
 
   const steps: { id: Step; label: string }[] = [
@@ -128,6 +134,7 @@ export default function StartSessionPage() {
       <li key={row.id}>
         <button type="button" onClick={() => chooseClient(row)} disabled={busy} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] px-4 text-left disabled:opacity-50">
           <span className="font-semibold text-white">{row.full_name}</span>
+          {row.relation === "substitute" ? <span className="text-xs font-semibold text-sky-300">{t("session.covering")}</span> : null}
           {startsAt ? <span className="text-sm text-yellow-300">{formatClock(startsAt)}</span> : null}
         </button>
       </li>
@@ -184,6 +191,7 @@ export default function StartSessionPage() {
                     <ul className="space-y-2">{[...todayClients].sort((a, b) => (bookedIds.get(a.id) || "").localeCompare(bookedIds.get(b.id) || "")).map(clientButton)}</ul>
                   </div>
                 ) : null}
+                {!mine.length && !todayClients.length ? <p className="text-sm text-zinc-400">{t(isManagement ? "session.searchHint" : "session.noClients")}</p> : null}
                 {mine.length ? (
                   <div>
                     <h2 className="mb-2 text-sm font-semibold text-zinc-400">{t("session.myClients")}</h2>
@@ -208,32 +216,36 @@ export default function StartSessionPage() {
                           {w.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-zinc-400">{sortItems(w.client_workout_items).map((i) => i.exercise_name).join(" · ")}</p>
+                      {openDrafts.has(w.id) ? <p className="mt-1 text-xs font-semibold text-yellow-300">{t("draft.continue")}</p> : null}
+                      <p className="mt-1 text-xs text-zinc-400">{sortItems(w.client_workout_items).map((i) => recordedName(i, lang)).join(" · ")}</p>
                     </button>
                   </li>
                 ))}
               </ul>
+            ) : null}
+              {client.relation === "assigned" ? (
+<div className="rounded-2xl border border-white/10 bg-[#111] p-4">
+              <p className="text-sm text-zinc-300">{t(workouts.length ? "session.otherTemplate" : "session.noWorkout")}</p>
+              <select aria-label={t("workout.assignFrom")} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${input} mt-3`}>
+                <option value="">{t("workout.assignFrom")}…</option>
+                {templates.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>{tpl.title}</option>
+                ))}
+              </select>
+              <button type="button" onClick={assignAndStart} disabled={!templateId || busy} className="mt-3 min-h-12 w-full rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-40">
+                {t("session.assignAndStart")}
+              </button>
+            </div>
             ) : (
-              <div className="rounded-2xl border border-white/10 bg-[#111] p-4">
-                <p className="text-sm text-zinc-300">{t("session.noWorkout")}</p>
-                <select aria-label={t("workout.assignFrom")} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${input} mt-3`}>
-                  <option value="">{t("workout.assignFrom")}…</option>
-                  {templates.map((tpl) => (
-                    <option key={tpl.id} value={tpl.id}>{tpl.title}</option>
-                  ))}
-                </select>
-                <button type="button" onClick={assignAndStart} disabled={!templateId || busy} className="mt-3 min-h-12 w-full rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-40">
-                  {t("session.assignAndStart")}
-                </button>
-              </div>
+              <p className="rounded-2xl border border-sky-300/20 bg-sky-300/[0.06] p-4 text-sm text-sky-100">{t(workouts.length ? "session.coveringHint" : "session.coveringNoWorkout")}</p>
             )}
-            <Link href={`/coaching/clients/${client.id}`} className="block text-center text-sm text-zinc-400 underline">{t("session.editWorkouts")}</Link>
+            {client.relation === "assigned" ? <Link href={`/coaching/clients/${client.id}`} className="block text-center text-sm text-zinc-400 underline">{t("session.editWorkouts")}</Link> : null}
           </section>
         ) : null}
 
         {step === "log" && workout ? (
           <div className="mt-4">
-            <WorkoutLogger workout={workout} lastSets={lastSets} onCancel={() => setStep("workout")} onSaved={() => setStep("done")} />
+            <WorkoutLogger workout={workout} lastSets={lastSets} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={() => setStep("done")} />
           </div>
         ) : null}
 

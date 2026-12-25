@@ -6,11 +6,12 @@ import { useSearchParams } from "next/navigation";
 import TrainerNav from "@/components/TrainerNav";
 import MealCard from "@/components/meals/MealCard";
 import { PageSkeleton } from "@/components/ui/PageTitle";
+import { fetchMyClients } from "@/lib/staffNames";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import { addDays } from "@/lib/businessTime";
-import { dayRange, isMissingNutritionSchema, MEAL_SELECT, signedPhotoUrls, today, type Meal, type ReviewStatus } from "@/lib/meals";
+import { dayRange, isMealChanged, isMissingNutritionSchema, MEAL_SELECT, reviewMeal, signedPhotoUrls, today, type Meal } from "@/lib/meals";
 
 type Row = Meal & { clients: { full_name: string } | null };
 const FILTERS = ["pending", "needs_changes", "reviewed"] as const;
@@ -23,8 +24,8 @@ export default function MealReviewPage() {
   );
 }
 
-// Review queue for PTs, nutrition coaches and admins. Row-level security limits the list
-// to clients the staff member coaches; managers read only.
+// Review queue. Coaches see the queue of their own clients here and any single client through
+// ?client=; only the assigned nutrition coach or an admin can review.
 function MealReview() {
   const access = useCoachingAccess();
   const { t, date } = useI18n();
@@ -33,6 +34,7 @@ function MealReview() {
   const [rows, setRows] = useState<Row[]>([]);
   const [photos, setPhotos] = useState<Map<string, string>>(new Map());
   const [feedback, setFeedback] = useState<Record<string, string>>({});
+  const [mine, setMine] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -45,7 +47,11 @@ function MealReview() {
       .gte("eaten_at", dayRange(addDays(today(), -30)).from)
       .order("eaten_at", { ascending: filter !== "reviewed" })
       .limit(60);
+    const isCoach = access.role === "trainer" || access.role === "nutrition_coach";
+    const assigned = isCoach ? (await fetchMyClients()).data.filter((c) => c.relation === "assigned").map((c) => c.id) : [];
+    setMine(assigned);
     if (clientFilter) query = query.eq("client_id", clientFilter);
+    else if (isCoach) query = query.in("client_id", assigned);
     const { data, error: loadError } = await query;
     if (loadError) {
       setError(isMissingNutritionSchema(loadError) ? t("meal.migrationMissing") : loadError.message);
@@ -56,26 +62,31 @@ function MealReview() {
     setRows(list);
     setFeedback(Object.fromEntries(list.map((m) => [m.id, m.coach_feedback || ""])));
     setPhotos(await signedPhotoUrls(list.flatMap((m) => (m.photo_path ? [m.photo_path] : []))));
-  }, [filter, clientFilter, t]);
+  }, [filter, clientFilter, t, access.role]);
 
   useEffect(() => {
     if (!access.ready) return;
     void Promise.resolve().then(load);
   }, [access.ready, load]);
 
-  async function review(meal: Row, status: ReviewStatus) {
+  async function review(meal: Row, status: "reviewed" | "needs_changes") {
     const text = (feedback[meal.id] || "").trim();
     if (status === "needs_changes" && !text) return setMessage(t("meal.feedbackRequired"));
     setBusy(meal.id);
-    const { error: updateError } = await supabase.from("meals").update({ review_status: status, coach_feedback: text || null }).eq("id", meal.id);
+    const { error: reviewError } = await reviewMeal(meal, status, text);
     setBusy(null);
-    if (updateError) return setMessage(updateError.message);
+    if (reviewError) {
+      setMessage(isMealChanged(reviewError) ? t("meal.reviewStale", { name: meal.clients?.full_name || "" }) : reviewError.message);
+      if (isMealChanged(reviewError)) void load();
+      return;
+    }
     setMessage(t("meal.reviewSaved", { name: meal.clients?.full_name || "" }));
     void load();
   }
 
   if (!access.ready) return <PageSkeleton />;
-  const readOnly = access.role === "manager";
+  // Official nutrition reviews belong to the nutrition coach; PTs and managers read.
+  const readOnly = access.role !== "admin" && access.role !== "nutrition_coach";
   const adminSide = access.role === "admin" || access.role === "manager";
 
   return (
@@ -83,7 +94,7 @@ function MealReview() {
       <div className="mx-auto max-w-3xl">
         {adminSide ? <Link href="/admin" className="mb-4 inline-block text-sm font-semibold text-yellow-300">← Admin</Link> : <TrainerNav active="Meals" />}
         <h1 className="text-3xl font-black">{t("meal.reviewTitle")}</h1>
-        <p className="mt-1 text-sm text-zinc-400">{t("meal.reviewHint")}</p>
+        <p className="mt-1 text-sm text-zinc-400">{t(readOnly ? "meal.readOnlyHint" : "meal.reviewHint")}</p>
         {clientFilter && rows[0]?.clients ? (
           <p className="mt-2 text-sm text-yellow-200">
             {rows[0].clients.full_name} · <Link href="/coaching/meals" className="underline">{t("meal.allClients")}</Link>
@@ -113,7 +124,7 @@ function MealReview() {
                 meal={meal}
                 photoUrl={meal.photo_path ? photos.get(meal.photo_path) : null}
                 actions={
-                  readOnly ? null : (
+                  readOnly || (access.role !== "admin" && !mine.includes(meal.client_id)) ? null : (
                     <div className="w-full space-y-2">
                       <label className="block text-xs text-zinc-400">
                         {t("meal.feedback")}

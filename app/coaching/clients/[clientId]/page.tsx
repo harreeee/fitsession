@@ -7,13 +7,17 @@ import TrainerNav from "@/components/TrainerNav";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import { supabase } from "@/lib/supabaseClient";
+import { fetchClientNames, fetchMyClients, fetchStaffNames } from "@/lib/staffNames";
 import { useI18n } from "@/lib/i18n";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import {
   isMissingWorkoutSchema,
+  isWorkoutChanged,
   lastSetsByItem,
+  libraryName,
   loadClientWorkouts,
   loadWorkoutSessions,
+  recordedName,
   sortItems,
   type ClientWorkout,
   type ClientWorkoutItem,
@@ -29,10 +33,11 @@ const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 t
 // record a session with weights, and see what was lifted before.
 export default function ClientWorkoutsPage() {
   const access = useCoachingAccess();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const params = useParams<{ clientId: string }>();
   const clientId = params.clientId;
   const [clientName, setClientName] = useState("");
+  const [relation, setRelation] = useState<"assigned" | "substitute" | "none">("none");
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [templates, setTemplates] = useState<{ id: string; title: string }[]>([]);
@@ -40,25 +45,27 @@ export default function ClientWorkoutsPage() {
   const [staffNames, setStaffNames] = useState<Map<string, string>>(new Map());
   const [assign, setAssign] = useState<{ templateId: string; mode: WorkoutMode; title: string }>({ templateId: "", mode: "pt", title: "" });
   const [logging, setLogging] = useState<ClientWorkout | null>(null);
-  const [editing, setEditing] = useState<{ workoutId: string; items: EditItem[] } | null>(null);
+  const [editing, setEditing] = useState<{ workoutId: string; updatedAt: string; items: EditItem[] } | null>(null);
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
     const [clientRes, workoutRes, sessionRes, templateRes, exerciseRes] = await Promise.all([
-      supabase.from("clients").select("full_name").eq("id", clientId).maybeSingle(),
+      Promise.all([fetchMyClients(), fetchClientNames([clientId])]),
       loadClientWorkouts(clientId),
       loadWorkoutSessions(clientId, 30),
       supabase.from("workout_templates").select("id, title").eq("is_active", true).order("title"),
-      supabase.from("workout_exercises").select("id, name, name_en, category, equipment, video_url, is_active").eq("is_active", true).order("name"),
+      supabase.from("workout_exercises").select("id, name, name_en, category, equipment, video_url, is_active").order("name"),
     ]);
     const failure = workoutRes.error || sessionRes.error || templateRes.error;
     if (failure) {
       setError(isMissingWorkoutSchema(failure) ? t("workout.migrationMissing") : failure.message);
       return;
     }
-    setClientName((clientRes.data as { full_name: string } | null)?.full_name || "");
+    const [mine, names] = clientRes;
+    setClientName(names.get(clientId) || "");
+    setRelation(mine.data.find((c) => c.id === clientId)?.relation || (access.role === "admin" || access.role === "manager" ? "assigned" : "none"));
     const loaded = (workoutRes.data || []) as ClientWorkout[];
     setWorkouts(loaded);
     // Opened from the scanner with ?log=1: go straight to recording when there is one PT workout.
@@ -74,10 +81,9 @@ export default function ClientWorkoutsPage() {
     setExercises((exerciseRes.data || []) as Exercise[]);
     const staffIds = [...new Set(sessionRows.map((s) => s.logged_by).filter((id): id is string => Boolean(id)))];
     if (staffIds.length) {
-      const { data } = await supabase.from("profiles").select("id, full_name").in("id", staffIds);
-      setStaffNames(new Map(((data || []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name || ""])));
+      setStaffNames(await fetchStaffNames(staffIds));
     }
-  }, [clientId, t]);
+  }, [clientId, t, access.role]);
 
   useEffect(() => {
     if (!access.ready) return;
@@ -86,6 +92,7 @@ export default function ClientWorkoutsPage() {
 
   const lastSets = useMemo(() => lastSetsByItem(sessions), [sessions]);
   const titles = useMemo(() => new Map(workouts.map((w) => [w.id, w.title])), [workouts]);
+  const canEdit = relation === "assigned" && access.role !== "manager";
   const active = workouts.filter((w) => w.status === "active");
   const archived = workouts.filter((w) => w.status === "archived");
 
@@ -99,7 +106,7 @@ export default function ClientWorkoutsPage() {
       p_title: assign.title.trim() || null,
     });
     setBusy(false);
-    if (rpcError) return setMessage(rpcError.message);
+    if (rpcError) return setMessage(/not assigned/.test(rpcError.message) ? t("session.notAssigned") : rpcError.message);
     setAssign({ templateId: "", mode: "pt", title: "" });
     setMessage(t("workout.saved"));
     void load();
@@ -121,10 +128,12 @@ export default function ClientWorkoutsPage() {
     setMessage("");
     setEditing({
       workoutId: workout.id,
+      updatedAt: workout.updated_at,
       items: sortItems(workout.client_workout_items).map((item) => ({
         id: item.id,
         exercise_id: item.exercise_id,
         exercise_name: item.exercise_name,
+        exercise_name_en: item.exercise_name_en,
         video_url: item.video_url,
         sets: item.sets,
         reps: item.reps,
@@ -139,37 +148,30 @@ export default function ClientWorkoutsPage() {
     setEditing((current) => current && { ...current, items: current.items.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
   }
 
-  // Saves the client's copy: existing rows are updated (keeps weight history linked),
-  // removed rows are deleted, new rows are inserted.
+  // Saves the client's copy in one transaction. Existing rows keep their id, so the
+  // weight history stays linked.
   async function saveEdit() {
     if (!editing) return;
     if (editing.items.length === 0 || editing.items.some((item) => !item.exercise_name.trim())) return setMessage(t("workout.needItems"));
+    if (editing.items.some((item) => (item.rest_seconds ?? 0) > 900)) return setMessage(t("workout.restMax"));
     setBusy(true);
-    const original = workouts.find((w) => w.id === editing.workoutId)?.client_workout_items || [];
-    const keptIds = new Set(editing.items.map((item) => item.id).filter(Boolean));
-    const removed = original.filter((item) => !keptIds.has(item.id)).map((item) => item.id);
-    if (removed.length) {
-      const { error: deleteError } = await supabase.from("client_workout_items").delete().in("id", removed);
-      if (deleteError) return done(deleteError.message);
-    }
-    for (const [position, item] of editing.items.entries()) {
-      const row = {
-        position,
+    const { error: saveError } = await supabase.rpc("save_client_workout_items", {
+      p_workout_id: editing.workoutId,
+      p_expected_updated_at: editing.updatedAt,
+      p_items: editing.items.map((item) => ({
+        id: item.id ?? null,
         exercise_id: item.exercise_id,
         exercise_name: item.exercise_name.trim(),
+        exercise_name_en: item.exercise_name_en,
         video_url: item.video_url,
         sets: Math.min(20, Math.max(1, Number(item.sets) || 1)),
-        reps: String(item.reps || "10").slice(0, 20),
+        reps: String(item.reps || "10").trim().slice(0, 20) || "10",
         rest_seconds: item.rest_seconds,
         target_kg: item.target_kg,
         notes: item.notes?.trim() || null,
-      };
-      const result = item.id
-        ? await supabase.from("client_workout_items").update(row).eq("id", item.id)
-        : await supabase.from("client_workout_items").insert({ ...row, client_workout_id: editing.workoutId });
-      if (result.error) return done(result.error.message);
-    }
-    await supabase.from("client_workouts").update({ updated_at: new Date().toISOString() }).eq("id", editing.workoutId);
+      })),
+    });
+    if (saveError) return done(isWorkoutChanged(saveError) ? t("workout.changedElsewhere") : saveError.message);
     done(t("workout.saved"), true);
   }
 
@@ -203,6 +205,9 @@ export default function ClientWorkoutsPage() {
         {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
         {message ? <p role="status" className="mt-4 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}
 
+        {relation === "substitute" ? <p className="mt-4 rounded-2xl border border-sky-300/20 bg-sky-300/[0.06] p-4 text-sm text-sky-100">{t("session.coveringHint")}</p> : null}
+        {relation === "none" && !error ? <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-zinc-300">{t("session.notAssigned")}</p> : null}
+
         {logging ? (
           <div className="mt-4">
             <WorkoutLogger
@@ -226,13 +231,13 @@ export default function ClientWorkoutsPage() {
                     value={item.exercise_id || ""}
                     onChange={(e) => {
                       const exercise = exercises.find((x) => x.id === e.target.value);
-                      patchItem(index, { exercise_id: exercise?.id || null, exercise_name: exercise?.name || item.exercise_name, video_url: exercise?.video_url ?? item.video_url });
+                      patchItem(index, { exercise_id: exercise?.id || null, exercise_name: exercise?.name || item.exercise_name, exercise_name_en: exercise ? exercise.name_en : item.exercise_name_en, video_url: exercise ? exercise.video_url : item.video_url });
                     }}
                     className={input}
                   >
-                    {!item.exercise_id ? <option value="">{item.exercise_name || `${t("workout.exercise")}…`}</option> : null}
-                    {exercises.map((exercise) => (
-                      <option key={exercise.id} value={exercise.id}>{exercise.name}</option>
+                    {!item.exercise_id ? <option value="">{recordedName(item, lang) || `${t("workout.exercise")}…`}</option> : null}
+                    {exercises.filter((exercise) => exercise.is_active || exercise.id === item.exercise_id).map((exercise) => (
+                      <option key={exercise.id} value={exercise.id}>{exercise.id === item.exercise_id ? recordedName(item, lang) : libraryName(exercise, lang)}{exercise.is_active ? "" : ` (${t("workout.hiddenExercise")})`}</option>
                     ))}
                   </select>
                   <div className="mt-2 grid grid-cols-4 gap-2">
@@ -246,7 +251,7 @@ export default function ClientWorkoutsPage() {
                 </li>
               ))}
             </ol>
-            <button type="button" onClick={() => setEditing({ ...editing, items: [...editing.items, { exercise_id: null, exercise_name: "", video_url: null, sets: 3, reps: "10", rest_seconds: 60, target_kg: null, notes: null }] })} className="mt-3 min-h-11 rounded-xl border border-dashed border-yellow-400/40 px-4 text-sm font-semibold text-yellow-300">
+            <button type="button" onClick={() => setEditing({ ...editing, items: [...editing.items, { exercise_id: null, exercise_name: "", exercise_name_en: null, video_url: null, sets: 3, reps: "10", rest_seconds: 60, target_kg: null, notes: null }] })} className="mt-3 min-h-11 rounded-xl border border-dashed border-yellow-400/40 px-4 text-sm font-semibold text-yellow-300">
               {t("workout.addExercise")}
             </button>
             <div className="mt-4 flex gap-2">
@@ -256,7 +261,7 @@ export default function ClientWorkoutsPage() {
           </section>
         ) : (
           <>
-            <section className="mt-4 rounded-3xl border border-white/10 bg-[#111] p-4">
+            {canEdit ? <section className="mt-4 rounded-3xl border border-white/10 bg-[#111] p-4">
               <h2 className="font-semibold">{t("workout.assign")}</h2>
               <div className="mt-3 grid gap-2">
                 <select aria-label={t("workout.assignFrom")} value={assign.templateId} onChange={(e) => setAssign({ ...assign, templateId: e.target.value })} className={input}>
@@ -279,7 +284,7 @@ export default function ClientWorkoutsPage() {
                   <Link href="/coaching/library" className="text-sm text-yellow-300 underline">{t("workout.newTemplate")}</Link>
                 ) : null}
               </div>
-            </section>
+            </section> : null}
 
             <section className="mt-4">
               <h2 className="mb-2 font-semibold">{t("workout.active")}</h2>
@@ -294,22 +299,24 @@ export default function ClientWorkoutsPage() {
                           {workout.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
                         </span>
                       </div>
-                      <button type="button" onClick={() => setMode(workout, workout.mode === "pt" ? "self" : "pt")} className="text-xs text-zinc-400 underline">
+                      {canEdit ? <button type="button" onClick={() => setMode(workout, workout.mode === "pt" ? "self" : "pt")} className="text-xs text-zinc-400 underline">
                         {workout.mode === "pt" ? t("workout.modeSelf") : t("workout.modePt")}
-                      </button>
+                      </button> : null}
                     </div>
                     <ol className="mt-3 space-y-1 text-sm text-zinc-300">
                       {sortItems(workout.client_workout_items).map((item) => (
                         <li key={item.id}>
-                          {item.exercise_name} · {item.sets}×{item.reps}
+                          {recordedName(item, lang)} · {item.sets}×{item.reps}
                           {item.target_kg !== null ? ` · ${item.target_kg} ${t("workout.kg")}` : ""}
                         </li>
                       ))}
                     </ol>
                     <div className="mt-3 grid grid-cols-3 gap-2">
-                      <button type="button" onClick={() => { setMessage(""); setLogging(workout); }} className="min-h-11 rounded-xl bg-yellow-400 text-sm font-bold text-black">{t("workout.start")}</button>
+                      {access.role === "manager" || relation === "none" ? null : <button type="button" onClick={() => { setMessage(""); setLogging(workout); }} className="min-h-11 rounded-xl bg-yellow-400 text-sm font-bold text-black">{t("workout.start")}</button>}
+                      {canEdit ? <>
                       <button type="button" onClick={() => startEdit(workout)} className="min-h-11 rounded-xl border border-white/15 text-sm text-white">{t("workout.edit")}</button>
                       <button type="button" onClick={() => setStatus(workout, "archived")} className="min-h-11 rounded-xl border border-white/10 text-sm text-zinc-400">{t("workout.archive")}</button>
+                      </> : null}
                     </div>
                   </li>
                 ))}
@@ -321,7 +328,7 @@ export default function ClientWorkoutsPage() {
                     {archived.map((workout) => (
                       <li key={workout.id} className="flex items-center justify-between gap-2">
                         <span>{workout.title}</span>
-                        <button type="button" onClick={() => setStatus(workout, "active")} className="text-yellow-300">{t("workout.restore")}</button>
+                        {canEdit ? <button type="button" onClick={() => setStatus(workout, "active")} className="text-yellow-300">{t("workout.restore")}</button> : null}
                       </li>
                     ))}
                   </ul>

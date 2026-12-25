@@ -162,6 +162,7 @@ export function nowLocalInput() {
 
 /** Convert a Toronto datetime-local value (YYYY-MM-DDTHH:mm) to an ISO instant. */
 export function torontoLocalToIso(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?/.test(value)) return null;
   const [day, time = "00:00"] = value.split("T");
   const [h, m] = time.split(":").map(Number);
   return torontoInstant(day, h * 60 + m);

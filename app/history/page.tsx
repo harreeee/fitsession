@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
+import { fetchClientNames, fetchStaffDirectory } from "@/lib/staffNames";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
 import { addDays, businessDate, businessRangeIso, formatBusinessDateTime } from "../../lib/businessTime";
 import { fetchAllPages } from "../../lib/paginate";
@@ -35,7 +36,6 @@ type ClientRow = {
 type TrainerRow = {
   id: string;
   full_name: string | null;
-  email: string | null;
   role: string | null;
 };
 
@@ -150,7 +150,6 @@ export default function HistoryPage() {
         client?.email,
         client?.phone,
         trainer?.full_name,
-        trainer?.email,
         log.status,
         log.message,
         log.trainer_note,
@@ -251,9 +250,7 @@ export default function HistoryPage() {
         .from("clients")
         .select("id, profile_id, full_name, email, phone"),
 
-      supabase
-        .from("profiles")
-        .select("id, full_name, email, role"),
+      fetchStaffDirectory(),
     ]);
 
     if (historyResult.error) {
@@ -275,10 +272,15 @@ export default function HistoryPage() {
     }
 
     const historyRows = (historyResult.data || []) as HistoryLog[];
+    // Client records this person may not open still appear by name in their own past sessions.
+    const clientRows = (clientsResult.data || []) as ClientRow[];
+    const known = new Set(clientRows.flatMap((client) => [client.id, client.profile_id]));
+    const extraNames = await fetchClientNames(historyRows.map((row) => row.client_id).filter((id) => id && !known.has(id)));
+    extraNames.forEach((full_name, id) => clientRows.push({ id, profile_id: null, full_name, email: null, phone: null } as ClientRow));
     setLogs(historyRows);
     await loadPhotoUrls(historyRows);
     setCurrentPage(1);
-    setClients((clientsResult.data || []) as ClientRow[]);
+    setClients(clientRows);
     setTrainers((trainersResult.data || []) as TrainerRow[]);
     setLoading(false);
   }
@@ -686,15 +688,13 @@ export default function HistoryPage() {
                               {client?.full_name || "Unknown Client"}
                             </p>
                             <p className="mt-1 text-xs text-gray-500">
-                              {client?.email || "No email"}
+                              {client?.email || ""}
                             </p>
                           </td>
 
                           <td className="px-4 py-4 align-top">
                             <p className="font-semibold text-yellow-300">
-                              {trainer?.full_name ||
-                                trainer?.email ||
-                                "Unknown Staff"}
+                              {trainer?.full_name || "Unknown Staff"}
                             </p>
                             <p className="mt-1 text-xs text-gray-500">
                               {getRoleLabel(trainer?.role || null)}

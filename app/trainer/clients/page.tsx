@@ -4,9 +4,10 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
+import { fetchStaffDirectory } from "@/lib/staffNames";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import TrainerNav from "../../../components/TrainerNav";
-import { currentPackage } from "../../../lib/businessTime";
+import { currentPackage, toCalendarDate } from "../../../lib/businessTime";
 import {
   NEEDS_ATTENTION,
   PACKAGE_STATE_LABEL,
@@ -16,6 +17,7 @@ import {
 
 type ClientRow = {
   id: string;
+  profile_id: string | null;
   client_code: string | null;
   full_name: string;
   status: string | null;
@@ -39,20 +41,9 @@ type SessionPackageRow = {
   created_at: string | null;
 };
 
-type PurchaseRow = {
-  id: string;
-  client_id: string;
-  plan_name: string | null;
-  session_count: number | null;
-  purchase_type: string | null;
-  status: string | null;
-  created_at: string | null;
-};
-
 type StaffProfileRow = {
   id: string;
   full_name: string | null;
-  email: string | null;
   role: string | null;
 };
 
@@ -69,7 +60,6 @@ type ClientTableRow = {
   usedSessions: number;
   remainingSessions: number;
   packageName: string;
-  purchaseType: string;
   status: string;
   source: string;
   reserved: number;
@@ -91,7 +81,6 @@ type SortKey =
   | "usedSessions"
   | "remainingSessions"
   | "packageName"
-  | "purchaseType"
   | "status"
   | "source";
 
@@ -114,12 +103,6 @@ const CLIENT_SOURCE_LABELS: Record<string, string> = {
   other: "Other",
 };
 
-const PURCHASE_TYPE_LABELS: Record<string, string> = {
-  new: "New",
-  renew: "Renew",
-  renewal: "Renew",
-};
-
 const columns: Column[] = [
   { key: "clientCode", label: "Code", width: "w-[90px]" },
   { key: "name", label: "Client", width: "w-[230px]" },
@@ -132,7 +115,6 @@ const columns: Column[] = [
   { key: "usedSessions", label: "Used", width: "w-[85px]", align: "right" },
   { key: "remainingSessions", label: "Left", width: "w-[85px]", align: "right" },
   { key: "packageName", label: "Package", width: "w-[240px]" },
-  { key: "purchaseType", label: "Type", width: "w-[100px]" },
   { key: "status", label: "Status", width: "w-[120px]" },
   { key: "source", label: "Source", width: "w-[150px]" },
 ];
@@ -150,9 +132,9 @@ function toNumber(value: number | string | null | undefined) {
 function formatDate(value: string | null) {
   if (!value) return "-";
 
-  const date = new Date(value);
+  const date = toCalendarDate(value);
 
-  if (Number.isNaN(date.getTime())) return "-";
+  if (!date) return "-";
 
   return date.toLocaleDateString("en-CA", {
     timeZone: "America/Toronto",
@@ -170,14 +152,6 @@ function getTime(value: string | null) {
   if (Number.isNaN(date.getTime())) return 0;
 
   return date.getTime();
-}
-
-function getLatestByDate<T extends { created_at: string | null }>(rows: T[]) {
-  if (rows.length === 0) return null;
-
-  return [...rows].sort(
-    (a, b) => getTime(b.created_at) - getTime(a.created_at)
-  )[0];
 }
 
 function compareString(a: string, b: string) {
@@ -199,14 +173,6 @@ function getClientSourceLabel(
   }
 
   return CLIENT_SOURCE_LABELS[source] || source;
-}
-
-function getPurchaseTypeLabel(value: string | null) {
-  if (!value) return "-";
-
-  const cleanValue = value.toLowerCase();
-
-  return PURCHASE_TYPE_LABELS[cleanValue] || value;
 }
 
 function getStatusLabel(status: string | null, remainingSessions: number) {
@@ -257,12 +223,10 @@ function renderCell(row: ClientTableRow, key: SortKey) {
 }
 
 function calculateTotalSessions(
-  latestPackage: SessionPackageRow | null,
-  latestPurchase: PurchaseRow | null
+  latestPackage: SessionPackageRow | null
 ) {
   return (
     toNumber(latestPackage?.total_sessions) ??
-    toNumber(latestPurchase?.session_count) ??
     0
   );
 }
@@ -297,7 +261,6 @@ function TrainerClientsPageContent() {
 
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [packages, setPackages] = useState<SessionPackageRow[]>([]);
-  const [purchases, setPurchases] = useState<PurchaseRow[]>([]);
   const [staffProfiles, setStaffProfiles] = useState<StaffProfileRow[]>([]);
   const [lastSessions, setLastSessions] = useState<Map<string, string>>(new Map());
   const [bookings, setBookings] = useState<
@@ -319,12 +282,12 @@ function TrainerClientsPageContent() {
   async function fetchClientsPageData() {
     setLoading(true);
 
-    const [clientsResult, packagesResult, purchasesResult, staffResult, historyResult, bookingResult] =
+    const [clientsResult, packagesResult, staffResult, historyResult, bookingResult] =
       await Promise.all([
         supabase
           .from("clients")
           .select(
-            "id, client_code, full_name, status, client_source, client_source_other, assigned_trainer_id, assigned_nutrition_coach_id, created_at"
+            "id, profile_id, client_code, full_name, status, client_source, client_source_other, assigned_trainer_id, assigned_nutrition_coach_id, created_at"
           )
           .order("created_at", { ascending: false }),
 
@@ -335,18 +298,7 @@ function TrainerClientsPageContent() {
           )
           .order("created_at", { ascending: false }),
 
-        supabase
-          .from("client_purchases")
-          .select(
-            "id, client_id, plan_name, session_count, purchase_type, status, created_at"
-          )
-          .order("created_at", { ascending: false }),
-
-        supabase
-          .from("profiles")
-          .select("id, full_name, email, role")
-          .in("role", ["trainer", "nutrition_coach"])
-          .order("full_name", { ascending: true }),
+        fetchStaffDirectory(["trainer", "nutrition_coach", "deactivated"]),
 
         supabase
           .from("session_history")
@@ -374,12 +326,6 @@ function TrainerClientsPageContent() {
       return;
     }
 
-    if (purchasesResult.error) {
-      alert(purchasesResult.error.message);
-      setLoading(false);
-      return;
-    }
-
     if (staffResult.error) {
       alert(staffResult.error.message);
       setLoading(false);
@@ -401,9 +347,10 @@ function TrainerClientsPageContent() {
       }[],
     );
 
-    setClients((clientsResult.data || []) as ClientRow[]);
+    // Staff who also train here have their own client record; it is not one of their clients.
+    const { data: auth } = await supabase.auth.getSession();
+    setClients(((clientsResult.data || []) as ClientRow[]).filter((client) => !client.profile_id || client.profile_id !== auth.session?.user.id));
     setPackages((packagesResult.data || []) as SessionPackageRow[]);
-    setPurchases((purchasesResult.data || []) as PurchaseRow[]);
     setStaffProfiles((staffResult.data || []) as StaffProfileRow[]);
     setLoading(false);
   }
@@ -422,7 +369,7 @@ function TrainerClientsPageContent() {
     const map = new Map<string, string>();
 
     staffProfiles.forEach((staff) => {
-      map.set(staff.id, staff.full_name || staff.email || "Unnamed Staff");
+      map.set(staff.id, staff.full_name || "Unnamed Staff");
     });
 
     return map;
@@ -436,24 +383,9 @@ function TrainerClientsPageContent() {
           (packageRow) => packageRow.client_id === client.id
         );
 
-        const clientPurchases = purchases.filter(
-          (purchase) => purchase.client_id === client.id
-        );
-
         const latestPackage = currentPackage(clientPackages);
 
-        const paidPurchases = clientPurchases.filter(
-          (purchase) =>
-            purchase.status === "paid" || purchase.status === "confirmed"
-        );
-
-        const latestPurchase =
-          getLatestByDate(paidPurchases) || getLatestByDate(clientPurchases);
-
-        const totalSessions = calculateTotalSessions(
-          latestPackage,
-          latestPurchase
-        );
+        const totalSessions = calculateTotalSessions(latestPackage);
 
         const remainingSessions = calculateRemainingSessions(
           latestPackage,
@@ -487,17 +419,14 @@ function TrainerClientsPageContent() {
               "Unknown NC"
             : "Not assigned",
           purchaseDate:
-            latestPurchase?.created_at || latestPackage?.created_at || null,
+            latestPackage?.created_at || null,
           startDate: latestPackage?.starts_at || latestPackage?.created_at || null,
           expireDate: latestPackage?.expires_at || null,
           totalSessions,
           usedSessions,
           remainingSessions,
           packageName:
-            latestPackage?.package_name || latestPurchase?.plan_name || "-",
-          purchaseType: getPurchaseTypeLabel(
-            latestPurchase?.purchase_type || null
-          ),
+            latestPackage?.package_name || "-",
           status: getStatusLabel(client.status, remainingSessions),
           source: getClientSourceLabel(
             client.client_source,
@@ -516,7 +445,7 @@ function TrainerClientsPageContent() {
           }),
         };
       });
-  }, [clients, packages, purchases, staffNameMap, bookings, lastSessions]);
+  }, [clients, packages, staffNameMap, bookings, lastSessions]);
 
   const filteredAndSortedRows = useMemo(() => {
     const searchText = search.trim().toLowerCase();
@@ -535,7 +464,6 @@ function TrainerClientsPageContent() {
         row.assignedNutritionCoach,
         row.status,
         row.packageName,
-        row.purchaseType,
         row.source,
         formatDate(row.purchaseDate),
         formatDate(row.startDate),

@@ -67,6 +67,17 @@ export function formatBusinessDate(value: string | Date | null | undefined): str
   return new Intl.DateTimeFormat('en-CA', { timeZone: BUSINESS_TIME_ZONE, year: 'numeric', month: 'short', day: 'numeric' }).format(date);
 }
 
+/**
+ * Parses a value for display. A calendar date (YYYY-MM-DD, e.g. a package expiry) becomes
+ * noon UTC, which is the same calendar day in Toronto all year; new Date() would read it as
+ * midnight UTC and show the day before.
+ */
+export function toCalendarDate(value: string | Date | null | undefined): Date | null {
+  if (!value) return null;
+  const date = typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T12:00:00Z`) : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
 /** e.g. "Sep 14, 2026, 6:30 p.m." in Toronto time, independent of the device timezone. */
 export function formatBusinessDateTime(value: string | Date | null | undefined): string {
   const date = toDate(value);

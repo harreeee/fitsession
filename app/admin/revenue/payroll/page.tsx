@@ -180,7 +180,7 @@ export default function PayrollPage() {
         supabase
           .from("profiles")
           .select("id, full_name, email, role")
-          .in("role", ["trainer", "nutrition_coach"])
+          .in("role", ["trainer", "nutrition_coach", "deactivated"])
           .order("full_name"),
         fetchAllPages<SessionRow>((from, to) =>
           supabase

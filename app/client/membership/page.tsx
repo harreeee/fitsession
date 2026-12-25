@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
+import { effectivePackageStatus } from "@/lib/packageStatus";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -260,7 +261,7 @@ export default function ClientMembershipPage() {
                   <div className="mt-5 space-y-2 text-sm font-bold text-gray-300">
                     <p>Total: {pkg.total_sessions}</p>
                     <p>Used: {pkg.used_sessions}</p>
-                    <p>Status: {pkg.status}</p>
+                    <p>Status: {effectivePackageStatus(pkg).replace("_", " ")}</p>
                   </div>
                 </div>
               ))}

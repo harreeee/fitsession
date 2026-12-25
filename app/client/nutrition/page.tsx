@@ -17,10 +17,12 @@ import {
   loadMeals,
   localInput,
   mealDay,
+  mealTypeAt,
   signedPhotoUrls,
   sortedItems,
   today,
   totals,
+  weekStartOf,
   type Meal,
   type MealDraft,
 } from "@/lib/meals";
@@ -33,7 +35,7 @@ const fmt = (n: number) => Math.round(n).toLocaleString();
 export default function ClientNutritionPage() {
   const router = useRouter();
   const { t, date } = useI18n();
-  const [ids, setIds] = useState<{ clientId: string; userId: string } | null>(null);
+  const [ids, setIds] = useState<{ clientId: string } | null>(null);
   const [day, setDay] = useState(today());
   const [meals, setMeals] = useState<Meal[]>([]);
   const [photos, setPhotos] = useState<Map<string, string>>(new Map());
@@ -53,17 +55,19 @@ export default function ClientNutritionPage() {
       if (!alive) return;
       const clientId = (data as { id: string } | null)?.id;
       if (!clientId) return setError(t("client.noAccount"));
-      setIds({ clientId, userId: user.id });
+      setIds({ clientId });
     })();
     return () => {
       alive = false;
     };
   }, [router, t]);
 
-  const weekStart = addDays(day, -6);
+  // The strip shows the calendar week (Monday to Sunday) and stays put while a day is picked.
+  const weekStart = weekStartOf(day);
+  const weekEnd = addDays(weekStart, 6);
   const load = useCallback(async () => {
     if (!ids) return;
-    const { data, error: loadError } = await loadMeals(ids.clientId, weekStart, day);
+    const { data, error: loadError } = await loadMeals(ids.clientId, weekStart, weekEnd);
     if (loadError) {
       setError(isMissingNutritionSchema(loadError) ? t("meal.migrationMissing") : loadError.message);
       setLoading(false);
@@ -72,8 +76,8 @@ export default function ClientNutritionPage() {
     const rows = (data || []) as unknown as Meal[];
     setMeals(rows);
     setLoading(false);
-    setPhotos(await signedPhotoUrls(rows.filter((m) => mealDay(m) === day).flatMap((m) => (m.photo_path ? [m.photo_path] : []))));
-  }, [ids, weekStart, day, t]);
+    setPhotos(await signedPhotoUrls(rows.flatMap((m) => (m.photo_path ? [m.photo_path] : []))));
+  }, [ids, weekStart, weekEnd, t]);
 
   useEffect(() => {
     void Promise.resolve().then(load);
@@ -87,13 +91,13 @@ export default function ClientNutritionPage() {
     setMessage("");
     const now = nowLocalInput();
     const eatenAt = day === today() ? now : `${day}T12:00`;
-    setEditor({ draft: { id: null, eatenAt, mealType: "lunch", mode: "detailed", photoPath: null, notes: "", items: [] }, photoUrl: null, copiedFrom: null });
+    setEditor({ draft: { id: null, version: null, eatenAt, mealType: mealTypeAt(eatenAt), mode: "detailed", photoPath: null, notes: "", items: [] }, photoUrl: null, copiedFrom: null });
   }
 
   function editMeal(meal: Meal) {
     setMessage("");
     setEditor({
-      draft: { id: meal.id, eatenAt: localInput(meal.eaten_at), mealType: meal.meal_type, mode: meal.mode, photoPath: meal.photo_path, notes: meal.notes || "", items: sortedItems(meal.meal_items) },
+      draft: { id: meal.id, version: meal.version, eatenAt: localInput(meal.eaten_at), mealType: meal.meal_type, mode: meal.mode, photoPath: meal.photo_path, notes: meal.notes || "", items: sortedItems(meal.meal_items) },
       photoUrl: meal.photo_path ? photos.get(meal.photo_path) || null : null,
       copiedFrom: null,
     });
@@ -104,7 +108,7 @@ export default function ClientNutritionPage() {
     setMessage("");
     setDay(today());
     setEditor({
-      draft: { id: null, eatenAt: nowLocalInput(), mealType: meal.meal_type, mode: "detailed", photoPath: null, notes: meal.notes || "", items: sortedItems(meal.meal_items).map((item) => ({ ...item, id: undefined })) },
+      draft: { id: null, version: null, eatenAt: nowLocalInput(), mealType: mealTypeAt(nowLocalInput()), mode: "detailed", photoPath: null, notes: meal.notes || "", items: sortedItems(meal.meal_items).map((item) => ({ ...item, id: undefined })) },
       photoUrl: null,
       copiedFrom: meal.id,
     });
@@ -144,8 +148,9 @@ export default function ClientNutritionPage() {
               key={d}
               type="button"
               aria-pressed={active}
+              disabled={d > today()}
               onClick={() => { setEditor(null); setDay(d); }}
-              className={`flex min-h-14 flex-col items-center justify-center rounded-2xl text-xs font-bold ${active ? "bg-yellow-400 text-black" : "border border-white/10 text-zinc-300"}`}
+              className={`flex min-h-14 flex-col disabled:opacity-30 items-center justify-center rounded-2xl text-xs font-bold ${active ? "bg-yellow-400 text-black" : "border border-white/10 text-zinc-300"}`}
             >
               <span>{date(d + "T12:00:00", { weekday: "narrow" })}</span>
               <span>{Number(d.slice(8))}</span>
@@ -155,9 +160,9 @@ export default function ClientNutritionPage() {
         })}
       </div>
       <div className="flex justify-between text-xs">
-        <button type="button" onClick={() => setDay(addDays(day, -7))} className="min-h-11 px-1 font-bold text-zinc-400">← {t("meal.prevWeek")}</button>
+        <button type="button" onClick={() => { setEditor(null); setDay(addDays(day, -7)); }} className="min-h-11 px-1 font-bold text-zinc-400">← {t("meal.prevWeek")}</button>
         {day !== today() ? <button type="button" onClick={() => setDay(today())} className="min-h-11 px-1 font-bold text-yellow-300">{t("meal.backToday")}</button> : null}
-        <button type="button" disabled={addDays(day, 7) > today()} onClick={() => setDay(addDays(day, 7))} className="min-h-11 px-1 font-bold text-zinc-400 disabled:opacity-30">{t("meal.nextWeek")} →</button>
+        <button type="button" disabled={weekEnd >= today()} onClick={() => { setEditor(null); setDay(addDays(day, 7) > today() ? today() : addDays(day, 7)); }} className="min-h-11 px-1 font-bold text-zinc-400 disabled:opacity-30">{t("meal.nextWeek")} →</button>
       </div>
 
       <section className="rounded-3xl border border-yellow-400/40 bg-[linear-gradient(140deg,#171719,#0C0C0D)] p-4" aria-labelledby="day-total">
@@ -175,10 +180,10 @@ export default function ClientNutritionPage() {
                 </div>
               ))}
             </div>
-            {!dayTotal.complete.kcal ? <p className="mt-2 text-xs text-amber-200">{t("meal.partialDay", { count: dayTotal.photoOnly })}</p> : null}
+            {!dayTotal.complete.kcal ? <p className="mt-2 text-xs text-amber-200">{dayTotal.photoOnly ? t("meal.partialDay", { count: dayTotal.photoOnly }) : t("meal.partialDayFoods")}</p> : null}
           </>
         ) : (
-          <p className="mt-2 text-sm text-zinc-300">{t("meal.photoOnlyDay", { count: dayMeals.length })}</p>
+          <p className="mt-2 text-sm text-zinc-300">{dayTotal.photoOnly === dayMeals.length ? t("meal.photoOnlyDay", { count: dayTotal.photoOnly }) : t("meal.unknownDay", { count: dayMeals.length })}</p>
         )}
       </section>
 
@@ -188,11 +193,14 @@ export default function ClientNutritionPage() {
         <MealForm
           key={editor.draft.id ?? `new-${editor.copiedFrom ?? ""}`}
           clientId={ids.clientId}
-          userId={ids.userId}
           initial={editor.draft}
           photoUrl={editor.photoUrl}
           copiedFrom={editor.copiedFrom}
           onCancel={() => setEditor(null)}
+          onReload={() => {
+            setEditor(null);
+            void load();
+          }}
           onSaved={() => {
             setEditor(null);
             setMessage(t("meal.saved"));

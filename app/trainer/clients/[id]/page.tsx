@@ -7,6 +7,7 @@ import Link from "next/link";
 import TrainerNav from "@/components/TrainerNav";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../lib/supabaseClient";
+import { fetchStaffDirectory, fetchStaffNames } from "@/lib/staffNames";
 import { SessionHistoryFilterBar, SessionHistoryFooter, SessionHistorySummary } from "../../../../components/SessionHistoryControls";
 import { useSessionHistory } from "../../../../lib/useSessionHistory";
 import { fetchAllPages } from "../../../../lib/paginate";
@@ -79,7 +80,6 @@ type ClientNote = ClientNoteRaw & {
 type StaffProfile = {
   id: string;
   full_name: string | null;
-  email: string | null;
   role: string | null;
 };
 
@@ -164,7 +164,7 @@ function getClientSourceLabel(source: string | null, sourceOther: string | null)
 
 function getStaffDisplayName(profile: StaffProfile | undefined) {
   if (!profile) return "Not assigned";
-  return profile.full_name || profile.email || "Unnamed Staff";
+  return profile.full_name || "Unnamed Staff";
 }
 
 export default function TrainerClientDetailPage() {
@@ -181,13 +181,7 @@ export default function TrainerClientDetailPage() {
       "id, trainer_id, session_type, status, message, session_topic, session_content, trainer_note, remaining_after, created_at",
     enrich: async (rawRows) => {
       const ids = Array.from(new Set(rawRows.map((log) => log.trainer_id).filter((id): id is string => Boolean(id))));
-      const names = new Map<string, string>();
-      if (ids.length > 0) {
-        const { data } = await supabase.from("profiles").select("id, full_name, email").in("id", ids);
-        ((data || []) as { id: string; full_name: string | null; email: string | null }[]).forEach((profile) =>
-          names.set(profile.id, profile.full_name || profile.email || "Unknown Staff"),
-        );
-      }
+      const names = await fetchStaffNames(ids);
       return rawRows.map((log) => ({
         ...log,
         trainer_name: (log.trainer_id && names.get(log.trainer_id)) || "Admin / Manual",
@@ -241,10 +235,11 @@ export default function TrainerClientDetailPage() {
   const packageWarning = (() => {
     if (!activePackage) return "";
     if (packageNumbers.remainingSessions <= 0) return "No sessions left. Ask the client to renew.";
-    const expires = activePackage.expires_at ? Date.parse(activePackage.expires_at) : NaN;
-    if (Number.isFinite(expires)) {
-      const days = Math.ceil((expires - Date.now()) / 86400000);
+    if (activePackage.expires_at) {
+      // Whole calendar days in Toronto; the package is valid through its expiry date.
+      const days = Math.round((Date.parse(activePackage.expires_at.slice(0, 10)) - Date.parse(businessDate())) / 86400000);
       if (days < 0) return `Package expired ${-days} day(s) ago with ${packageNumbers.remainingSessions} sessions unused. Bookings are blocked until it is renewed.`;
+      if (days === 0) return "Package expires today.";
       if (days <= 14) return `Package expires in ${days} day(s).`;
     }
     if (packageNumbers.remainingSessions <= 3) return `Only ${packageNumbers.remainingSessions} session(s) left.`;
@@ -327,11 +322,7 @@ export default function TrainerClientDetailPage() {
           .order("created_at", { ascending: false })
           .limit(20),
 
-        supabase
-          .from("profiles")
-          .select("id, full_name, email, role")
-          .in("role", ["admin", "manager", "trainer", "nutrition_coach"])
-          .order("full_name", { ascending: true }),
+        fetchStaffDirectory(["admin", "manager", "trainer", "nutrition_coach"]),
       ]);
 
     if (clientResult.error) {
@@ -374,7 +365,7 @@ export default function TrainerClientDetailPage() {
     const nameMap = new Map(
       cleanStaffProfiles.map((profile) => [
         profile.id,
-        profile.full_name || profile.email || "Unknown Staff",
+        profile.full_name || "Unknown Staff",
       ]),
     );
 
@@ -769,7 +760,7 @@ export default function TrainerClientDetailPage() {
                 }}
                 staffOptions={staffProfiles.map((staff) => ({
                   id: staff.id,
-                  name: staff.full_name || staff.email || "Unknown staff",
+                  name: staff.full_name || "Unknown staff",
                 }))}
               />
               <SessionHistorySummary

@@ -1334,7 +1334,7 @@ export default function AdminReportsPage() {
         const { data, error: profileError } = await supabase
           .from("profiles")
           .select("id, full_name, email, role")
-          .in("role", ["trainer", "nutrition_coach", "admin", "manager"])
+          .in("role", ["trainer", "nutrition_coach", "admin", "manager", "deactivated"])
           .order("full_name", { ascending: true });
 
         if (profileError) {
@@ -1443,7 +1443,7 @@ export default function AdminReportsPage() {
     const { data, error: fetchError } = await supabase
       .from("profiles")
       .select("id, full_name, email, role")
-      .in("role", ["trainer", "nutrition_coach", "admin", "manager"])
+      .in("role", ["trainer", "nutrition_coach", "admin", "manager", "deactivated"])
       .order("full_name", { ascending: true });
 
     if (fetchError) throw new Error(fetchError.message);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n";
-import { describeSets, type SetLog, type WorkoutSession } from "@/lib/workouts";
+import { describeSets, recordedName, type SetLog, type WorkoutSession } from "@/lib/workouts";
 
 /** Recorded workouts, newest first, with the sets grouped by exercise. */
 export default function WorkoutHistory({
@@ -13,7 +13,7 @@ export default function WorkoutHistory({
   titles: Map<string, string>;
   names?: Map<string, string>;
 }) {
-  const { t, date: formatDay, time: formatClock } = useI18n();
+  const { t, lang, date: formatDay, time: formatClock } = useI18n();
 
   if (sessions.length === 0) {
     return <p className="rounded-2xl border border-white/10 bg-black/30 p-4 text-sm text-zinc-400">{t("workout.noHistory")}</p>;
@@ -24,7 +24,8 @@ export default function WorkoutHistory({
       {sessions.map((session) => {
         const groups = new Map<string, SetLog[]>();
         for (const log of [...(session.workout_set_logs || [])].sort((a, b) => a.set_no - b.set_no)) {
-          groups.set(log.exercise_name, [...(groups.get(log.exercise_name) || []), log]);
+          const name = recordedName(log, lang);
+          groups.set(name, [...(groups.get(name) || []), log]);
         }
         const recorder = session.logged_by ? names?.get(session.logged_by) : undefined;
         return (

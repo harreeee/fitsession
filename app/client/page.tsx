@@ -1,8 +1,10 @@
 "use client";
 import { currentPackage as selectCurrentPackage } from "@/lib/businessTime";
+import { effectivePackageStatus } from "@/lib/packageStatus";
 
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
+import { fetchStaffNames } from "@/lib/staffNames";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PageSkeleton } from "@/components/ui/PageTitle";
@@ -27,6 +29,7 @@ type ClientData = {
     status: string | null;
     created_at?: string | null;
     expires_at?: string | null;
+    starts_at?: string | null;
   }[];
 };
 
@@ -75,11 +78,6 @@ type UpcomingBooking = {
   status: string;
   notes: string | null;
   trainer_name: string;
-};
-
-type TrainerProfile = {
-  id: string;
-  full_name: string | null;
 };
 
 function getFirstName(fullName: string) {
@@ -590,17 +588,7 @@ function ClientPortal() {
       return;
     }
 
-    const { data: trainerProfiles } = await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .in("id", trainerIds);
-
-    const trainerMap = new Map(
-      ((trainerProfiles || []) as TrainerProfile[]).map((profile) => [
-        profile.id,
-        profile.full_name || "",
-      ])
-    );
+    const trainerMap = await fetchStaffNames(trainerIds);
 
     setUpcomingBookings(
       rawBookings.map((booking) => ({
@@ -654,8 +642,7 @@ function ClientPortal() {
   async function loadHomeExtras(current: ClientData) {
     const staffIds = [current.assigned_trainer_id, current.assigned_nutrition_coach_id].filter((id): id is string => Boolean(id));
     if (!staffIds.length) return setTeam([]);
-    const { data } = await supabase.from("profiles").select("id, full_name").in("id", staffIds);
-    const names = new Map(((data || []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name || ""]));
+    const names = await fetchStaffNames(staffIds);
     const members: { role: "pt" | "coach"; name: string }[] = [];
     if (current.assigned_trainer_id && names.get(current.assigned_trainer_id)) members.push({ role: "pt", name: names.get(current.assigned_trainer_id)! });
     if (current.assigned_nutrition_coach_id && names.get(current.assigned_nutrition_coach_id)) members.push({ role: "coach", name: names.get(current.assigned_nutrition_coach_id)! });
@@ -679,7 +666,7 @@ function ClientPortal() {
       .from("clients")
       .select(
         `id, full_name, email, phone, qr_token, status, assigned_trainer_id, assigned_nutrition_coach_id,
-        session_packages (total_sessions, used_sessions, remaining_sessions, status, created_at, expires_at)`
+        session_packages (total_sessions, used_sessions, remaining_sessions, status, created_at, expires_at, starts_at)`
       )
       .or(`profile_id.eq.${userData.user.id},email.eq.${loginEmail}`)
       .limit(1)
@@ -780,6 +767,7 @@ function ClientPortal() {
   }
 
   const activePackage = selectCurrentPackage(client.session_packages || []);
+  const packageStatus = activePackage ? effectivePackageStatus(activePackage) : null;
 
   const usedPct = getSessionBarWidth(
     activePackage?.used_sessions ?? 0,
@@ -907,7 +895,11 @@ function ClientPortal() {
                     </span>
                     <span className="text-sm text-zinc-500">{t("client.ofTotal", { total: activePackage?.total_sessions ?? 0 })}</span>
                   </p>
-                  {activePackage?.expires_at ? (
+                  {packageStatus === "expired" ? (
+                    <p className="mt-1 text-xs font-semibold text-rose-300">
+                      {t("client.packageExpired", { date: formatDay(activePackage.expires_at, { day: "numeric", month: "short", year: "numeric" }) })}
+                    </p>
+                  ) : activePackage?.expires_at ? (
                     <p className="mt-1 text-[11px] text-zinc-500">
                       {t("client.expires", { date: formatDay(activePackage.expires_at, { day: "numeric", month: "short", year: "numeric" }) })}
                     </p>

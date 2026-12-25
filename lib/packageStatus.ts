@@ -55,6 +55,18 @@ export function packageState(input: Input): PackageState {
   return "active";
 }
 
+/**
+ * What a package can be used for today. The database refuses bookings and paid check-ins on
+ * the same conditions, so every screen must say the same, whatever the stored status is.
+ */
+export function effectivePackageStatus(pkg: { status?: string | null; remaining_sessions?: number | null; starts_at?: string | null; expires_at?: string | null }, now = new Date()): "active" | "expired" | "used_up" | "not_started" | "closed" {
+  if (Number(pkg.remaining_sessions ?? 0) <= 0) return "used_up";
+  if (pkg.status !== "active") return pkg.status === "expired" ? "expired" : "closed";
+  if (pkg.starts_at && Date.parse(pkg.starts_at) > now.getTime()) return "not_started";
+  if (pkg.expires_at && pkg.expires_at.slice(0, 10) < businessDate(now)) return "expired";
+  return "active";
+}
+
 export function daysUntil(date: string | null | undefined, now = new Date()) {
   if (!date) return null;
   const a = Date.parse(date.slice(0, 10) + "T12:00:00Z");
