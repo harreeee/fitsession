@@ -1,5 +1,5 @@
 "use client";
-import { businessDate, currentPackage as selectCurrentPackage } from "@/lib/businessTime";
+import { businessDate, currentPackage as selectCurrentPackage, toCalendarDate } from "@/lib/businessTime";
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -181,11 +181,12 @@ function toNumber(value: number | string | null | undefined) {
 function formatDate(value: string | null) {
   if (!value) return "-";
 
-  const date = new Date(value);
+  const date = toCalendarDate(value);
 
-  if (Number.isNaN(date.getTime())) return "-";
+  if (!date) return "-";
 
   return date.toLocaleDateString("en-CA", {
+    timeZone: "America/Toronto",
     year: "2-digit",
     month: "2-digit",
     day: "2-digit",

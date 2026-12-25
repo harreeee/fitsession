@@ -1,3 +1,4 @@
+import type { Language } from "@/lib/i18n";
 import { supabase } from "@/lib/supabaseClient";
 
 export const COACHING_ROLES = ["admin", "manager", "trainer", "nutrition_coach"] as const;
@@ -39,6 +40,7 @@ export type ClientWorkoutItem = {
   position: number;
   exercise_id: string | null;
   exercise_name: string;
+  exercise_name_en: string | null;
   video_url: string | null;
   sets: number;
   reps: string;
@@ -55,6 +57,7 @@ export type ClientWorkout = {
   notes: string | null;
   status: "active" | "archived";
   created_at: string;
+  updated_at: string;
   client_workout_items: ClientWorkoutItem[];
 };
 
@@ -62,6 +65,7 @@ export type SetLog = {
   id: string;
   item_id: string | null;
   exercise_name: string;
+  exercise_name_en: string | null;
   set_no: number;
   weight_kg: number | null;
   reps: number | null;
@@ -83,12 +87,22 @@ export function isMissingWorkoutSchema(error: { message?: string; code?: string 
   return error.code === "42P01" || error.code === "PGRST205" || /workout|schema cache/i.test(error.message || "");
 }
 
+/** Library name in the reader's language; falls back to the other one. */
+export const libraryName = (exercise: Pick<Exercise, "name" | "name_en">, lang: Language) => (lang === "en" ? exercise.name_en || exercise.name : exercise.name);
+
+/** Name kept with a client's workout or log, in the reader's language. */
+export const recordedName = (row: { exercise_name: string; exercise_name_en: string | null }, lang: Language) =>
+  lang === "en" ? row.exercise_name_en || row.exercise_name : row.exercise_name;
+
+/** Someone else saved this workout after it was opened. */
+export const isWorkoutChanged = (error: { message?: string } | null | undefined) => /WORKOUT_CHANGED/.test(error?.message || "");
+
 export const sortItems = <T extends { position: number }>(items: T[]) => [...items].sort((a, b) => a.position - b.position);
 
 export async function loadClientWorkouts(clientId: string) {
   return supabase
     .from("client_workouts")
-    .select("id, client_id, title, mode, notes, status, created_at, client_workout_items(id, position, exercise_id, exercise_name, video_url, sets, reps, rest_seconds, target_kg, notes)")
+    .select("id, client_id, title, mode, notes, status, created_at, updated_at, client_workout_items(id, position, exercise_id, exercise_name, exercise_name_en, video_url, sets, reps, rest_seconds, target_kg, notes)")
     .eq("client_id", clientId)
     .order("status")
     .order("created_at", { ascending: false });
@@ -97,7 +111,7 @@ export async function loadClientWorkouts(clientId: string) {
 export async function loadWorkoutSessions(clientId: string, limit = 20) {
   return supabase
     .from("workout_sessions")
-    .select("id, client_workout_id, mode, performed_at, logged_by, notes, workout_set_logs(id, item_id, exercise_name, set_no, weight_kg, reps)")
+    .select("id, client_workout_id, mode, performed_at, logged_by, notes, workout_set_logs(id, item_id, exercise_name, exercise_name_en, set_no, weight_kg, reps)")
     .eq("client_id", clientId)
     .order("performed_at", { ascending: false })
     .limit(limit);

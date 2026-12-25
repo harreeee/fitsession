@@ -301,11 +301,14 @@ export async function DELETE(request: NextRequest) {
       await supabaseAdmin.auth.admin.deleteUser(staffId);
 
     if (authDeleteError) {
+      // Sessions, notes or finance edits still point at this person, so the database
+      // refused and nothing was removed.
       return NextResponse.json(
         {
-          error: `Delete Supabase Auth account failed: ${authDeleteError.message}`,
+          error:
+            "This account has work history (sessions, tasks or edits) and cannot be deleted. Deactivate it instead: the login stops working and the history stays.",
         },
-        { status: 500 },
+        { status: 409 },
       );
     }
 
@@ -336,5 +339,43 @@ export async function DELETE(request: NextRequest) {
       error instanceof Error ? error.message : "Unknown server error.";
 
     return NextResponse.json({ error: message }, { status: 500 });
+  }
+}
+/** Deactivate (login blocked, history kept) or reactivate a staff account. */
+export async function PUT(request: NextRequest) {
+  try {
+    const adminCheck = await requireAdmin(request);
+    if (!adminCheck.ok) return adminCheck.response;
+    const { supabaseAdmin, adminUserId } = adminCheck;
+
+    const body = (await request.json()) as { staff_id?: string; active?: boolean };
+    const staffId = body.staff_id?.trim();
+    if (!staffId || typeof body.active !== "boolean") {
+      return NextResponse.json({ error: "staff_id and active are required." }, { status: 400 });
+    }
+    if (staffId === adminUserId) {
+      return NextResponse.json({ error: "You cannot deactivate your own account." }, { status: 400 });
+    }
+
+    const { data: target, error: targetError } = await supabaseAdmin.from("profiles").select("id, role").eq("id", staffId).maybeSingle();
+    if (targetError) return NextResponse.json({ error: targetError.message }, { status: 500 });
+    if (!target || !isValidStaffRole(String(target.role || ""))) {
+      return NextResponse.json({ error: "Staff account not found." }, { status: 404 });
+    }
+
+    // Block the login first: a profile marked inactive must never still be able to sign in.
+    const { error: banError } = await supabaseAdmin.auth.admin.updateUserById(staffId, { ban_duration: body.active ? "none" : "876000h" });
+    if (banError) return NextResponse.json({ error: `Could not change the login: ${banError.message}` }, { status: 500 });
+
+    const { error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .update({ deactivated_at: body.active ? null : new Date().toISOString() })
+      .eq("id", staffId);
+    if (profileError) {
+      return NextResponse.json({ error: `The login was changed but the status was not saved: ${profileError.message}. Please try again.` }, { status: 500 });
+    }
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Unknown server error." }, { status: 500 });
   }
 }

@@ -21,6 +21,7 @@ type StaffRow = {
   phone: string | null;
   role: string | null;
   created_at: string | null;
+  deactivated_at: string | null;
 };
 
 type SessionHistoryRow = {
@@ -38,6 +39,7 @@ type StaffTableRow = {
   totalSessions: number;
   monthlySessions: number;
   joinedDate: string | null;
+  active: boolean;
 };
 
 type Column = {
@@ -203,7 +205,7 @@ export default function AdminTrainersPage() {
     const [staffResult, sessionResult] = await Promise.all([
       supabase
         .from("profiles")
-        .select("id, full_name, email, phone, role, created_at")
+        .select("id, full_name, email, phone, role, created_at, deactivated_at")
         .in("role", STAFF_ROLES)
         .order("created_at", { ascending: false }),
 
@@ -348,6 +350,25 @@ export default function AdminTrainersPage() {
     await fetchStaffPageData();
   }
 
+  async function setStaffActive(staffId: string, active: boolean) {
+    const name = staff.find((item) => item.id === staffId)?.full_name || "this staff member";
+    if (!window.confirm(active ? `Reactivate ${name}? They can sign in again.` : `Deactivate ${name}?\n\nThey can no longer sign in. Sessions, reports and client history stay. Reassign their clients separately.`)) return;
+    setDeletingStaffId(staffId);
+    try {
+      const { data } = await supabase.auth.getSession();
+      const response = await fetch("/api/admin/trainers", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` },
+        body: JSON.stringify({ staff_id: staffId, active }),
+      });
+      const result = (await response.json().catch(() => null)) as { error?: string } | null;
+      if (!response.ok) alert(result?.error || `Could not change the account. Status: ${response.status}`);
+      await fetchStaffPageData();
+    } finally {
+      setDeletingStaffId(null);
+    }
+  }
+
   async function deleteStaff(staffId: string) {
     const staffMember = staff.find((item) => item.id === staffId);
 
@@ -436,6 +457,7 @@ export default function AdminTrainersPage() {
         totalSessions: staffSessions.length,
         monthlySessions: monthlySessions.length,
         joinedDate: staffMember.created_at,
+        active: !staffMember.deactivated_at,
       };
     });
 
@@ -824,13 +846,22 @@ export default function AdminTrainersPage() {
                           </td>
 
                           <td className="px-3 py-3 text-right">
+                            {!row.active ? <p className="mb-1 text-[10px] font-semibold uppercase text-orange-300">Deactivated</p> : null}
+                            <button
+                              type="button"
+                              disabled={isUpdating || isDeleting}
+                              onClick={() => void setStaffActive(row.id, !row.active)}
+                              className="mb-1 mr-1 rounded-md border border-yellow-400/50 px-3 py-1.5 text-xs font-semibold uppercase text-yellow-300 transition hover:bg-yellow-400 hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {row.active ? "Deactivate" : "Reactivate"}
+                            </button>
                             <button
                               type="button"
                               disabled={isUpdating || isDeleting}
                               onClick={() => void deleteStaff(row.id)}
                               className="rounded-md border border-red-400/50 px-3 py-1.5 text-xs font-semibold uppercase text-red-300 transition hover:bg-red-400 hover:text-black disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                              {isDeleting ? "Removing..." : "Remove"}
+                              {isDeleting ? "Working..." : "Delete"}
                             </button>
                           </td>
                         </tr>

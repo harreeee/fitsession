@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
+import { fetchStaffDirectory } from "@/lib/staffNames";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
 import { addDays, businessDate, businessRangeIso, formatBusinessDateTime } from "../../lib/businessTime";
 import { fetchAllPages } from "../../lib/paginate";
@@ -35,7 +36,6 @@ type ClientRow = {
 type TrainerRow = {
   id: string;
   full_name: string | null;
-  email: string | null;
   role: string | null;
 };
 
@@ -150,7 +150,6 @@ export default function HistoryPage() {
         client?.email,
         client?.phone,
         trainer?.full_name,
-        trainer?.email,
         log.status,
         log.message,
         log.trainer_note,
@@ -251,9 +250,7 @@ export default function HistoryPage() {
         .from("clients")
         .select("id, profile_id, full_name, email, phone"),
 
-      supabase
-        .from("profiles")
-        .select("id, full_name, email, role"),
+      fetchStaffDirectory(),
     ]);
 
     if (historyResult.error) {
@@ -692,9 +689,7 @@ export default function HistoryPage() {
 
                           <td className="px-4 py-4 align-top">
                             <p className="font-semibold text-yellow-300">
-                              {trainer?.full_name ||
-                                trainer?.email ||
-                                "Unknown Staff"}
+                              {trainer?.full_name || "Unknown Staff"}
                             </p>
                             <p className="mt-1 text-xs text-gray-500">
                               {getRoleLabel(trainer?.role || null)}

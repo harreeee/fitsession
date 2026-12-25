@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabaseClient";
-import { emptyItem, PHOTO_BUCKET, MEAL_TYPES, saveMeal, UNITS, uploadMealPhoto, type FoodUnit, type MealDraft, type MealItem, type MealType } from "@/lib/meals";
+import { PhotoError, preparePhoto } from "@/lib/photoUpload";
+import { emptyItem, isMealChanged, PHOTO_BUCKET, MEAL_TYPES, saveMeal, UNITS, uploadMealPhoto, type FoodUnit, type MealDraft, type MealItem, type MealType } from "@/lib/meals";
 
 const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
 
@@ -20,19 +21,19 @@ const num = (value: string, max: number) => {
  */
 export default function MealForm({
   clientId,
-  userId,
   initial,
   photoUrl,
   copiedFrom,
   onSaved,
+  onReload,
   onCancel,
 }: {
   clientId: string;
-  userId: string;
   initial: MealDraft;
   photoUrl?: string | null;
   copiedFrom?: string | null;
   onSaved: () => void;
+  onReload: () => void;
   onCancel: () => void;
 }) {
   const { t } = useI18n();
@@ -45,7 +46,12 @@ export default function MealForm({
     return map;
   });
   const [preview, setPreview] = useState<string | null>(photoUrl || null);
-  const [file, setFile] = useState<File | null>(null);
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  const [changed, setChanged] = useState(false);
+  // One id per form: a retry after a lost connection updates the same meal.
+  const requestId = useRef("");
+  const uploaded = useRef<{ blob: Blob; path: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -59,11 +65,19 @@ export default function MealForm({
     setText((m) => ({ ...m, [`${index}.${key}`]: value }));
   }
 
-  function choosePhoto(f: File | null) {
+  async function choosePhoto(f: File | null) {
     if (!f) return;
-    if (!f.type.startsWith("image/")) return setMessage(t("meal.photoType"));
-    setFile(f);
-    setPreview(URL.createObjectURL(f));
+    setMessage("");
+    setPreparing(true);
+    try {
+      const prepared = await preparePhoto(f);
+      setPhoto(prepared.blob);
+      setPreview(prepared.previewUrl);
+    } catch (error) {
+      setMessage(t(error instanceof PhotoError && error.reason === "type" ? "meal.photoType" : "meal.photoUnreadable"));
+    } finally {
+      setPreparing(false);
+    }
   }
 
   function removeItem(index: number) {
@@ -97,24 +111,33 @@ export default function MealForm({
         items.push({ ...item, ...parsed });
       }
       if (!items.length) return setMessage(t("meal.needFood"));
-    } else if (!file && !draft.photoPath) {
+    } else if (!photo && !draft.photoPath) {
       return setMessage(t("meal.needPhoto"));
     }
 
     setBusy(true);
     let photoPath = draft.photoPath;
     try {
-      if (file) photoPath = await uploadMealPhoto(clientId, file);
+      if (photo) {
+        if (uploaded.current?.blob !== photo) uploaded.current = { blob: photo, path: await uploadMealPhoto(clientId, photo) };
+        photoPath = uploaded.current.path;
+      }
     } catch {
       setBusy(false);
       // Food entries stay in the form; the client may retry or save without a photo.
       return setMessage(draft.mode === "photo_only" ? t("meal.uploadFailedPhotoOnly") : t("meal.uploadFailed"));
     }
     try {
-      await saveMeal(clientId, userId, { ...draft, photoPath, items }, copiedFrom ?? null);
+      requestId.current ||= crypto.randomUUID();
+      await saveMeal({ ...draft, photoPath, items }, requestId.current, copiedFrom ?? null);
     } catch (error) {
       setBusy(false);
-      return setMessage((error as Error).message === "invalid-time" ? t("meal.invalidTime") : `${t("meal.notSaved")} ${(error as Error).message}`);
+      if (isMealChanged(error as Error)) {
+        setChanged(true);
+        return setMessage(t("meal.changedElsewhere"));
+      }
+      const reason = (error as Error).message;
+      return setMessage(reason === "invalid-time" ? t("meal.invalidTime") : reason === "future-time" ? t("meal.futureTime") : `${t("meal.notSaved")} ${reason}`);
     }
     // The old photo is no longer referenced once the meal points at a new one (or none).
     if (initial.photoPath && initial.photoPath !== photoPath) await supabase.storage.from(PHOTO_BUCKET).remove([initial.photoPath]);
@@ -157,15 +180,16 @@ export default function MealForm({
         <div className="mt-2 grid grid-cols-2 gap-2">
           <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-2xl bg-yellow-400 text-sm font-black text-black">
             {t("meal.takePhoto")}
-            <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => choosePhoto(e.target.files?.[0] ?? null)} />
+            <input type="file" accept="image/*,.heic,.heif" capture="environment" className="sr-only" onChange={(e) => void choosePhoto(e.target.files?.[0] ?? null)} />
           </label>
           <label className="flex min-h-12 cursor-pointer items-center justify-center rounded-2xl border border-white/15 text-sm font-bold text-white">
             {t("meal.choosePhoto")}
-            <input type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => choosePhoto(e.target.files?.[0] ?? null)} />
+            <input type="file" accept="image/*,.heic,.heif" className="sr-only" onChange={(e) => void choosePhoto(e.target.files?.[0] ?? null)} />
           </label>
         </div>
+        {preparing ? <p role="status" className="mt-2 text-xs text-yellow-200">{t("meal.photoPreparing")}</p> : null}
         {(preview || draft.photoPath) && draft.mode === "detailed" ? (
-          <button type="button" onClick={() => { setFile(null); setPreview(null); setDraft({ ...draft, photoPath: null }); }} className="mt-2 min-h-11 text-xs font-bold text-rose-300">
+          <button type="button" onClick={() => { setPhoto(null); setPreview(null); setDraft({ ...draft, photoPath: null }); }} className="mt-2 min-h-11 text-xs font-bold text-rose-300">
             {t("meal.removePhoto")}
           </button>
         ) : null}
@@ -221,10 +245,11 @@ export default function MealForm({
       {editing ? <p className="mt-1 text-[11px] text-zinc-500">{t("meal.editReopens")}</p> : null}
 
       {message ? <p role="alert" className="mt-3 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-100">{message}</p> : null}
+      {changed ? <button type="button" onClick={onReload} className="mt-2 min-h-11 w-full rounded-2xl border border-yellow-400/40 text-sm font-bold text-yellow-300">{t("meal.loadLatest")}</button> : null}
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button type="button" onClick={onCancel} className="min-h-12 rounded-2xl border border-white/15 text-sm font-bold text-white">{t("meal.cancel")}</button>
-        <button type="button" disabled={busy} onClick={save} className="min-h-12 rounded-2xl bg-yellow-400 text-sm font-black text-black disabled:opacity-50">{busy ? t("meal.saving") : t("meal.save")}</button>
+        <button type="button" disabled={busy || preparing || changed} onClick={save} className="min-h-12 rounded-2xl bg-yellow-400 text-sm font-black text-black disabled:opacity-50">{busy ? t("meal.saving") : t("meal.save")}</button>
       </div>
     </section>
   );

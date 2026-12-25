@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
+import { fetchStaffDirectory } from "@/lib/staffNames";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 
 type WorkView = "reports" | "checkins" | "tasks";
@@ -11,7 +12,6 @@ type WorkView = "reports" | "checkins" | "tasks";
 type ProfileRow = {
   id: string;
   full_name: string | null;
-  email: string | null;
   role: string | null;
 };
 
@@ -171,7 +171,6 @@ export default function WorkHistoryPage() {
       const task = report.task_id ? taskMap.get(report.task_id) : null;
       return [
         person?.full_name,
-        person?.email,
         report.title,
         report.summary,
         report.completed_items,
@@ -191,7 +190,7 @@ export default function WorkHistoryPage() {
     if (!query) return checkins;
     return checkins.filter((row) => {
       const person = profileMap.get(row.staff_id);
-      return [person?.full_name, person?.email, row.work_date, row.method]
+      return [person?.full_name, row.work_date, row.method]
         .join(" ")
         .toLowerCase()
         .includes(query);
@@ -205,7 +204,6 @@ export default function WorkHistoryPage() {
       const person = profileMap.get(task.assigned_to);
       return [
         person?.full_name,
-        person?.email,
         task.title,
         task.description,
         task.priority,
@@ -259,17 +257,7 @@ export default function WorkHistoryPage() {
       reportQuery,
       checkinQuery,
       taskQuery,
-      supabase
-        .from("profiles")
-        .select("id, full_name, email, role")
-        .in("role", [
-          "admin",
-          "manager",
-          "trainer",
-          "nutrition_coach",
-          "marketing_manager",
-        ])
-        .order("full_name", { ascending: true }),
+      fetchStaffDirectory(),
     ]);
 
     const firstError =
@@ -480,7 +468,7 @@ export default function WorkHistoryPage() {
                         <span className={`rounded-full border px-2 py-1 text-[9px] font-black uppercase ${statusClass(report.status)}`}>{report.status}</span>
                       </div>
                       <h3 className="mt-3 text-lg font-black">{report.title}</h3>
-                      <p className="mt-1 text-sm font-bold text-yellow-300">{person?.full_name || person?.email || "Staff"}</p>
+                      <p className="mt-1 text-sm font-bold text-yellow-300">{person?.full_name || "Staff"}</p>
                       <p className="mt-1 text-xs text-zinc-600">{formatDate(report.work_date)} · {roleLabel(person?.role || null)}</p>
                     </div>
                     <span className="shrink-0 text-[10px] text-zinc-600">{formatDateTime(report.created_at)}</span>
@@ -541,7 +529,7 @@ export default function WorkHistoryPage() {
                     return (
                       <tr key={row.id} className={`border-b border-white/10 ${index % 2 === 0 ? "bg-[#0d0d0d]" : "bg-[#121212]"}`}>
                         <td className="px-4 py-4 font-bold text-yellow-300">{formatDate(row.work_date)}</td>
-                        <td className="px-4 py-4">{person?.full_name || person?.email || "Staff"}</td>
+                        <td className="px-4 py-4">{person?.full_name || "Staff"}</td>
                         <td className="px-4 py-4 text-zinc-400">{roleLabel(person?.role || null)}</td>
                         <td className="px-4 py-4 text-zinc-300">{formatDateTime(row.checkin_at)}</td>
                         <td className="px-4 py-4"><span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-[10px] font-black uppercase text-emerald-300">QR</span></td>
@@ -566,7 +554,7 @@ export default function WorkHistoryPage() {
                     <span className={`rounded-full border px-2 py-1 text-[9px] font-black uppercase ${statusClass(task.status)}`}>{task.status.replaceAll("_", " ")}</span>
                   </div>
                   <h3 className="mt-3 text-lg font-black">{task.title}</h3>
-                  <p className="mt-1 text-sm font-bold text-yellow-300">{person?.full_name || person?.email || "Staff"}</p>
+                  <p className="mt-1 text-sm font-bold text-yellow-300">{person?.full_name || "Staff"}</p>
                   <p className="mt-1 text-xs text-zinc-600">{roleLabel(person?.role || null)} · {formatDate(task.task_date)}</p>
                   {task.description ? <p className="mt-3 whitespace-pre-wrap text-sm leading-6 text-zinc-400">{task.description}</p> : null}
                   <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-zinc-500">

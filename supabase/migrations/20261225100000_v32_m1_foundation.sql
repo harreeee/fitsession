@@ -1,0 +1,862 @@
+-- V3.2 Milestone 1, step A: security fixes and atomic writes.
+--
+-- Safe to apply while the previous app version is still running: it adds tables,
+-- columns and functions, fixes permission checks and tightens client-workout access.
+-- The old broad grants are removed later by 20261225110000_v32_m1_lockdown.sql,
+-- after the new app version is live. No existing business row is changed.
+--
+-- Rollback: supabase/rollback/20261225100000_v32_m1_foundation_down.sql
+
+-- 1. Functions that skipped their role check for anonymous callers -------------------------
+-- "null not in (...)" is null, not true, so a caller without a profile was not rejected.
+
+create or replace function public.staff_update_client_note(p_client_id uuid, p_client_note text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  perform fxa_private.require_role(array['admin', 'trainer', 'nutrition_coach']);
+  if not public.fxa_can_coach_client(p_client_id) then
+    raise exception 'Access denied.' using errcode = '42501';
+  end if;
+  if char_length(p_client_note) > 5000 then
+    raise exception 'The note is too long.';
+  end if;
+  update public.clients set client_note = nullif(btrim(p_client_note), '') where id = p_client_id;
+end;
+$$;
+
+do $do$
+declare
+  f record;
+  v_def text;
+  v_fixed text;
+begin
+  for f in
+    select p.oid, p.proname from pg_proc p
+    where p.pronamespace = 'public'::regnamespace
+      and p.proname in ('convert_lead_to_client', 'start_staff_task', 'submit_staff_work_report', 'record_staff_work_checkin', 'rotate_staff_checkin_code')
+  loop
+    v_def := pg_get_functiondef(f.oid);
+    v_fixed := regexp_replace(v_def, '\mif\s+v_role\s+not\s+in\s*\(', 'if coalesce(v_role, '''') not in (', 'gi');
+    v_fixed := regexp_replace(v_fixed, '\mif\s+v_role\s*<>\s*''admin''', 'if v_role is distinct from ''admin''', 'gi');
+    if v_fixed = v_def and v_def !~* 'coalesce\(v_role|v_role is distinct from' then
+      raise exception 'Expected role check not found in %.', f.proname;
+    end if;
+    execute v_fixed;
+  end loop;
+end
+$do$;
+
+-- 2. No anonymous execution of privileged functions ------------------------------------------
+-- The three role lookups stay callable: policies use them and they return null when signed out.
+
+do $do$
+declare
+  f record;
+begin
+  for f in
+    select p.oid::regprocedure as sig, p.prorettype = 'trigger'::regtype as is_trigger,
+           has_function_privilege('authenticated', p.oid, 'execute') as for_users
+    from pg_proc p
+    where p.pronamespace = 'public'::regnamespace and p.prosecdef
+      and has_function_privilege('anon', p.oid, 'execute')
+      and p.proname not in ('current_user_role', 'current_profile_role', 'fxa_work_role')
+  loop
+    execute format('revoke execute on function %s from public, anon', f.sig);
+    execute format('grant execute on function %s to service_role', f.sig);
+    if f.is_trigger then
+      execute format('revoke execute on function %s from authenticated', f.sig);
+    elsif f.for_users then
+      execute format('grant execute on function %s to authenticated', f.sig);
+    end if;
+  end loop;
+end
+$do$;
+
+-- 3. Names without contact details -----------------------------------------------------------
+
+-- Staff may resolve any name; clients only the staff who coach, train or review them.
+create or replace function public.fxa_staff_names(p_ids uuid[])
+returns table (id uuid, full_name text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_role text := public.current_user_role();
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null or v_role is null then
+    raise exception 'Access denied.' using errcode = '42501';
+  end if;
+  if coalesce(array_length(p_ids, 1), 0) > 500 then
+    raise exception 'Too many ids.';
+  end if;
+  if v_role <> 'client' then
+    return query select p.id, p.full_name from public.profiles p where p.id = any (p_ids);
+    return;
+  end if;
+  return query
+    select p.id, p.full_name from public.profiles p
+    where p.id = any (p_ids) and p.role <> 'client'
+      and exists (
+        select 1 from public.clients c where c.profile_id = v_uid and (
+          p.id in (c.assigned_trainer_id, c.assigned_nutrition_coach_id)
+          or exists (select 1 from public.session_history sh where sh.client_id = c.id and sh.trainer_id = p.id)
+          or exists (select 1 from public.bookings b where b.client_id = c.id and b.trainer_id = p.id)
+          or exists (select 1 from public.workout_sessions ws where ws.client_id = c.id and ws.logged_by = p.id)
+          or exists (select 1 from public.meals m where m.client_id = c.id and m.reviewed_by = p.id)
+        )
+      );
+end;
+$$;
+
+-- Staff directory for pickers: id, name and role only.
+create or replace function public.fxa_staff_directory()
+returns table (id uuid, full_name text, role text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  perform fxa_private.require_role(array['admin', 'manager', 'trainer', 'nutrition_coach', 'marketing_manager']);
+  return query
+    select p.id, p.full_name, p.role::text from public.profiles p
+    where p.role in ('admin', 'manager', 'trainer', 'nutrition_coach', 'marketing_manager')
+    order by p.full_name;
+end;
+$$;
+
+-- 4. Staff deactivation ------------------------------------------------------------------------
+alter table public.profiles add column if not exists deactivated_at timestamptz;
+
+create or replace function fxa_private.profile_deactivation_guard()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  -- Set only by the server (service role) from the admin staff page.
+  if current_user in ('authenticated', 'anon') and new.deactivated_at is distinct from old.deactivated_at then
+    raise exception 'Account status can only be changed by an administrator.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists profiles_deactivation_guard on public.profiles;
+create trigger profiles_deactivation_guard before update on public.profiles
+  for each row execute function fxa_private.profile_deactivation_guard();
+
+-- 5. Admin dashboard counts, without opening the nutrition tables --------------------------------
+create or replace function public.fxa_nutrition_overview(p_month_start date)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  perform fxa_private.require_role(array['admin', 'manager']);
+  return jsonb_build_object(
+    'tracked', (select count(*) from public.nutrition_client_status),
+    'due', (select count(*) from public.nutrition_client_status where next_follow_at <= now()),
+    'done_month', (select count(*) from public.nutrition_follow_logs where follow_date >= p_month_start)
+  );
+end;
+$$;
+
+-- 6. Progress entries: allow account removal, refuse future measurements --------------------------
+create or replace function fxa_private.progress_entry_guard()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  -- Removing a staff account clears recorded_by through the foreign key (a nested trigger).
+  if pg_trigger_depth() > 1 and new.recorded_by is null and old.recorded_by is not null
+     and (to_jsonb(new) - 'recorded_by') = (to_jsonb(old) - 'recorded_by') then
+    return new;
+  end if;
+  if new.client_id <> old.client_id or new.source <> old.source or new.recorded_by is distinct from old.recorded_by then
+    raise exception 'Client, source and author of an entry cannot change.';
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+-- Actual measurements belong to the past. Ten minutes allow for device clocks.
+create or replace function fxa_private.reject_future_entry()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_new text := to_jsonb(new) ->> tg_argv[0];
+  v_future boolean;
+begin
+  if tg_op = 'UPDATE' and v_new is not distinct from (to_jsonb(old) ->> tg_argv[0]) then
+    return new;
+  end if;
+  if tg_argv[1] = 'date' then
+    v_future := v_new::date > (now() at time zone 'America/Toronto')::date;
+  else
+    v_future := v_new::timestamptz > now() + interval '10 minutes';
+  end if;
+  if v_future then
+    raise exception 'The date cannot be in the future.' using errcode = '22007';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists body_weight_not_future on public.body_weight_entries;
+create trigger body_weight_not_future before insert or update on public.body_weight_entries
+  for each row execute function fxa_private.reject_future_entry('measured_at', 'instant');
+drop trigger if exists body_measurements_not_future on public.body_measurements;
+create trigger body_measurements_not_future before insert or update on public.body_measurements
+  for each row execute function fxa_private.reject_future_entry('measured_at', 'instant');
+drop trigger if exists activity_not_future on public.activity_entries;
+create trigger activity_not_future before insert or update on public.activity_entries
+  for each row execute function fxa_private.reject_future_entry('activity_date', 'date');
+drop trigger if exists recovery_not_future on public.recovery_logs;
+create trigger recovery_not_future before insert or update on public.recovery_logs
+  for each row execute function fxa_private.reject_future_entry('log_date', 'date');
+drop trigger if exists meals_not_future on public.meals;
+create trigger meals_not_future before insert or update on public.meals
+  for each row execute function fxa_private.reject_future_entry('eaten_at', 'instant');
+
+-- 7. Meals: atomic save, version-checked review, protected review fields ---------------------------
+alter table public.meals add column if not exists request_id uuid;
+create unique index if not exists meals_request_id_unique on public.meals (request_id) where request_id is not null;
+
+create or replace function fxa_private.meal_insert_guard()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if current_user = 'authenticated' then
+    new.review_status := 'pending';
+    new.coach_feedback := null;
+    new.reviewed_by := null;
+    new.reviewed_at := null;
+    new.reviewed_version := null;
+    new.version := 1;
+    new.created_at := now();
+    new.updated_at := now();
+  end if;
+  return new;
+end;
+$$;
+-- Named to run before the not-future check so created_at cannot be forged either.
+drop trigger if exists meals_insert_guard on public.meals;
+create trigger meals_insert_guard before insert on public.meals
+  for each row execute function fxa_private.meal_insert_guard();
+
+create or replace function fxa_private.meal_update_guard()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+declare
+  v_is_client boolean;
+  v_content_changed boolean;
+begin
+  -- save_meal() and review_meal() run as the owner and do their own checks;
+  -- nested updates come from meal_items_touch().
+  if current_user <> 'authenticated' or pg_trigger_depth() > 1 then
+    new.updated_at := now();
+    return new;
+  end if;
+
+  v_is_client := public.fxa_is_own_client(old.client_id);
+  v_content_changed :=
+    new.eaten_at is distinct from old.eaten_at or new.meal_type is distinct from old.meal_type
+    or new.mode is distinct from old.mode or new.photo_path is distinct from old.photo_path
+    or new.notes is distinct from old.notes;
+
+  if new.client_id <> old.client_id or new.source <> old.source or new.recorded_by is distinct from old.recorded_by
+     or new.created_at <> old.created_at or new.copied_from is distinct from old.copied_from
+     or new.request_id is distinct from old.request_id then
+    raise exception 'Client, source and author of a meal cannot change.';
+  end if;
+
+  if v_is_client then
+    new.review_status := old.review_status;
+    new.coach_feedback := old.coach_feedback;
+    new.reviewed_by := old.reviewed_by;
+    new.reviewed_at := old.reviewed_at;
+    new.reviewed_version := old.reviewed_version;
+    new.version := old.version;
+    if v_content_changed then
+      new.version := old.version + 1;
+      new.review_status := 'pending';
+    end if;
+  else
+    if v_content_changed or new.version <> old.version then
+      raise exception 'Coaching staff can review a meal but not change it.';
+    end if;
+    if new.review_status is distinct from old.review_status or new.coach_feedback is distinct from old.coach_feedback then
+      new.reviewed_by := auth.uid();
+      new.reviewed_at := now();
+      new.reviewed_version := old.version;
+    end if;
+  end if;
+
+  new.updated_at := now();
+  return new;
+end;
+$$;
+
+-- One transaction for a meal and its foods. A new meal needs p_request_id: repeating the
+-- same request updates that meal instead of adding a second one. Editing needs the version
+-- the client opened.
+create or replace function public.save_meal(
+  p_meal_id uuid,
+  p_request_id uuid,
+  p_expected_version integer,
+  p_meal jsonb,
+  p_items jsonb
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_client uuid;
+  v_meal public.meals%rowtype;
+  v_eaten timestamptz := (p_meal ->> 'eaten_at')::timestamptz;
+  v_mode text := coalesce(p_meal ->> 'mode', 'detailed');
+  v_photo text := nullif(p_meal ->> 'photo_path', '');
+  v_notes text := nullif(btrim(p_meal ->> 'notes'), '');
+  v_items jsonb := coalesce(p_items, '[]'::jsonb);
+  v_old_items jsonb;
+  v_new_items jsonb;
+begin
+  select id into v_client from public.clients where profile_id = v_uid;
+  if v_uid is null or v_client is null then
+    raise exception 'Access denied.' using errcode = '42501';
+  end if;
+  if v_eaten is null then
+    raise exception 'The meal time is required.';
+  end if;
+  if jsonb_typeof(v_items) <> 'array' or jsonb_array_length(v_items) > 50 then
+    raise exception 'A meal can have at most 50 foods.';
+  end if;
+  if v_mode = 'photo_only' then
+    v_items := '[]'::jsonb;
+  elsif jsonb_array_length(v_items) = 0 then
+    raise exception 'Add at least one food.';
+  end if;
+  if v_photo is not null and split_part(v_photo, '/', 1) <> v_client::text then
+    raise exception 'The photo does not belong to this client.' using errcode = '42501';
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+      'name', btrim(i.name), 'amount', i.amount, 'unit', case when i.amount is null then null else i.unit end,
+      'food_state', i.food_state, 'kcal', i.kcal, 'protein_g', i.protein_g, 'carbs_g', i.carbs_g, 'fat_g', i.fat_g
+    ) order by i.ord), '[]'::jsonb)
+  into v_new_items
+  from rows from (jsonb_to_recordset(v_items) as (
+    name text, amount numeric(7, 1), unit text, food_state text, kcal numeric(6, 1),
+    protein_g numeric(6, 1), carbs_g numeric(6, 1), fat_g numeric(6, 1)
+  )) with ordinality as i(name, amount, unit, food_state, kcal, protein_g, carbs_g, fat_g, ord);
+
+  if p_meal_id is not null then
+    select * into v_meal from public.meals where id = p_meal_id and client_id = v_client for update;
+    if v_meal.id is null then
+      raise exception 'Meal not found.' using errcode = '42501';
+    end if;
+    if p_expected_version is distinct from v_meal.version then
+      raise exception 'MEAL_CHANGED' using errcode = 'P0001';
+    end if;
+  else
+    if p_request_id is null then
+      raise exception 'Request id required.';
+    end if;
+    perform pg_advisory_xact_lock(hashtextextended(p_request_id::text, 41));
+    select * into v_meal from public.meals where request_id = p_request_id for update;
+    if v_meal.id is not null and v_meal.client_id <> v_client then
+      raise exception 'Access denied.' using errcode = '42501';
+    end if;
+  end if;
+
+  if v_meal.id is null then
+    insert into public.meals (client_id, eaten_at, meal_type, mode, photo_path, notes, source, recorded_by, copied_from, request_id)
+    values (
+      v_client, v_eaten, p_meal ->> 'meal_type', v_mode, v_photo, v_notes, 'client', v_uid,
+      (select m.id from public.meals m where m.id = nullif(p_meal ->> 'copied_from', '')::uuid and m.client_id = v_client),
+      p_request_id
+    )
+    returning * into v_meal;
+  else
+    select coalesce(jsonb_agg(jsonb_build_object(
+        'name', i.name, 'amount', i.amount, 'unit', i.unit, 'food_state', i.food_state,
+        'kcal', i.kcal, 'protein_g', i.protein_g, 'carbs_g', i.carbs_g, 'fat_g', i.fat_g
+      ) order by i.position), '[]'::jsonb)
+    into v_old_items from public.meal_items i where i.meal_id = v_meal.id;
+
+    -- Saving without a change keeps the review.
+    if v_old_items = v_new_items and v_meal.eaten_at = v_eaten and v_meal.meal_type = p_meal ->> 'meal_type'
+       and v_meal.mode = v_mode and v_meal.photo_path is not distinct from v_photo and v_meal.notes is not distinct from v_notes then
+      return jsonb_build_object('id', v_meal.id, 'version', v_meal.version);
+    end if;
+
+    update public.meals
+       set eaten_at = v_eaten, meal_type = p_meal ->> 'meal_type', mode = v_mode, photo_path = v_photo, notes = v_notes,
+           version = version + 1, review_status = 'pending'
+     where id = v_meal.id
+    returning * into v_meal;
+    delete from public.meal_items where meal_id = v_meal.id;
+  end if;
+
+  insert into public.meal_items (meal_id, position, name, amount, unit, food_state, kcal, protein_g, carbs_g, fat_g)
+  select v_meal.id, i.ord - 1, i.name, i.amount, i.unit, i.food_state, i.kcal, i.protein_g, i.carbs_g, i.fat_g
+  from rows from (jsonb_to_recordset(v_new_items) as (
+    name text, amount numeric, unit text, food_state text, kcal numeric, protein_g numeric, carbs_g numeric, fat_g numeric
+  )) with ordinality as i(name, amount, unit, food_state, kcal, protein_g, carbs_g, fat_g, ord);
+
+  return jsonb_build_object('id', v_meal.id, 'version', v_meal.version);
+end;
+$$;
+
+-- Nutrition coach (or admin) reviews exactly the version they are looking at.
+create or replace function public.review_meal(p_meal_id uuid, p_expected_version integer, p_status text, p_feedback text)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := fxa_private.require_role(array['admin', 'nutrition_coach']);
+  v_meal public.meals%rowtype;
+  v_feedback text := nullif(btrim(p_feedback), '');
+begin
+  select * into v_meal from public.meals where id = p_meal_id for update;
+  if v_meal.id is null or not public.fxa_can_coach_client(v_meal.client_id) then
+    raise exception 'Access denied.' using errcode = '42501';
+  end if;
+  if coalesce(p_status, '') not in ('reviewed', 'needs_changes') then
+    raise exception 'Invalid review status.';
+  end if;
+  if p_status = 'needs_changes' and v_feedback is null then
+    raise exception 'Feedback is required when asking for changes.';
+  end if;
+  if p_expected_version is distinct from v_meal.version then
+    raise exception 'MEAL_CHANGED' using errcode = 'P0001';
+  end if;
+  update public.meals
+     set review_status = p_status, coach_feedback = v_feedback, reviewed_by = v_uid, reviewed_at = now(), reviewed_version = v_meal.version
+   where id = v_meal.id;
+  return v_meal.version;
+end;
+$$;
+
+-- 8. Workouts: same access rule as nutrition and progress ------------------------------------------
+-- Before: every trainer could read and edit every client's workouts.
+
+drop policy if exists client_workouts_staff_all on public.client_workouts;
+drop policy if exists client_workout_items_staff_all on public.client_workout_items;
+drop policy if exists workout_sessions_staff_read on public.workout_sessions;
+drop policy if exists workout_set_logs_staff_read on public.workout_set_logs;
+
+create policy client_workouts_coach_read on public.client_workouts for select to authenticated
+  using (public.fxa_can_coach_client(client_id));
+create policy client_workouts_coach_update on public.client_workouts for update to authenticated
+  using (public.current_user_role() <> 'manager' and public.fxa_can_coach_client(client_id))
+  with check (public.current_user_role() <> 'manager' and public.fxa_can_coach_client(client_id));
+create policy client_workout_items_coach_read on public.client_workout_items for select to authenticated
+  using (exists (select 1 from public.client_workouts w where w.id = client_workout_id and public.fxa_can_coach_client(w.client_id)));
+create policy workout_sessions_coach_read on public.workout_sessions for select to authenticated
+  using (public.fxa_can_coach_client(client_id));
+create policy workout_set_logs_coach_read on public.workout_set_logs for select to authenticated
+  using (exists (select 1 from public.workout_sessions s where s.id = session_id and public.fxa_can_coach_client(s.client_id)));
+
+create or replace function fxa_private.client_workout_guard()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if new.client_id <> old.client_id then
+    raise exception 'A workout cannot move to another client.';
+  end if;
+  return new;
+end;
+$$;
+drop trigger if exists client_workout_guard on public.client_workouts;
+create trigger client_workout_guard before update on public.client_workouts
+  for each row execute function fxa_private.client_workout_guard();
+
+-- English names travel with the client's copy and with the log, so old records keep
+-- their wording in both languages even if the library entry changes.
+alter table public.client_workout_items add column if not exists exercise_name_en text
+  check (exercise_name_en is null or char_length(exercise_name_en) <= 120);
+alter table public.workout_set_logs add column if not exists exercise_name_en text;
+
+create or replace function public.assign_workout_template(
+  p_client_id uuid,
+  p_template_id uuid,
+  p_mode text default 'pt',
+  p_title text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := fxa_private.require_role(array['admin', 'trainer', 'nutrition_coach']);
+  v_template public.workout_templates%rowtype;
+  v_workout_id uuid;
+begin
+  if not public.fxa_can_coach_client(p_client_id) then
+    raise exception 'You are not assigned to this client.' using errcode = '42501';
+  end if;
+  if coalesce(p_mode, '') not in ('pt', 'self') then
+    raise exception 'Mode must be pt or self.';
+  end if;
+  if not exists (select 1 from public.clients where id = p_client_id) then
+    raise exception 'Client not found.';
+  end if;
+  select * into v_template from public.workout_templates where id = p_template_id and is_active;
+  if v_template.id is null then
+    raise exception 'Workout template not found.';
+  end if;
+
+  insert into public.client_workouts (client_id, template_id, title, mode, notes, assigned_by)
+  values (p_client_id, v_template.id, coalesce(nullif(btrim(p_title), ''), v_template.title), p_mode, v_template.description, v_user)
+  returning id into v_workout_id;
+
+  insert into public.client_workout_items (client_workout_id, position, exercise_id, exercise_name, exercise_name_en, video_url, sets, reps, rest_seconds, notes)
+  select v_workout_id, i.position, e.id, e.name, e.name_en, e.video_url, i.sets, i.reps, i.rest_seconds, i.notes
+  from public.workout_template_items i
+  join public.workout_exercises e on e.id = i.exercise_id
+  where i.template_id = v_template.id
+  order by i.position;
+
+  return v_workout_id;
+end;
+$$;
+
+-- Shared validation for a list of exercises, before anything is written.
+create or replace function fxa_private.check_workout_items(p_items jsonb)
+returns void
+language plpgsql
+stable
+set search_path = ''
+as $$
+declare
+  v_item jsonb;
+begin
+  if p_items is null or jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) not between 1 and 60 then
+    raise exception 'A workout needs between 1 and 60 exercises.';
+  end if;
+  for v_item in select * from jsonb_array_elements(p_items) loop
+    if coalesce((v_item ->> 'sets')::integer, 0) not between 1 and 20 then
+      raise exception 'Sets must be between 1 and 20.';
+    end if;
+    if char_length(btrim(coalesce(v_item ->> 'reps', ''))) not between 1 and 20 then
+      raise exception 'Reps are required (up to 20 characters).';
+    end if;
+    if (v_item ->> 'rest_seconds') is not null and (v_item ->> 'rest_seconds')::integer not between 0 and 900 then
+      raise exception 'Rest must be between 0 and 900 seconds.';
+    end if;
+  end loop;
+end;
+$$;
+
+-- Creates or replaces a template in one transaction. p_expected_updated_at is the value the
+-- coach opened; a newer save by someone else is refused instead of overwritten.
+create or replace function public.save_workout_template(p_template_id uuid, p_expected_updated_at timestamptz, p_template jsonb, p_items jsonb)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid := fxa_private.require_role(array['admin', 'manager', 'trainer', 'nutrition_coach']);
+  v_template public.workout_templates%rowtype;
+begin
+  perform fxa_private.check_workout_items(p_items);
+  if char_length(btrim(coalesce(p_template ->> 'title', ''))) not between 1 and 120 then
+    raise exception 'The template needs a title.';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_items) i
+    where not exists (select 1 from public.workout_exercises e where e.id = nullif(i ->> 'exercise_id', '')::uuid)
+  ) then
+    raise exception 'Exercise not found.';
+  end if;
+
+  if p_template_id is null then
+    insert into public.workout_templates (title, description, level, created_by)
+    values (btrim(p_template ->> 'title'), nullif(btrim(p_template ->> 'description'), ''), nullif(p_template ->> 'level', ''), v_user)
+    returning * into v_template;
+  else
+    select * into v_template from public.workout_templates where id = p_template_id for update;
+    if v_template.id is null then
+      raise exception 'Workout template not found.';
+    end if;
+    if p_expected_updated_at is distinct from v_template.updated_at then
+      raise exception 'WORKOUT_CHANGED' using errcode = 'P0001';
+    end if;
+    update public.workout_templates
+       set title = btrim(p_template ->> 'title'), description = nullif(btrim(p_template ->> 'description'), ''),
+           level = nullif(p_template ->> 'level', ''), updated_at = clock_timestamp()
+     where id = v_template.id;
+    delete from public.workout_template_items where template_id = v_template.id;
+  end if;
+
+  insert into public.workout_template_items (template_id, position, exercise_id, sets, reps, rest_seconds, notes)
+  select v_template.id, i.ord - 1, (i.v ->> 'exercise_id')::uuid, (i.v ->> 'sets')::integer, btrim(i.v ->> 'reps'),
+         (i.v ->> 'rest_seconds')::integer, nullif(btrim(i.v ->> 'notes'), '')
+  from jsonb_array_elements(p_items) with ordinality as i(v, ord);
+
+  return v_template.id;
+end;
+$$;
+
+-- Same for one client's copy. Existing rows are updated in place so earlier logs stay linked.
+create or replace function public.save_client_workout_items(p_workout_id uuid, p_expected_updated_at timestamptz, p_items jsonb)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_workout public.client_workouts%rowtype;
+  v_keep uuid[];
+begin
+  perform fxa_private.require_role(array['admin', 'trainer', 'nutrition_coach']);
+  select * into v_workout from public.client_workouts where id = p_workout_id for update;
+  if v_workout.id is null or not public.fxa_can_coach_client(v_workout.client_id) then
+    raise exception 'You are not assigned to this client.' using errcode = '42501';
+  end if;
+  if p_expected_updated_at is distinct from v_workout.updated_at then
+    raise exception 'WORKOUT_CHANGED' using errcode = 'P0001';
+  end if;
+  perform fxa_private.check_workout_items(p_items);
+  if exists (select 1 from jsonb_array_elements(p_items) i where btrim(coalesce(i ->> 'exercise_name', '')) = '') then
+    raise exception 'Every exercise needs a name.';
+  end if;
+
+  select coalesce(array_agg((i ->> 'id')::uuid), '{}') into v_keep
+  from jsonb_array_elements(p_items) i where nullif(i ->> 'id', '') is not null;
+  if exists (
+    select 1 from unnest(v_keep) k
+    where not exists (select 1 from public.client_workout_items x where x.id = k and x.client_workout_id = v_workout.id)
+  ) then
+    raise exception 'Exercise does not belong to this workout.';
+  end if;
+
+  delete from public.client_workout_items where client_workout_id = v_workout.id and not (id = any (v_keep));
+
+  update public.client_workout_items x
+     set position = i.ord - 1, exercise_id = nullif(i.v ->> 'exercise_id', '')::uuid, exercise_name = btrim(i.v ->> 'exercise_name'),
+         exercise_name_en = nullif(btrim(i.v ->> 'exercise_name_en'), ''), video_url = nullif(i.v ->> 'video_url', ''),
+         sets = (i.v ->> 'sets')::integer, reps = btrim(i.v ->> 'reps'), rest_seconds = (i.v ->> 'rest_seconds')::integer,
+         target_kg = (i.v ->> 'target_kg')::numeric, notes = nullif(btrim(i.v ->> 'notes'), '')
+    from jsonb_array_elements(p_items) with ordinality as i(v, ord)
+   where x.id = nullif(i.v ->> 'id', '')::uuid;
+
+  insert into public.client_workout_items (client_workout_id, position, exercise_id, exercise_name, exercise_name_en, video_url, sets, reps, rest_seconds, target_kg, notes)
+  select v_workout.id, i.ord - 1, nullif(i.v ->> 'exercise_id', '')::uuid, btrim(i.v ->> 'exercise_name'),
+         nullif(btrim(i.v ->> 'exercise_name_en'), ''), nullif(i.v ->> 'video_url', ''), (i.v ->> 'sets')::integer,
+         btrim(i.v ->> 'reps'), (i.v ->> 'rest_seconds')::integer, (i.v ->> 'target_kg')::numeric, nullif(btrim(i.v ->> 'notes'), '')
+  from jsonb_array_elements(p_items) with ordinality as i(v, ord)
+  where nullif(i.v ->> 'id', '') is null;
+
+  update public.client_workouts set updated_at = clock_timestamp() where id = v_workout.id;
+end;
+$$;
+
+-- 9. Workout drafts: typed numbers survive reload, exit and a lost connection ------------------------
+create table if not exists public.workout_drafts (
+  id uuid primary key default gen_random_uuid(),
+  client_workout_id uuid not null references public.client_workouts(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  request_id uuid not null,
+  payload jsonb not null check (pg_column_size(payload) < 100000),
+  version integer not null default 1,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (client_workout_id, user_id)
+);
+alter table public.workout_drafts enable row level security;
+create policy workout_drafts_own_read on public.workout_drafts for select to authenticated using (user_id = auth.uid());
+create policy workout_drafts_own_delete on public.workout_drafts for delete to authenticated using (user_id = auth.uid());
+revoke all on public.workout_drafts from anon, authenticated;
+grant select, delete on public.workout_drafts to authenticated;
+
+-- Who may record this workout: the client for self-training, assigned coaching staff otherwise.
+create or replace function fxa_private.require_workout_recorder(p_workout public.client_workouts)
+returns uuid
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_role text := public.current_user_role();
+begin
+  if auth.uid() is null or v_role is null then
+    raise exception 'Sign in required.' using errcode = '42501';
+  end if;
+  if p_workout.id is null or p_workout.status <> 'active' then
+    raise exception 'Workout not found.';
+  end if;
+  if v_role = 'client' then
+    if not public.fxa_is_own_client(p_workout.client_id) then
+      raise exception 'Workout not found.';
+    end if;
+    if p_workout.mode <> 'self' then
+      raise exception 'This workout is recorded by your trainer.';
+    end if;
+  elsif v_role not in ('admin', 'trainer', 'nutrition_coach') or not public.fxa_can_coach_client(p_workout.client_id) then
+    raise exception 'Access denied.' using errcode = '42501';
+  end if;
+  return auth.uid();
+end;
+$$;
+
+-- Returns the new version. p_expected_version is 0 for a new draft; a draft changed on another
+-- device is refused. A request already recorded as a session cannot come back as a draft.
+create or replace function public.save_workout_draft(p_client_workout_id uuid, p_request_id uuid, p_expected_version integer, p_payload jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_workout public.client_workouts%rowtype;
+  v_user uuid;
+  v_draft public.workout_drafts%rowtype;
+begin
+  select * into v_workout from public.client_workouts where id = p_client_workout_id;
+  v_user := fxa_private.require_workout_recorder(v_workout);
+  if p_request_id is null or p_payload is null or jsonb_typeof(p_payload) <> 'object' then
+    raise exception 'Invalid draft.';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_request_id::text, 43));
+  if exists (select 1 from public.workout_sessions where request_id = p_request_id) then
+    raise exception 'DRAFT_FINISHED' using errcode = 'P0001';
+  end if;
+  select * into v_draft from public.workout_drafts where client_workout_id = v_workout.id and user_id = v_user for update;
+  if v_draft.id is null then
+    insert into public.workout_drafts (client_workout_id, user_id, request_id, payload)
+    values (v_workout.id, v_user, p_request_id, p_payload);
+    return 1;
+  end if;
+  if v_draft.request_id <> p_request_id or p_expected_version is distinct from v_draft.version then
+    raise exception 'DRAFT_CHANGED' using errcode = 'P0001';
+  end if;
+  update public.workout_drafts set payload = p_payload, version = version + 1, updated_at = now() where id = v_draft.id;
+  return v_draft.version + 1;
+end;
+$$;
+
+create or replace function public.log_workout_session(
+  p_client_workout_id uuid,
+  p_sets jsonb,
+  p_notes text default null,
+  p_request_id uuid default null,
+  p_performed_at timestamptz default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_user uuid;
+  v_workout public.client_workouts%rowtype;
+  v_session_id uuid;
+  v_set jsonb;
+  v_item public.client_workout_items%rowtype;
+  v_weight numeric;
+  v_reps integer;
+  v_set_no integer;
+begin
+  if auth.uid() is null then
+    raise exception 'Sign in required.' using errcode = '42501';
+  end if;
+  if p_request_id is null then
+    raise exception 'Request id required.';
+  end if;
+  perform pg_advisory_xact_lock(hashtextextended(p_request_id::text, 43));
+  select id into v_session_id from public.workout_sessions where request_id = p_request_id and logged_by = auth.uid();
+  if v_session_id is not null then
+    return v_session_id;
+  end if;
+
+  select * into v_workout from public.client_workouts where id = p_client_workout_id;
+  v_user := fxa_private.require_workout_recorder(v_workout);
+
+  if p_sets is null or jsonb_typeof(p_sets) <> 'array' or jsonb_array_length(p_sets) = 0 or jsonb_array_length(p_sets) > 200 then
+    raise exception 'Add at least one set.';
+  end if;
+  if p_notes is not null and char_length(p_notes) > 2000 then
+    raise exception 'Notes are too long.';
+  end if;
+  if p_performed_at is not null and (p_performed_at > now() + interval '10 minutes' or p_performed_at < now() - interval '14 days') then
+    raise exception 'Workout date must be within the last 14 days.';
+  end if;
+
+  insert into public.workout_sessions (client_workout_id, client_id, mode, performed_at, logged_by, notes, request_id)
+  values (v_workout.id, v_workout.client_id, v_workout.mode, coalesce(p_performed_at, now()), v_user, nullif(btrim(p_notes), ''), p_request_id)
+  returning id into v_session_id;
+
+  for v_set in select * from jsonb_array_elements(p_sets) loop
+    select * into v_item from public.client_workout_items
+    where id = (v_set ->> 'item_id')::uuid and client_workout_id = v_workout.id;
+    if v_item.id is null then
+      raise exception 'Exercise does not belong to this workout.';
+    end if;
+    v_set_no := (v_set ->> 'set_no')::integer;
+    v_weight := nullif(v_set ->> 'weight_kg', '')::numeric;
+    v_reps := nullif(v_set ->> 'reps', '')::integer;
+    if v_set_no is null or v_set_no not between 1 and 20 then
+      raise exception 'Invalid set number.';
+    end if;
+    if v_weight is not null and v_weight not between 0 and 1000 then
+      raise exception 'Weight must be between 0 and 1000 kg.';
+    end if;
+    if v_reps is not null and v_reps not between 0 and 200 then
+      raise exception 'Reps must be between 0 and 200.';
+    end if;
+    insert into public.workout_set_logs (session_id, item_id, exercise_name, exercise_name_en, set_no, weight_kg, reps)
+    values (v_session_id, v_item.id, v_item.exercise_name, v_item.exercise_name_en, v_set_no, v_weight, v_reps);
+  end loop;
+
+  delete from public.workout_drafts where client_workout_id = v_workout.id and user_id = v_user and request_id = p_request_id;
+  return v_session_id;
+end;
+$$;
+
+-- 10. Execution rights ------------------------------------------------------------------------------
+do $do$
+declare
+  f text;
+begin
+  foreach f in array array[
+    'public.staff_update_client_note(uuid, text)', 'public.fxa_staff_names(uuid[])', 'public.fxa_staff_directory()',
+    'public.fxa_nutrition_overview(date)', 'public.save_meal(uuid, uuid, integer, jsonb, jsonb)',
+    'public.review_meal(uuid, integer, text, text)', 'public.save_workout_template(uuid, timestamptz, jsonb, jsonb)',
+    'public.save_client_workout_items(uuid, timestamptz, jsonb)', 'public.save_workout_draft(uuid, uuid, integer, jsonb)',
+    'public.assign_workout_template(uuid, uuid, text, text)', 'public.log_workout_session(uuid, jsonb, text, uuid, timestamptz)'
+  ] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+end
+$do$;
+revoke execute on function fxa_private.require_workout_recorder(public.client_workouts) from public;

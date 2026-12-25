@@ -7,17 +7,17 @@ import TrainerNav from "@/components/TrainerNav";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
-import { isMissingWorkoutSchema, sortItems, type Exercise, type Template, type TemplateItem, type WorkoutLevel } from "@/lib/workouts";
+import { isMissingWorkoutSchema, isWorkoutChanged, libraryName, sortItems, type Exercise, type Template, type TemplateItem, type WorkoutLevel } from "@/lib/workouts";
 
-type Draft = { id: string | null; title: string; description: string; level: WorkoutLevel | ""; items: TemplateItem[] };
+type Draft = { id: string | null; updatedAt: string | null; title: string; description: string; level: WorkoutLevel | ""; items: TemplateItem[] };
 
 const LEVELS: WorkoutLevel[] = ["beginner", "intermediate", "advanced"];
-const emptyDraft = (): Draft => ({ id: null, title: "", description: "", level: "", items: [] });
+const emptyDraft = (): Draft => ({ id: null, updatedAt: null, title: "", description: "", level: "", items: [] });
 const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
 
 export default function WorkoutLibraryPage() {
   const access = useCoachingAccess();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const router = useRouter();
   const [clients, setClients] = useState<{ id: string; full_name: string }[]>([]);
   const [view, setView] = useState<"templates" | "exercises">("templates");
@@ -51,8 +51,7 @@ export default function WorkoutLibraryPage() {
     void Promise.resolve().then(load);
   }, [access.ready, load]);
 
-  const activeExercises = useMemo(() => exercises.filter((e) => e.is_active), [exercises]);
-  const exerciseName = useMemo(() => new Map(exercises.map((e) => [e.id, e.name])), [exercises]);
+  const exerciseName = useMemo(() => new Map(exercises.map((e) => [e.id, libraryName(e, lang)])), [exercises, lang]);
   const query = search.trim().toLowerCase();
   const shownTemplates = templates.filter((tpl) => !query || tpl.title.toLowerCase().includes(query));
   const shownExercises = exercises.filter((e) => !query || `${e.name} ${e.name_en || ""} ${e.category || ""}`.toLowerCase().includes(query));
@@ -61,6 +60,7 @@ export default function WorkoutLibraryPage() {
     setMessage("");
     setDraft({
       id: template.id,
+      updatedAt: template.updated_at,
       title: template.title,
       description: template.description || "",
       level: template.level || "",
@@ -87,31 +87,23 @@ export default function WorkoutLibraryPage() {
     if (!draft) return;
     if (!draft.title.trim()) return setMessage(t("workout.needTitle"));
     if (draft.items.length === 0 || draft.items.some((item) => !item.exercise_id)) return setMessage(t("workout.needItems"));
+    if (draft.items.some((item) => (item.rest_seconds ?? 0) > 900)) return setMessage(t("workout.restMax"));
     setSaving(true);
     setMessage("");
-    const fields = { title: draft.title.trim(), description: draft.description.trim() || null, level: draft.level || null, updated_at: new Date().toISOString() };
-    let templateId = draft.id;
-    if (templateId) {
-      const { error: updateError } = await supabase.from("workout_templates").update(fields).eq("id", templateId);
-      if (updateError) return finish(updateError.message);
-      const { error: deleteError } = await supabase.from("workout_template_items").delete().eq("template_id", templateId);
-      if (deleteError) return finish(deleteError.message);
-    } else {
-      const { data, error: insertError } = await supabase.from("workout_templates").insert({ ...fields, created_by: access.userId }).select("id").single();
-      if (insertError || !data) return finish(insertError?.message || "Save failed");
-      templateId = data.id as string;
-    }
-    const rows = draft.items.map((item, position) => ({
-      template_id: templateId,
-      position,
-      exercise_id: item.exercise_id,
-      sets: Math.min(20, Math.max(1, Number(item.sets) || 1)),
-      reps: String(item.reps || "10").slice(0, 20),
-      rest_seconds: item.rest_seconds === null || Number.isNaN(Number(item.rest_seconds)) ? null : Number(item.rest_seconds),
-      notes: item.notes?.trim() || null,
-    }));
-    const { error: itemsError } = await supabase.from("workout_template_items").insert(rows);
-    if (itemsError) return finish(itemsError.message);
+    // One transaction: the earlier exercises stay if anything in the new version is refused.
+    const { error: saveError } = await supabase.rpc("save_workout_template", {
+      p_template_id: draft.id,
+      p_expected_updated_at: draft.updatedAt,
+      p_template: { title: draft.title.trim(), description: draft.description.trim() || null, level: draft.level || null },
+      p_items: draft.items.map((item) => ({
+        exercise_id: item.exercise_id,
+        sets: Math.min(20, Math.max(1, Number(item.sets) || 1)),
+        reps: String(item.reps || "10").trim().slice(0, 20) || "10",
+        rest_seconds: item.rest_seconds,
+        notes: item.notes?.trim() || null,
+      })),
+    });
+    if (saveError) return finish(isWorkoutChanged(saveError) ? t("workout.changedElsewhere") : saveError.message);
     finish(t("workout.saved"), true);
   }
 
@@ -160,7 +152,7 @@ export default function WorkoutLibraryPage() {
   // Starts a new template from an existing one; the original stays unchanged.
   function duplicateTemplate(template: Template) {
     editTemplate(template);
-    setDraft((current) => current && { ...current, id: null, title: `${template.title} (${t("workout.copySuffix")})`.slice(0, 120) });
+    setDraft((current) => current && { ...current, id: null, updatedAt: null, title: `${template.title} (${t("workout.copySuffix")})`.slice(0, 120) });
   }
 
   async function toggleExercise(exercise: Exercise) {
@@ -232,8 +224,8 @@ export default function WorkoutLibraryPage() {
                     <span className="w-6 text-sm text-zinc-500">{index + 1}</span>
                     <select aria-label={t("workout.exercise")} value={item.exercise_id} onChange={(e) => updateItem(index, { exercise_id: e.target.value })} className={input}>
                       <option value="">{t("workout.exercise")}…</option>
-                      {activeExercises.map((exercise) => (
-                        <option key={exercise.id} value={exercise.id}>{exercise.name}{exercise.name_en && exercise.name_en !== exercise.name ? ` · ${exercise.name_en}` : ""}</option>
+                      {exercises.filter((exercise) => exercise.is_active || exercise.id === item.exercise_id).map((exercise) => (
+                        <option key={exercise.id} value={exercise.id}>{libraryName(exercise, lang)}{exercise.is_active ? "" : ` (${t("workout.hiddenExercise")})`}</option>
                       ))}
                     </select>
                   </div>
@@ -325,7 +317,7 @@ export default function WorkoutLibraryPage() {
                   {shownExercises.map((exercise) => (
                     <li key={exercise.id} className={`flex items-center justify-between gap-3 p-3 ${exercise.is_active ? "" : "opacity-50"}`}>
                       <div className="min-w-0">
-                        <p className="truncate font-semibold">{exercise.name}</p>
+                        <p className="truncate font-semibold">{libraryName(exercise, lang)}</p>
                         <p className="truncate text-xs text-zinc-400">{[exercise.name_en, exercise.category, exercise.equipment].filter(Boolean).join(" · ")}</p>
                       </div>
                       <div className="flex shrink-0 items-center gap-3 text-xs font-semibold">

@@ -4,9 +4,10 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
+import { fetchStaffDirectory } from "@/lib/staffNames";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import TrainerNav from "../../../components/TrainerNav";
-import { currentPackage } from "../../../lib/businessTime";
+import { currentPackage, toCalendarDate } from "../../../lib/businessTime";
 import {
   NEEDS_ATTENTION,
   PACKAGE_STATE_LABEL,
@@ -52,7 +53,6 @@ type PurchaseRow = {
 type StaffProfileRow = {
   id: string;
   full_name: string | null;
-  email: string | null;
   role: string | null;
 };
 
@@ -150,9 +150,9 @@ function toNumber(value: number | string | null | undefined) {
 function formatDate(value: string | null) {
   if (!value) return "-";
 
-  const date = new Date(value);
+  const date = toCalendarDate(value);
 
-  if (Number.isNaN(date.getTime())) return "-";
+  if (!date) return "-";
 
   return date.toLocaleDateString("en-CA", {
     timeZone: "America/Toronto",
@@ -342,11 +342,7 @@ function TrainerClientsPageContent() {
           )
           .order("created_at", { ascending: false }),
 
-        supabase
-          .from("profiles")
-          .select("id, full_name, email, role")
-          .in("role", ["trainer", "nutrition_coach"])
-          .order("full_name", { ascending: true }),
+        fetchStaffDirectory(["trainer", "nutrition_coach"]),
 
         supabase
           .from("session_history")
@@ -422,7 +418,7 @@ function TrainerClientsPageContent() {
     const map = new Map<string, string>();
 
     staffProfiles.forEach((staff) => {
-      map.set(staff.id, staff.full_name || staff.email || "Unnamed Staff");
+      map.set(staff.id, staff.full_name || "Unnamed Staff");
     });
 
     return map;

@@ -62,6 +62,7 @@ export function totals(meals: Pick<Meal, "mode" | "meal_items">[]) {
   let photoOnly = 0;
   let known = 0;
   for (const meal of meals) {
+    // A meal with named foods is never "photo only", even when no nutrient is known.
     if (meal.mode === "photo_only" || !meal.meal_items?.length) {
       photoOnly += 1;
       NUTRIENTS.forEach((n) => (complete[n] = false));
@@ -112,25 +113,10 @@ export function isMissingNutritionSchema(error: { message?: string; code?: strin
   return error.code === "42P01" || error.code === "PGRST205" || /meals|meal_items|schema cache/i.test(error.message || "");
 }
 
-/** Shrinks a photo in the browser (longest side 1600 px, JPEG) before upload. */
-export async function compressPhoto(file: File): Promise<Blob> {
-  if (!file.type.startsWith("image/")) throw new Error("not-an-image");
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" } as ImageBitmapOptions).catch(() => null);
-  if (!bitmap) return file;
-  const scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.82));
-  return blob || file;
-}
-
-export async function uploadMealPhoto(clientId: string, file: File) {
-  const blob = await compressPhoto(file);
+/** Uploads a prepared photo to the client's private folder and returns its path. */
+export async function uploadMealPhoto(clientId: string, photo: Blob) {
   const path = `${clientId}/${crypto.randomUUID()}.jpg`;
-  const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, blob, { contentType: "image/jpeg", upsert: false });
+  const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, photo, { contentType: "image/jpeg", upsert: false });
   if (error) throw error;
   return path;
 }
@@ -161,6 +147,8 @@ function cleanItems(items: MealItem[]) {
 
 export type MealDraft = {
   id: string | null;
+  /** Version the client opened; null for a new meal. */
+  version: number | null;
   eatenAt: string; // Toronto datetime-local
   mealType: MealType;
   mode: "detailed" | "photo_only";
@@ -169,39 +157,49 @@ export type MealDraft = {
   items: MealItem[];
 };
 
+/** The meal was changed (another screen, or the client) after it was opened. */
+export const isMealChanged = (error: { message?: string } | null | undefined) => /MEAL_CHANGED/.test(error?.message || "");
+
 /**
- * Saves a meal and its items. New meals: insert meal then items. Edits: update the
- * meal, then replace its items (the database reopens any earlier review). Returns the id.
+ * Saves a meal and its foods in one database transaction. For a new meal, repeating the
+ * same requestId updates that meal instead of adding another one.
  */
-export async function saveMeal(clientId: string, userId: string, draft: MealDraft, copiedFrom: string | null = null) {
-  const eatenAt = inputToIso(draft.eatenAt);
+export async function saveMeal(draft: MealDraft, requestId: string, copiedFrom: string | null = null) {
+  const eatenAt = draft.eatenAt ? inputToIso(draft.eatenAt) : null;
   if (!eatenAt) throw new Error("invalid-time");
-  const items = draft.mode === "photo_only" ? [] : cleanItems(draft.items);
-  const fields = { eaten_at: eatenAt, meal_type: draft.mealType, mode: draft.mode, photo_path: draft.photoPath, notes: draft.notes.trim() || null };
-  let mealId = draft.id;
-  if (mealId) {
-    const { error } = await supabase.from("meals").update(fields).eq("id", mealId);
-    if (error) throw error;
-    const { error: delError } = await supabase.from("meal_items").delete().eq("meal_id", mealId);
-    if (delError) throw delError;
-  } else {
-    const { data, error } = await supabase
-      .from("meals")
-      .insert({ ...fields, client_id: clientId, source: "client", recorded_by: userId, copied_from: copiedFrom })
-      .select("id")
-      .single();
-    if (error || !data) throw error || new Error("save-failed");
-    mealId = data.id as string;
-  }
-  if (items.length) {
-    const { error } = await supabase.from("meal_items").insert(items.map((item) => ({ ...item, meal_id: mealId })));
-    if (error) throw error;
-  }
-  return mealId!;
+  if (Date.parse(eatenAt) > Date.now() + 10 * 60000) throw new Error("future-time");
+  const { error } = await supabase.rpc("save_meal", {
+    p_meal_id: draft.id,
+    p_request_id: requestId,
+    p_expected_version: draft.version,
+    p_meal: { eaten_at: eatenAt, meal_type: draft.mealType, mode: draft.mode, photo_path: draft.photoPath, notes: draft.notes.trim() || null, copied_from: copiedFrom },
+    p_items: draft.mode === "photo_only" ? [] : cleanItems(draft.items),
+  });
+  if (error) throw error;
+}
+
+/** Records a review for exactly the version on screen. */
+export async function reviewMeal(meal: Pick<Meal, "id" | "version">, status: "reviewed" | "needs_changes", feedback: string) {
+  return supabase.rpc("review_meal", { p_meal_id: meal.id, p_expected_version: meal.version, p_status: status, p_feedback: feedback || null });
+}
+
+/** The meal most people log at this Toronto hour. */
+export function mealTypeAt(localTime: string): MealType {
+  const hour = Number(localTime.slice(11, 13));
+  if (hour >= 4 && hour < 11) return "breakfast";
+  if (hour >= 11 && hour < 15) return "lunch";
+  if (hour >= 17 && hour < 22) return "dinner";
+  return "snack";
+}
+
+/** Monday of the week that contains `day`. */
+export function weekStartOf(day: string) {
+  return addDays(day, -((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7));
 }
 
 export async function deleteMeal(meal: Pick<Meal, "id" | "photo_path">) {
-  const { error } = await supabase.from("meals").delete().eq("id", meal.id);
+  const { data, error } = await supabase.from("meals").delete().eq("id", meal.id).select("id");
   if (error) throw error;
+  if (!data?.length) throw new Error("not-deleted");
   if (meal.photo_path) await supabase.storage.from(PHOTO_BUCKET).remove([meal.photo_path]);
 }

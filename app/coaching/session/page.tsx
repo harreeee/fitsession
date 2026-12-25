@@ -9,11 +9,13 @@ import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import { addDays, businessDate, torontoInstant } from "@/lib/businessTime";
+import { loadOpenDraftIds } from "@/lib/workoutDraft";
 import {
   isMissingWorkoutSchema,
   lastSetsByItem,
   loadClientWorkouts,
   loadWorkoutSessions,
+  recordedName,
   sortItems,
   type ClientWorkout,
   type WorkoutSession,
@@ -28,7 +30,7 @@ const input = "min-h-12 w-full rounded-xl border border-white/10 bg-black px-3 t
 // PT records the weights -> PT scans the client's QR on the scanner.
 export default function StartSessionPage() {
   const access = useCoachingAccess();
-  const { t, time: formatClock } = useI18n();
+  const { t, lang, time: formatClock } = useI18n();
   const [step, setStep] = useState<Step>("client");
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [booked, setBooked] = useState<{ client_id: string; starts_at: string }[]>([]);
@@ -41,13 +43,15 @@ export default function StartSessionPage() {
   const [workout, setWorkout] = useState<ClientWorkout | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [openDrafts, setOpenDrafts] = useState<Set<string>>(new Set());
 
   const chooseClient = useCallback(async (picked: ClientRow) => {
     setClient(picked);
     setWorkout(null);
     setError("");
     setBusy(true);
-    const [workoutRes, sessionRes] = await Promise.all([loadClientWorkouts(picked.id), loadWorkoutSessions(picked.id, 20)]);
+    const [workoutRes, sessionRes, drafts] = await Promise.all([loadClientWorkouts(picked.id), loadWorkoutSessions(picked.id, 20), loadOpenDraftIds()]);
+    setOpenDrafts(drafts);
     setBusy(false);
     const failure = workoutRes.error || sessionRes.error;
     if (failure) {
@@ -93,7 +97,7 @@ export default function StartSessionPage() {
     const { data, error: rpcError } = await supabase.rpc("assign_workout_template", { p_client_id: client.id, p_template_id: templateId, p_mode: "pt", p_title: null });
     if (rpcError) {
       setBusy(false);
-      setError(rpcError.message);
+      setError(/not assigned/.test(rpcError.message) ? t("session.notAssigned") : rpcError.message);
       return;
     }
     const { data: rows } = await loadClientWorkouts(client.id);
@@ -208,32 +212,32 @@ export default function StartSessionPage() {
                           {w.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
                         </span>
                       </div>
-                      <p className="mt-1 text-xs text-zinc-400">{sortItems(w.client_workout_items).map((i) => i.exercise_name).join(" · ")}</p>
+                      {openDrafts.has(w.id) ? <p className="mt-1 text-xs font-semibold text-yellow-300">{t("draft.continue")}</p> : null}
+                      <p className="mt-1 text-xs text-zinc-400">{sortItems(w.client_workout_items).map((i) => recordedName(i, lang)).join(" · ")}</p>
                     </button>
                   </li>
                 ))}
               </ul>
-            ) : (
+            ) : null}
               <div className="rounded-2xl border border-white/10 bg-[#111] p-4">
-                <p className="text-sm text-zinc-300">{t("session.noWorkout")}</p>
-                <select aria-label={t("workout.assignFrom")} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${input} mt-3`}>
-                  <option value="">{t("workout.assignFrom")}…</option>
-                  {templates.map((tpl) => (
-                    <option key={tpl.id} value={tpl.id}>{tpl.title}</option>
-                  ))}
-                </select>
-                <button type="button" onClick={assignAndStart} disabled={!templateId || busy} className="mt-3 min-h-12 w-full rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-40">
-                  {t("session.assignAndStart")}
-                </button>
-              </div>
-            )}
+              <p className="text-sm text-zinc-300">{t(workouts.length ? "session.otherTemplate" : "session.noWorkout")}</p>
+              <select aria-label={t("workout.assignFrom")} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${input} mt-3`}>
+                <option value="">{t("workout.assignFrom")}…</option>
+                {templates.map((tpl) => (
+                  <option key={tpl.id} value={tpl.id}>{tpl.title}</option>
+                ))}
+              </select>
+              <button type="button" onClick={assignAndStart} disabled={!templateId || busy} className="mt-3 min-h-12 w-full rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-40">
+                {t("session.assignAndStart")}
+              </button>
+            </div>
             <Link href={`/coaching/clients/${client.id}`} className="block text-center text-sm text-zinc-400 underline">{t("session.editWorkouts")}</Link>
           </section>
         ) : null}
 
         {step === "log" && workout ? (
           <div className="mt-4">
-            <WorkoutLogger workout={workout} lastSets={lastSets} onCancel={() => setStep("workout")} onSaved={() => setStep("done")} />
+            <WorkoutLogger workout={workout} lastSets={lastSets} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={() => setStep("done")} />
           </div>
         ) : null}
 

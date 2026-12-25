@@ -3,6 +3,7 @@
 import { ChangeEvent, useEffect, useMemo, useState } from "react";
 import * as XLSX from "xlsx";
 import { supabase } from "../../../lib/supabaseClient";
+import { toCalendarDate } from "@/lib/businessTime";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
@@ -190,11 +191,12 @@ function cleanDate(value: unknown) {
 function formatDate(value: string | null) {
   if (!value) return "-";
 
-  const date = new Date(value);
+  const date = toCalendarDate(value);
 
-  if (Number.isNaN(date.getTime())) return "-";
+  if (!date) return "-";
 
   return date.toLocaleDateString("en-CA", {
+    timeZone: "America/Toronto",
     year: "numeric",
     month: "short",
     day: "numeric",

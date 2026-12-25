@@ -73,9 +73,7 @@ async function loadLive(): Promise<Live> {
     leadsNewRes,
     demosRes,
     convertedRes,
-    trackedRes,
-    nutritionDueRes,
-    followDoneRes,
+    nutritionRes,
     surveysRes,
     casesRes,
   ] = await Promise.all([
@@ -91,13 +89,12 @@ async function loadLive(): Promise<Live> {
     supabase.from("leads").select("id", { count: "exact", head: true }).gte("created_at", month.startIso).lt("created_at", month.endIso),
     supabase.from("leads").select("id", { count: "exact", head: true }).gte("demo_at", nowIso),
     supabase.from("leads").select("id", { count: "exact", head: true }).gte("converted_at", month.startIso).lt("converted_at", month.endIso),
-    supabase.from("nutrition_client_status").select("client_id", { count: "exact", head: true }),
-    supabase.from("nutrition_client_status").select("client_id", { count: "exact", head: true }).lte("next_follow_at", nowIso),
-    supabase.from("nutrition_follow_logs").select("id", { count: "exact", head: true }).gte("follow_date", `${monthKey}-01`),
+    supabase.rpc("fxa_nutrition_overview", { p_month_start: `${monthKey}-01` }),
     supabase.from("client_surveys").select("q1_rating, q2_rating, q3_rating").gte("submitted_at", since90),
     supabase.from("survey_red_flags").select("id", { count: "exact", head: true }).neq("status", "resolved"),
   ]);
 
+  const nutrition = nutritionRes.error ? null : (nutritionRes.data as { tracked: number; due: number; done_month: number } | null);
   const bookings = bookingsRes.error ? null : ((bookingsRes.data || []) as { status: string }[]);
   const sum = (res: { data: unknown; error: unknown }) =>
     res.error ? null : ((res.data || []) as { amount: number | string | null }[]).reduce((total, row) => total + Number(row.amount || 0), 0);
@@ -123,9 +120,9 @@ async function loadLive(): Promise<Live> {
     leadsNew: count(leadsNewRes),
     demosAhead: count(demosRes),
     leadsConverted: count(convertedRes),
-    nutritionTracked: count(trackedRes),
-    nutritionDue: count(nutritionDueRes),
-    nutritionDoneMonth: count(followDoneRes),
+    nutritionTracked: nutrition?.tracked ?? null,
+    nutritionDue: nutrition?.due ?? null,
+    nutritionDoneMonth: nutrition?.done_month ?? null,
     surveyAvg: ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null,
     openCases: count(casesRes),
   };

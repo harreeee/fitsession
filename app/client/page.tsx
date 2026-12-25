@@ -3,6 +3,7 @@ import { currentPackage as selectCurrentPackage } from "@/lib/businessTime";
 
 import { FormEvent, Suspense, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
+import { fetchStaffNames } from "@/lib/staffNames";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PageSkeleton } from "@/components/ui/PageTitle";
@@ -75,11 +76,6 @@ type UpcomingBooking = {
   status: string;
   notes: string | null;
   trainer_name: string;
-};
-
-type TrainerProfile = {
-  id: string;
-  full_name: string | null;
 };
 
 function getFirstName(fullName: string) {
@@ -590,17 +586,7 @@ function ClientPortal() {
       return;
     }
 
-    const { data: trainerProfiles } = await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .in("id", trainerIds);
-
-    const trainerMap = new Map(
-      ((trainerProfiles || []) as TrainerProfile[]).map((profile) => [
-        profile.id,
-        profile.full_name || "",
-      ])
-    );
+    const trainerMap = await fetchStaffNames(trainerIds);
 
     setUpcomingBookings(
       rawBookings.map((booking) => ({
@@ -654,8 +640,7 @@ function ClientPortal() {
   async function loadHomeExtras(current: ClientData) {
     const staffIds = [current.assigned_trainer_id, current.assigned_nutrition_coach_id].filter((id): id is string => Boolean(id));
     if (!staffIds.length) return setTeam([]);
-    const { data } = await supabase.from("profiles").select("id, full_name").in("id", staffIds);
-    const names = new Map(((data || []) as { id: string; full_name: string | null }[]).map((p) => [p.id, p.full_name || ""]));
+    const names = await fetchStaffNames(staffIds);
     const members: { role: "pt" | "coach"; name: string }[] = [];
     if (current.assigned_trainer_id && names.get(current.assigned_trainer_id)) members.push({ role: "pt", name: names.get(current.assigned_trainer_id)! });
     if (current.assigned_nutrition_coach_id && names.get(current.assigned_nutrition_coach_id)) members.push({ role: "coach", name: names.get(current.assigned_nutrition_coach_id)! });

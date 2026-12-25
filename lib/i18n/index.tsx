@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useSyncExternalStore } from "react";
+import { toCalendarDate } from "@/lib/businessTime";
 import { MESSAGES, type Language, type MessageKey } from "./messages";
 
 export type { Language, MessageKey } from "./messages";
@@ -70,18 +71,13 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const t = useCallback<I18n["t"]>((key, values) => translate(lang, key, values), [lang]);
 
   const value = useMemo<I18n>(() => {
-    const toDate = (input: string | Date | null | undefined) => {
-      if (!input) return null;
-      const parsed = input instanceof Date ? input : new Date(input);
-      return Number.isNaN(parsed.getTime()) ? null : parsed;
-    };
     return {
       lang,
       locale,
       setLang: setLanguage,
       t,
       date: (input, options) => {
-        const parsed = toDate(input);
+        const parsed = toCalendarDate(input);
         if (!parsed) return "-";
         return parsed.toLocaleDateString(locale, {
           timeZone: BUSINESS_TIME_ZONE,
@@ -89,7 +85,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
         });
       },
       time: (input) => {
-        const parsed = toDate(input);
+        const parsed = toCalendarDate(input);
         if (!parsed) return "-";
         return parsed.toLocaleTimeString(locale, { timeZone: BUSINESS_TIME_ZONE, hour: "numeric", minute: "2-digit" });
       },

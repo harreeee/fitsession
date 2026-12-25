@@ -31,3 +31,12 @@ test('Overlapping FXA time blocks exclude :00 and :30 starts but keep adjacent s
  const starts=b.slotsForDay(day,[{weekday:4,start_minute:1080,end_minute:1260}],busy,now).map(x=>x.starts_at);
  assert.deepEqual(starts,['2026-10-29T23:30:00.000Z','2026-10-30T00:00:00.000Z']);
 });
+
+test('calendar dates keep their day in Toronto; instants are unchanged', () => {
+  const { toCalendarDate } = require('../lib/businessTime.ts');
+  const show = (v) => toCalendarDate(v).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+  for (const day of ['2027-01-31', '2026-07-01', '2026-03-08', '2026-11-01']) assert.equal(show(day), day);
+  assert.equal(show('2026-12-25T02:00:00Z'), '2026-12-24');
+  assert.equal(toCalendarDate('nope'), null);
+  assert.equal(toCalendarDate(null), null);
+});

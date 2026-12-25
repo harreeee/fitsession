@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../../lib/supabaseClient";
+import { toCalendarDate } from "@/lib/businessTime";
 import { getCurrentUserRole } from "../../../../lib/checkUserRole";
 import {
   getRoleDisplayName,
@@ -73,10 +74,11 @@ type InactiveClientRow = {
 function formatDate(value: string | null | undefined) {
   if (!value) return "-";
 
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "-";
+  const date = toCalendarDate(value);
+  if (!date) return "-";
 
   return date.toLocaleDateString("en-CA", {
+    timeZone: "America/Toronto",
     year: "numeric",
     month: "short",
     day: "numeric",

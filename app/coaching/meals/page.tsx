@@ -10,7 +10,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import { addDays } from "@/lib/businessTime";
-import { dayRange, isMissingNutritionSchema, MEAL_SELECT, signedPhotoUrls, today, type Meal, type ReviewStatus } from "@/lib/meals";
+import { dayRange, isMealChanged, isMissingNutritionSchema, MEAL_SELECT, reviewMeal, signedPhotoUrls, today, type Meal } from "@/lib/meals";
 
 type Row = Meal & { clients: { full_name: string } | null };
 const FILTERS = ["pending", "needs_changes", "reviewed"] as const;
@@ -63,19 +63,24 @@ function MealReview() {
     void Promise.resolve().then(load);
   }, [access.ready, load]);
 
-  async function review(meal: Row, status: ReviewStatus) {
+  async function review(meal: Row, status: "reviewed" | "needs_changes") {
     const text = (feedback[meal.id] || "").trim();
     if (status === "needs_changes" && !text) return setMessage(t("meal.feedbackRequired"));
     setBusy(meal.id);
-    const { error: updateError } = await supabase.from("meals").update({ review_status: status, coach_feedback: text || null }).eq("id", meal.id);
+    const { error: reviewError } = await reviewMeal(meal, status, text);
     setBusy(null);
-    if (updateError) return setMessage(updateError.message);
+    if (reviewError) {
+      setMessage(isMealChanged(reviewError) ? t("meal.reviewStale", { name: meal.clients?.full_name || "" }) : reviewError.message);
+      if (isMealChanged(reviewError)) void load();
+      return;
+    }
     setMessage(t("meal.reviewSaved", { name: meal.clients?.full_name || "" }));
     void load();
   }
 
   if (!access.ready) return <PageSkeleton />;
-  const readOnly = access.role === "manager";
+  // Official nutrition reviews belong to the nutrition coach; PTs and managers read.
+  const readOnly = access.role !== "admin" && access.role !== "nutrition_coach";
   const adminSide = access.role === "admin" || access.role === "manager";
 
   return (
@@ -83,7 +88,7 @@ function MealReview() {
       <div className="mx-auto max-w-3xl">
         {adminSide ? <Link href="/admin" className="mb-4 inline-block text-sm font-semibold text-yellow-300">← Admin</Link> : <TrainerNav active="Meals" />}
         <h1 className="text-3xl font-black">{t("meal.reviewTitle")}</h1>
-        <p className="mt-1 text-sm text-zinc-400">{t("meal.reviewHint")}</p>
+        <p className="mt-1 text-sm text-zinc-400">{t(readOnly ? "meal.readOnlyHint" : "meal.reviewHint")}</p>
         {clientFilter && rows[0]?.clients ? (
           <p className="mt-2 text-sm text-yellow-200">
             {rows[0].clients.full_name} · <Link href="/coaching/meals" className="underline">{t("meal.allClients")}</Link>
