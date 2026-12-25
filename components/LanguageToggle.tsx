@@ -1,9 +1,14 @@
 "use client";
 
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { useI18n, type Language } from "@/lib/i18n";
 
-export default function LanguageToggle() {
+// The sign-in screens place the toggle in their own layout, clear of the form.
+const INLINE_PATHS = ["/login", "/client/activate"];
+
+export default function LanguageToggle({ inline = false }: { inline?: boolean }) {
+  const pathname = usePathname();
   const { lang, setLang, t } = useI18n();
 
   useEffect(() => {
@@ -24,8 +29,14 @@ export default function LanguageToggle() {
     </button>
   );
 
+  if (!inline && INLINE_PATHS.includes(pathname)) return null;
+
+  const place = inline
+    ? "bg-fxa-ink"
+    : "fixed bottom-24 right-4 z-[90] border border-yellow-400/25 bg-black/85 shadow-2xl shadow-black/50 backdrop-blur md:bottom-4";
+
   return (
-    <div className="fixed bottom-24 right-4 z-[90] flex rounded-full border border-yellow-400/25 bg-black/85 p-1 text-[11px] font-black uppercase tracking-[0.12em] shadow-2xl shadow-black/50 backdrop-blur md:bottom-4">
+    <div className={`${place} flex rounded-full p-1 text-[11px] font-black uppercase tracking-[0.12em]`}>
       {option("en", "EN", t("lang.useEn"))}
       {option("vi", "VI", t("lang.useVi"))}
     </div>
