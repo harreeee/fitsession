@@ -5,24 +5,24 @@
 -- 1. Staff profile rows: names come from fxa_staff_names() / fxa_staff_directory() now.
 drop policy if exists fxa_interim_staff_names on public.profiles;
 
--- 2. Client records: PTs and nutrition coaches read the clients assigned to them, which
--- includes the contact details they need. Management and the client keep their policies.
+-- 2. Client records: PTs and nutrition coaches read every client (owner decision 2026-12-24)
+-- except a colleague's own record; the note can be changed for assigned clients only.
 drop policy if exists trainers_and_admins_can_read_clients on public.clients;
 drop policy if exists clients_select_staff_roles on public.clients;
 drop policy if exists staff_update_client_note_only on public.clients;
 create policy clients_coach_read on public.clients for select to authenticated
-  using (id in (select public.fxa_my_client_ids()));
+  using (id in (select public.fxa_viewable_client_ids()));
 create policy clients_coach_note_update on public.clients for update to authenticated
   using (id in (select public.fxa_my_client_ids()))
   with check (id in (select public.fxa_my_client_ids()));
 
--- 3. Session records: a coach's own sessions plus those of assigned clients.
+-- 3. Session records: a coach's own sessions plus those of clients they may view.
 drop policy if exists "Admin staff can view session history" on public.session_history;
 drop policy if exists "staff can read session history" on public.session_history;
 create policy session_history_coach_read on public.session_history for select to authenticated
   using (
     (trainer_id = auth.uid() and public.current_user_role() in ('trainer', 'nutrition_coach'))
-    or client_id in (select public.fxa_my_client_ids())
+    or client_id in (select public.fxa_viewable_client_ids())
   );
 drop policy if exists trainers_and_admins_can_read_logs on public.session_logs;
 drop policy if exists trainers_and_admins_can_insert_logs on public.session_logs;
@@ -31,15 +31,15 @@ drop policy if exists session_logs_select_trainer_own on public.session_logs;
 create policy session_logs_coach_read on public.session_logs for select to authenticated
   using (
     (trainer_id = auth.uid() and public.current_user_role() in ('trainer', 'nutrition_coach'))
-    or client_id in (select public.fxa_my_client_ids())
+    or client_id in (select public.fxa_viewable_client_ids())
   );
 
--- 4. Packages of assigned clients; purchases (prices and debt) are for management only.
+-- 4. Packages; purchases (prices and debt) are for management only.
 drop policy if exists session_packages_select_staff_roles on public.session_packages;
 drop policy if exists "staff can read session packages" on public.session_packages;
 drop policy if exists trainers_and_admins_can_read_packages on public.session_packages;
 create policy session_packages_coach_read on public.session_packages for select to authenticated
-  using (client_id in (select public.fxa_my_client_ids()));
+  using (client_id in (select public.fxa_viewable_client_ids()));
 drop policy if exists client_purchases_select_staff_roles on public.client_purchases;
 
 -- 5. Meals and workout contents change only through the atomic functions.

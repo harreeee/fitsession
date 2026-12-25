@@ -272,8 +272,7 @@ export default function HistoryPage() {
     }
 
     const historyRows = (historyResult.data || []) as HistoryLog[];
-    // Coaches read full records for assigned clients only; other people from their own past
-    // sessions appear by name.
+    // Client records this person may not open still appear by name in their own past sessions.
     const clientRows = (clientsResult.data || []) as ClientRow[];
     const known = new Set(clientRows.flatMap((client) => [client.id, client.profile_id]));
     const extraNames = await fetchClientNames(historyRows.map((row) => row.client_id).filter((id) => id && !known.has(id)));

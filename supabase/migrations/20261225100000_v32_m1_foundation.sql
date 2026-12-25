@@ -158,9 +158,8 @@ end;
 $$;
 
 -- 4b. Substitute access for one session ------------------------------------------------------------
--- Admin or manager lets a coach cover one client for a limited time. It covers the PT workouts,
--- their earlier results and recording; nothing else (no nutrition, measurements, contact
--- details, private files or editing of the program).
+-- Admin or manager lets a coach cover one client for a limited time: they may record PT
+-- workouts for that client. The long-term program and everything else stay read-only.
 create table if not exists public.session_access_grants (
   id uuid primary key default gen_random_uuid(),
   client_id uuid not null references public.clients(id) on delete cascade,
@@ -251,9 +250,70 @@ as $$
      or (public.current_user_role() = 'nutrition_coach' and c.assigned_nutrition_coach_id = auth.uid());
 $$;
 
--- Names only: assigned clients, clients being covered now, and people from the coach's own
--- past sessions and bookings. There is no list of everyone else; an unknown client is
--- identified by scanning their QR code.
+-- Owner decision 2026-12-24: PTs and nutrition coaches may VIEW every client (contact, packages,
+-- sessions, workouts, meals, progress). Changing anything still needs the assignment, and
+-- prices stay with management. A colleague's own fitness record is not included.
+create or replace function public.fxa_viewable_client_ids()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.id from public.clients c
+  where public.current_user_role() in ('admin', 'manager')
+     or c.id in (select public.fxa_my_client_ids())
+     or (public.current_user_role() in ('trainer', 'nutrition_coach')
+         and not exists (select 1 from public.profiles p where p.id = c.profile_id and p.role <> 'client'));
+$$;
+
+create or replace function public.fxa_can_view_client(p_client_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p_client_id in (select public.fxa_viewable_client_ids());
+$$;
+
+drop policy if exists body_weight_select on public.body_weight_entries;
+create policy body_weight_select on public.body_weight_entries for select to authenticated
+  using (public.fxa_is_own_client(client_id) or client_id in (select public.fxa_viewable_client_ids()));
+drop policy if exists activity_select on public.activity_entries;
+create policy activity_select on public.activity_entries for select to authenticated
+  using (public.fxa_is_own_client(client_id) or client_id in (select public.fxa_viewable_client_ids()));
+drop policy if exists client_goals_select on public.client_goals;
+create policy client_goals_select on public.client_goals for select to authenticated
+  using (public.fxa_is_own_client(client_id) or client_id in (select public.fxa_viewable_client_ids()));
+drop policy if exists body_measurements_select on public.body_measurements;
+create policy body_measurements_select on public.body_measurements for select to authenticated
+  using (public.fxa_is_own_client(client_id) or client_id in (select public.fxa_viewable_client_ids()));
+drop policy if exists recovery_logs_select on public.recovery_logs;
+create policy recovery_logs_select on public.recovery_logs for select to authenticated
+  using (public.fxa_is_own_client(client_id) or client_id in (select public.fxa_viewable_client_ids()));
+drop policy if exists meals_select on public.meals;
+create policy meals_select on public.meals for select to authenticated
+  using (public.fxa_is_own_client(client_id) or client_id in (select public.fxa_viewable_client_ids()));
+drop policy if exists meal_items_select on public.meal_items;
+create policy meal_items_select on public.meal_items for select to authenticated
+  using (exists (select 1 from public.meals m where m.id = meal_id
+    and (public.fxa_is_own_client(m.client_id) or m.client_id in (select public.fxa_viewable_client_ids()))));
+
+do $do$
+begin
+  if to_regclass('storage.objects') is null then
+    return;
+  end if;
+  execute $p$drop policy if exists "Clients and coaches read meal photos" on storage.objects$p$;
+  execute $p$create policy "Clients and coaches read meal photos" on storage.objects for select to authenticated
+    using (bucket_id = 'meal-photos' and (
+      public.fxa_is_own_client(nullif((storage.foldername(name))[1], '')::uuid)
+      or public.fxa_can_view_client(nullif((storage.foldername(name))[1], '')::uuid)))$p$;
+end
+$do$;
+
+-- Clients a coach may start a session with: assigned, or being covered now.
 create or replace function public.fxa_my_clients()
 returns table (id uuid, full_name text, relation text)
 language plpgsql
@@ -290,7 +350,7 @@ begin
   return query
     select c.id, c.full_name from public.clients c
     where c.id = any (p_ids) and (
-      public.fxa_can_conduct_session(c.id)
+      public.fxa_can_view_client(c.id)
       or exists (select 1 from public.session_history sh where sh.client_id = c.id and sh.trainer_id = v_uid)
       or exists (select 1 from public.bookings b where b.client_id = c.id and b.trainer_id = v_uid)
     );
@@ -751,18 +811,18 @@ drop policy if exists workout_sessions_staff_read on public.workout_sessions;
 drop policy if exists workout_set_logs_staff_read on public.workout_set_logs;
 
 create policy client_workouts_coach_read on public.client_workouts for select to authenticated
-  using (public.fxa_can_coach_client(client_id) or (status = 'active' and mode = 'pt' and public.fxa_can_conduct_session(client_id)));
+  using (client_id in (select public.fxa_viewable_client_ids()));
 create policy client_workouts_coach_update on public.client_workouts for update to authenticated
   using (public.current_user_role() <> 'manager' and public.fxa_can_coach_client(client_id))
   with check (public.current_user_role() <> 'manager' and public.fxa_can_coach_client(client_id));
 create policy client_workout_items_coach_read on public.client_workout_items for select to authenticated
   using (exists (select 1 from public.client_workouts w where w.id = client_workout_id
-    and (public.fxa_can_coach_client(w.client_id) or (w.status = 'active' and w.mode = 'pt' and public.fxa_can_conduct_session(w.client_id)))));
+    and w.client_id in (select public.fxa_viewable_client_ids())));
 create policy workout_sessions_coach_read on public.workout_sessions for select to authenticated
-  using (public.fxa_can_coach_client(client_id) or (mode = 'pt' and public.fxa_can_conduct_session(client_id)));
+  using (client_id in (select public.fxa_viewable_client_ids()));
 create policy workout_set_logs_coach_read on public.workout_set_logs for select to authenticated
   using (exists (select 1 from public.workout_sessions s where s.id = session_id
-    and (public.fxa_can_coach_client(s.client_id) or (s.mode = 'pt' and public.fxa_can_conduct_session(s.client_id)))));
+    and s.client_id in (select public.fxa_viewable_client_ids())));
 
 create or replace function fxa_private.client_workout_guard()
 returns trigger
@@ -1134,7 +1194,7 @@ declare
 begin
   foreach f in array array[
     'public.fxa_can_conduct_session(uuid)', 'public.fxa_grant_session_access(uuid, uuid, timestamptz, timestamptz, text)',
-    'public.fxa_revoke_session_access(uuid)', 'public.fxa_my_client_ids()', 'public.fxa_my_clients()', 'public.fxa_client_names(uuid[])',
+    'public.fxa_revoke_session_access(uuid)', 'public.fxa_my_client_ids()', 'public.fxa_viewable_client_ids()', 'public.fxa_can_view_client(uuid)', 'public.fxa_my_clients()', 'public.fxa_client_names(uuid[])',
     'public.fxa_coach_mismatches()', 'public.fxa_set_nutrition_coach(uuid, uuid)', 'public.fxa_resolve_past_booking(uuid, text, uuid, text)', 'public.set_daily_steps(uuid, date, integer, text)',
     'public.fxa_staff_names(uuid[])', 'public.fxa_staff_directory()',
     'public.fxa_nutrition_overview(date)', 'public.save_meal(uuid, uuid, integer, jsonb, jsonb)',

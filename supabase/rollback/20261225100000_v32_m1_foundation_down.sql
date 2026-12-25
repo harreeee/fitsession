@@ -1,6 +1,6 @@
 -- Rollback of 20261225100000_v32_m1_foundation.sql. Run 20261225110000_v32_m1_lockdown_down.sql first
 -- if step 3 was applied, and redeploy the previous app version.
--- The hotfix (step 1) is kept on purpose, and so is assignment-based access to workouts:
+-- The hotfix (step 1) is kept on purpose, and so is assignment-based editing of workouts:
 -- undoing them would reopen known holes. Reactivate deactivated staff before running this.
 -- Deletes unfinished workout drafts and substitute grants; no finished record is removed.
 begin;
@@ -43,19 +43,12 @@ drop function if exists fxa_private.reject_future_entry();
 drop function if exists fxa_private.client_workout_guard();
 drop function if exists fxa_private.profile_deactivation_guard();
 truncate public.workout_drafts;
-drop policy if exists client_workouts_coach_read on public.client_workouts;
 drop policy if exists client_workouts_coach_update on public.client_workouts;
-drop policy if exists client_workout_items_coach_read on public.client_workout_items;
-drop policy if exists workout_sessions_coach_read on public.workout_sessions;
-drop policy if exists workout_set_logs_coach_read on public.workout_set_logs;
 create policy client_workouts_coach_all on public.client_workouts for all to authenticated
   using (public.fxa_can_coach_client(client_id)) with check (public.fxa_can_coach_client(client_id));
 create policy client_workout_items_coach_all on public.client_workout_items for all to authenticated
   using (exists (select 1 from public.client_workouts w where w.id = client_workout_id and public.fxa_can_coach_client(w.client_id)))
   with check (exists (select 1 from public.client_workouts w where w.id = client_workout_id and public.fxa_can_coach_client(w.client_id)));
-create policy workout_sessions_coach_read on public.workout_sessions for select to authenticated using (public.fxa_can_coach_client(client_id));
-create policy workout_set_logs_coach_read on public.workout_set_logs for select to authenticated
-  using (exists (select 1 from public.workout_sessions s where s.id = session_id and public.fxa_can_coach_client(s.client_id)));
 -- assign_workout_template() and log_workout_session() keep their new versions: same signature,
 -- and the old ones did not check the assignment. Only the draft clean-up inside
 -- log_workout_session() needs the drafts table, so that table stays (empty).

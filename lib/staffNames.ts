@@ -28,7 +28,7 @@ export async function fetchMyClients() {
   return { data: (data || []) as MyClient[], error };
 }
 
-/** Names for clients the coach is assigned to, covers, or has had a session or booking with. */
+/** Names of the clients behind these ids, as far as this person may view them. */
 export async function fetchClientNames(ids: (string | null | undefined)[]) {
   const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
   const names = new Map<string, string>();

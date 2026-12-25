@@ -198,10 +198,8 @@ export default function ClientWorkoutsPage() {
         )}
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="text-2xl font-semibold">{t("workout.clientWorkouts", { name: clientName || t("common.client") })}</h1>
-          {relation === "assigned" ? <>
           <Link href={`/coaching/clients/${clientId}/progress`} className="text-sm font-semibold text-yellow-300">{t("progress.openProgress")} →</Link>
           <Link href={`/coaching/meals?client=${clientId}`} className="text-sm font-semibold text-yellow-300">{t("meal.openMeals")} →</Link>
-          </> : null}
         </div>
 
         {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
@@ -314,7 +312,7 @@ export default function ClientWorkoutsPage() {
                       ))}
                     </ol>
                     <div className="mt-3 grid grid-cols-3 gap-2">
-                      {access.role === "manager" ? null : <button type="button" onClick={() => { setMessage(""); setLogging(workout); }} className="min-h-11 rounded-xl bg-yellow-400 text-sm font-bold text-black">{t("workout.start")}</button>}
+                      {access.role === "manager" || relation === "none" ? null : <button type="button" onClick={() => { setMessage(""); setLogging(workout); }} className="min-h-11 rounded-xl bg-yellow-400 text-sm font-bold text-black">{t("workout.start")}</button>}
                       {canEdit ? <>
                       <button type="button" onClick={() => startEdit(workout)} className="min-h-11 rounded-xl border border-white/15 text-sm text-white">{t("workout.edit")}</button>
                       <button type="button" onClick={() => setStatus(workout, "archived")} className="min-h-11 rounded-xl border border-white/10 text-sm text-zinc-400">{t("workout.archive")}</button>

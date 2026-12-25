@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import TrainerNav from "@/components/TrainerNav";
 import MealCard from "@/components/meals/MealCard";
 import { PageSkeleton } from "@/components/ui/PageTitle";
+import { fetchMyClients } from "@/lib/staffNames";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
@@ -23,8 +24,8 @@ export default function MealReviewPage() {
   );
 }
 
-// Review queue for PTs, nutrition coaches and admins. Row-level security limits the list
-// to clients the staff member coaches; managers read only.
+// Review queue. Coaches see the queue of their own clients here and any single client through
+// ?client=; only the assigned nutrition coach or an admin can review.
 function MealReview() {
   const access = useCoachingAccess();
   const { t, date } = useI18n();
@@ -33,6 +34,7 @@ function MealReview() {
   const [rows, setRows] = useState<Row[]>([]);
   const [photos, setPhotos] = useState<Map<string, string>>(new Map());
   const [feedback, setFeedback] = useState<Record<string, string>>({});
+  const [mine, setMine] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -45,7 +47,11 @@ function MealReview() {
       .gte("eaten_at", dayRange(addDays(today(), -30)).from)
       .order("eaten_at", { ascending: filter !== "reviewed" })
       .limit(60);
+    const isCoach = access.role === "trainer" || access.role === "nutrition_coach";
+    const assigned = isCoach ? (await fetchMyClients()).data.filter((c) => c.relation === "assigned").map((c) => c.id) : [];
+    setMine(assigned);
     if (clientFilter) query = query.eq("client_id", clientFilter);
+    else if (isCoach) query = query.in("client_id", assigned);
     const { data, error: loadError } = await query;
     if (loadError) {
       setError(isMissingNutritionSchema(loadError) ? t("meal.migrationMissing") : loadError.message);
@@ -56,7 +62,7 @@ function MealReview() {
     setRows(list);
     setFeedback(Object.fromEntries(list.map((m) => [m.id, m.coach_feedback || ""])));
     setPhotos(await signedPhotoUrls(list.flatMap((m) => (m.photo_path ? [m.photo_path] : []))));
-  }, [filter, clientFilter, t]);
+  }, [filter, clientFilter, t, access.role]);
 
   useEffect(() => {
     if (!access.ready) return;
@@ -118,7 +124,7 @@ function MealReview() {
                 meal={meal}
                 photoUrl={meal.photo_path ? photos.get(meal.photo_path) : null}
                 actions={
-                  readOnly ? null : (
+                  readOnly || (access.role !== "admin" && !mine.includes(meal.client_id)) ? null : (
                     <div className="w-full space-y-2">
                       <label className="block text-xs text-zinc-400">
                         {t("meal.feedback")}

@@ -213,7 +213,7 @@ test('only the assigned nutrition coach or an admin reviews; the PT reads', asyn
   await as(u.ptA);
   assert.equal((await rows('select 1 from meals where id=$1', [m.id])).length, 1);
   await as(u.ncB);
-  assert.equal((await rows('select 1 from meals')).length, 0);
+  assert.ok((await rows('select 1 from meals')).length > 0); // may look, may not review
   await as(u.ncA);
   await assert.rejects(db.query("select review_meal($1,$2,'needs_changes','  ')", [m.id, m.version]), /Feedback is required/);
   await review();
@@ -249,8 +249,8 @@ test('client workouts follow the coaching assignment', async () => {
   for (const who of ['ptB', 'ncB']) {
     await as(u[who]);
     await assert.rejects(db.query('select assign_workout_template($1,$2)', [cA, tid]), denied);
-    assert.equal((await rows('select 1 from client_workouts')).length, 0);
-    assert.equal((await rows('select 1 from client_workout_items')).length, 0);
+    assert.equal((await rows('select 1 from client_workouts')).length, 1);
+    assert.ok((await rows('select 1 from client_workout_items')).length > 0);
     await db.query("update client_workouts set status='archived' where id=$1", [workout]);
   }
   await as(u.ncA);
@@ -297,6 +297,8 @@ test('workout drafts survive, detect a second device and end with the session', 
   assert.ok(set.exercise_name_en);
   await as(u.ptB);
   await assert.rejects(log(id()), denied);
+  assert.ok((await rows('select 1 from workout_set_logs')).length > 0);
+  await as(u.clientB);
   assert.equal((await rows('select 1 from workout_set_logs')).length, 0);
 });
 
@@ -325,17 +327,35 @@ test('removing a staff account keeps the entries they recorded', async () => {
   assert.equal(Number(row.weight_kg), 80);
 });
 
-test('coaches read records of assigned clients only; nobody but management reads prices', async () => {
+test('coaches view every client, change only assigned ones, and never see prices', async () => {
   const count = async (t) => (await rows(`select 1 from ${t}`)).length;
-  for (const [who, expected] of Object.entries({ ptA: 1, ncA: 1, ptB: 0, ncB: 0, clientA: 1, clientB: 1, admin: 2, manager: 2 })) {
+  for (const [who, expected] of Object.entries({ ptA: 2, ncA: 2, ptB: 2, ncB: 2, clientA: 1, clientB: 1, admin: 2, manager: 2 })) {
     await as(u[who]);
     assert.equal(await count('clients'), expected, `${who} clients`);
     assert.equal(await count('session_packages'), expected, `${who} packages`);
   }
   await as(u.ptB);
-  assert.equal(await count('session_history'), 1); // their own session, no more
-  assert.deepEqual((await rows('select full_name from fxa_client_names($1)', [[cA, cB]])).map((r) => r.full_name), ['A']);
-  assert.equal(await count('fxa_my_clients()'), 0);
+  assert.deepEqual((await rows('select full_name from fxa_client_names($1)', [[cA, cB]])).map((r) => r.full_name).sort(), ['A', 'B']);
+  assert.equal(await count('fxa_my_clients()'), 0); // cannot start a session with them
+  // Unassigned: every kind of change is refused.
+  for (const who of ['ptB', 'ncB']) {
+    await as(u[who]);
+    await assert.rejects(db.query("insert into body_weight_entries(client_id,measured_at,weight_kg,source,recorded_by) values($1,now(),70,'coach',$2)", [cA, u[who]]), denied);
+    await assert.rejects(db.query('insert into client_goals(client_id,daily_steps,updated_by) values($1,1,$2)', [cA, u[who]]), denied);
+    await assert.rejects(db.query('select staff_update_client_note($1,$2)', [cA, 'x']), denied);
+    for (const t of ['client_workouts', 'body_weight_entries', 'activity_entries']) assert.equal((await db.query(`update ${t} set client_id = client_id where client_id = $1`, [cA])).affectedRows, 0, t);
+  }
+  // A colleague who also trains here: their own record stays private from other coaches.
+  await root();
+  const own = (await one("insert into clients(profile_id,full_name,qr_token) values($1,'ptA self','qself') returning id", [u.ptA])).id;
+  await db.query("insert into body_weight_entries(client_id,measured_at,weight_kg,source,recorded_by) values($1,now(),88,'client',$2)", [own, u.ptA]);
+  await as(u.ptB);
+  assert.equal(await count('clients'), 2);
+  assert.equal((await rows('select 1 from body_weight_entries where client_id=$1', [own])).length, 0);
+  await as(u.ptA);
+  assert.equal((await rows('select 1 from body_weight_entries where client_id=$1', [own])).length, 1);
+  await root();
+  await db.query('delete from clients where id=$1', [own]);
   for (const who of ['ptA', 'ncA', 'ptB']) {
     await as(u[who]);
     assert.equal(await count('client_purchases'), 0, who);
@@ -353,7 +373,7 @@ test('profile photos: own, own coaches and management', async () => {
   for (const who of ['clientB', 'ptB', 'ncB']) assert.equal(await can(who), false, who);
 });
 
-test('a substitute sees and records the PT workout only, for the granted time only', async () => {
+test('a substitute may record the PT workout, only while granted, and edit nothing', async () => {
   const grant = (from, to, user = u.ptB) => one(`select fxa_grant_session_access($1,$2,now()+$3::interval,now()+$4::interval) v`, [cA, user, from, to]).then((r) => r.v);
   for (const who of ['ptA', 'ptB', 'clientA']) { await as(u[who]); await assert.rejects(grant('0', '2 hours'), denied); }
   await as(u.manager);
@@ -376,9 +396,7 @@ test('a substitute sees and records the PT workout only, for the granted time on
   await db.query('select save_workout_draft($1,$2,0,$3::jsonb)', [workout, req, '{}']);
   await db.query('select log_workout_session($1,$2::jsonb,null,$3)', [workout, JSON.stringify([{ item_id: it, set_no: 1, weight_kg: 20, reps: 5 }]), req]);
   // Everything else stays closed.
-  assert.equal((await rows('select 1 from clients where id=$1', [cA])).length, 0);
-  assert.equal((await rows('select 1 from meal_items')).length, 0);
-  for (const t of ['session_packages', 'client_purchases', 'meals', 'body_weight_entries', 'body_measurements', 'activity_entries', 'client_goals', 'recovery_logs']) assert.equal((await rows(`select 1 from ${t} where client_id = $1`, [cA])).length, 0, t);
+  assert.equal((await rows('select 1 from client_purchases')).length, 0);
   const row = await one('select * from client_workout_items where id=$1', [it]);
   await assert.rejects(db.query('select save_client_workout_items($1,$2,$3::jsonb)', [workout, await stamp('client_workouts', workout), JSON.stringify([row])]), denied);
   await assert.rejects(db.query('select assign_workout_template($1,$2)', [cA, (await one('select id from workout_templates limit 1')).id]), denied);
@@ -389,7 +407,6 @@ test('a substitute sees and records the PT workout only, for the granted time on
   await db.query('select fxa_revoke_session_access($1)', [now]);
   await db.query('select fxa_revoke_session_access($1)', [later]);
   await as(u.ptB);
-  assert.equal((await rows('select 1 from client_workouts')).length, 0);
   await assert.rejects(db.query('select log_workout_session($1,$2::jsonb,null,$3)', [workout, '[]', id()]), denied);
   // Expiry works without anyone revoking.
   await root();
@@ -466,7 +483,7 @@ test('deactivation closes everything at once, keeps history, and only restores t
   assert.equal((await one('select count(*)::int n from workout_sessions where logged_by=$1', [u.ptA])).n, before);
   assert.equal(await set(u.admin, u.ptA, true), 'trainer');
   await as(u.ptA);
-  assert.deepEqual((await rows('select id from clients')).map((r) => r.id), [cA]); // the assignment, not the old cover
+  assert.deepEqual((await rows('select id from fxa_my_clients()')).map((r) => r.id), [cA]); // the assignment, not the old cover
   assert.equal((await one('select fxa_can_conduct_session($1) v', [cB])).v, false);
   await as(u.admin);
   assert.deepEqual((await rows('select action, role from staff_account_events order by created_at')).map((r) => r.action), ['deactivated', 'reactivated']);
@@ -485,7 +502,7 @@ test('dashboard counts and the conflict list need admin or manager', async () =>
   await db.query("update clients set status='active'");
   await db.query('insert into nutrition_client_status(client_id,nutrition_coach_id) values($1,$2)', [cA, u.ncB]);
   await as(u.ncB);
-  assert.equal((await rows('select 1 from clients')).length, 0); // the follow-up list alone gives no access
+  assert.equal((await one('select fxa_can_coach_client($1) v', [cA])).v, false); // the follow-up list alone gives no rights
   await assert.rejects(db.query('select fxa_set_nutrition_coach($1,$2)', [cA, u.ncB]), denied);
   await as(u.manager);
   assert.equal((await rows('select * from fxa_coach_mismatches()')).length, 1);
@@ -507,9 +524,8 @@ test('rollback gives the old app its writes back but reopens no known hole', asy
   await db.query("insert into meals(client_id,eaten_at,meal_type,recorded_by) values($1,now(),'lunch',$2)", [cA, u.clientA]);
   assert.equal((await rows("select 1 from profiles where role='client'")).length, 1);
   await as(u.ptB);
-  assert.equal((await rows('select 1 from clients')).length, 0);
   assert.equal((await rows('select 1 from client_purchases')).length, 0);
-  assert.equal((await rows('select 1 from client_workouts')).length, 0);
+  assert.equal((await db.query("update client_workouts set title='x'")).affectedRows, 0);
   assert.equal((await one('select fxa_can_coach_client($1) v', [cA])).v, false);
   await as(u.ptA);
   assert.equal((await db.query("update meals set review_status='reviewed' where client_id=$1", [cA])).affectedRows, 0);

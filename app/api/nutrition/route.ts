@@ -172,7 +172,8 @@ export async function GET(request: Request) {
     const activeClients = (clientsResult.data || []).filter(
       (client) => String(client.status || "").toLowerCase() !== "inactive",
     );
-    const visibleClients = activeClients.filter((client) => isAssignedTo(profile, client));
+    // Every nutrition role may view all clients; changes below follow the assignment.
+    const visibleClients = activeClients;
     const visibleClientIds = visibleClients.map((client) => client.id as string);
     const visibleClientSet = new Set(visibleClientIds);
     const visibleStatuses = statusRows.filter((row) =>

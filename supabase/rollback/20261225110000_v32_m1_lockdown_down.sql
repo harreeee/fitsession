@@ -1,7 +1,6 @@
 -- Rollback of 20261225110000_v32_m1_lockdown.sql, for when the previous app version must run
 -- again. It returns only what that version needs to write meals and workouts, plus staff names.
--- The restrictions on client records, contact details, session history, packages and purchases
--- stay: with the previous version, coaches see their assigned clients only.
+-- Prices, client notes of unassigned clients and staff contact details stay closed to coaches.
 begin;
 create policy fxa_interim_staff_names on public.profiles for select to authenticated using (role <> 'client');
 create policy meals_client_insert on public.meals for insert to authenticated
