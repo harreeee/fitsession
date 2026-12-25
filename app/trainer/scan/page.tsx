@@ -11,6 +11,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { fetchClientNames } from "@/lib/staffNames";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
+import { HOME_READY, playBadge, prepareCelebrations } from "@/lib/celebrate";
 import StaffBottomNav from "@/components/StaffBottomNav";
 
 type ScanResult = {
@@ -1136,6 +1137,9 @@ export default function TrainerScanPage() {
       if(!isValidUuid(data?.history_id)||data.session_topic!==cleanTopic||data.session_content!==cleanContent)throw new Error("Could not verify the saved session. Retry this form; do not scan again.");
       setLastScannedRemaining(data.remaining_after ?? null);
       setResult({type:"success",message:`SESSION COMPLETE - ${lastScannedClientName}. Content saved; session balance verified.`});
+      // The new number comes from the saved result, the old one from the scan before it.
+      const left=lastScannedType==="training"&&typeof data.remaining_after==="number"?data.remaining_after:null;
+      void prepareCelebrations().then(()=>playBadge({value:t("celebrate.sessionSaved"),label:left===null?lastScannedClientName:t("celebrate.sessionLeft",{name:lastScannedClientName,count:left}),roll:left!==null&&lastScannedRemaining!==null&&lastScannedRemaining!==left?{from:lastScannedRemaining,to:left}:null}));
       pendingScanRef.current=null;
       window.sessionStorage.removeItem(`fxa-session-draft:${trainerId}`);
       setShowNoteBox(false);setSessionTopic("");setSessionContent("");setTrainerNote("");clearSessionPhoto();setLastScannedHistoryId(null);
@@ -1465,6 +1469,11 @@ export default function TrainerScanPage() {
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [showNoteBox, lastScannedHistoryId]);
+
+  // Lets the welcome after signing in open onto a finished page.
+  useEffect(() => {
+    if (!checkingRole) window.dispatchEvent(new Event(HOME_READY));
+  }, [checkingRole]);
 
   if (checkingRole) {
     return (

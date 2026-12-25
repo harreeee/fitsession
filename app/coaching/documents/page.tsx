@@ -6,6 +6,7 @@ import DocumentReader from "@/components/library/DocumentReader";
 import StaffLibraryTabs from "@/components/library/StaffLibraryTabs";
 import TrainerNav from "@/components/TrainerNav";
 import { PageSkeleton } from "@/components/ui/PageTitle";
+import { playBadge, prepareCelebrations } from "@/lib/celebrate";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { checkPdf, fileSize, loadDocuments, loadShares, removePdf, TOPICS, uploadPdf, type Audience, type DocumentShare, type LibraryDocument, type Topic } from "@/lib/documents";
 import { plain } from "@/lib/foods";
@@ -159,6 +160,7 @@ export default function DocumentsPage() {
     if (sendError) return setMessage(sendError.message);
     setSending(null);
     setMessage(t(Number(data) === 1 ? "library.sentOne" : "library.sentMany", { count: Number(data) }));
+    if (Number(data) > 0) void prepareCelebrations().then(() => playBadge({ value: t("celebrate.sent"), label: doc.title, icon: "sent" }));
     void load();
   }
 

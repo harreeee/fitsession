@@ -8,6 +8,7 @@ import MealCard from "@/components/meals/MealCard";
 import { PageSkeleton } from "@/components/ui/PageTitle";
 import { fetchMyClients } from "@/lib/staffNames";
 import { supabase } from "@/lib/supabaseClient";
+import { playAllClear, prepareCelebrations } from "@/lib/celebrate";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import { addDays } from "@/lib/businessTime";
@@ -62,6 +63,7 @@ function MealReview() {
     setRows(list);
     setFeedback(Object.fromEntries(list.map((m) => [m.id, m.coach_feedback || ""])));
     setPhotos(await signedPhotoUrls(list.flatMap((m) => (m.photo_path ? [m.photo_path] : []))));
+    return list.length;
   }, [filter, clientFilter, t, access.role]);
 
   useEffect(() => {
@@ -81,7 +83,12 @@ function MealReview() {
       return;
     }
     setMessage(t("meal.reviewSaved", { name: meal.clients?.full_name || "" }));
-    void load();
+    // The last waiting meal in the whole queue, not just one client's.
+    const left = await load();
+    if (left === 0 && rows.length > 0 && filter === "pending" && !clientFilter) {
+      await prepareCelebrations();
+      playAllClear({ title: t("celebrate.allClear"), detail: t("celebrate.allClearHint") });
+    }
   }
 
   if (!access.ready) return <PageSkeleton />;

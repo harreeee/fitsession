@@ -20,7 +20,7 @@ const MARK = [
 ] as const;
 const WORD = "M544 0H656V23H571V55H655V78H571V137H544ZM672 0H699V137H672ZM712 0H829V23H784V137H757V23H712ZM842 0H887L949 114H951V0H977V137H933L869 23V137H842ZM996 0H1107V23H1022V55H1105V78H1022V114H1108V137H996ZM1206 136C1237 133 1255 119 1255 97C1255 80 1245 69 1224 63C1219 62 1219 62 1185 56C1155 51 1152 50 1150 42C1147 30 1160 22 1184 22C1209 22 1222 31 1225 49C1226 50 1226 51 1226 52L1227 52L1239 52C1254 52 1253 53 1252 48C1247 12 1211 -7 1164 2C1112 11 1108 62 1158 74C1161 74 1165 75 1186 79C1217 84 1216 84 1221 86C1226 89 1229 94 1228 101C1226 110 1215 115 1192 115C1165 115 1151 105 1147 85C1146 81 1148 82 1133 82C1118 82 1119 81 1120 86C1125 116 1147 134 1181 136C1183 136 1185 137 1185 137C1187 137 1202 136 1206 136ZM1350 136C1382 133 1400 119 1400 97C1400 81 1390 69 1370 63C1364 62 1363 62 1329 56C1299 51 1296 49 1295 40C1294 28 1306 22 1329 22C1354 22 1367 30 1370 48C1371 53 1370 52 1384 52C1400 52 1398 53 1397 47C1393 22 1375 6 1347 1C1316 -4 1284 5 1274 21C1264 36 1268 55 1282 65C1291 71 1298 73 1317 76C1322 77 1328 78 1330 78C1333 79 1338 80 1342 80C1362 84 1365 85 1369 88C1379 97 1372 110 1356 113C1322 120 1297 109 1292 85C1291 81 1293 82 1278 82C1263 82 1264 81 1265 86C1269 116 1291 134 1328 136C1332 137 1346 137 1350 136Z";
 
-/** Sent by the client home when its content is on screen. */
+/** Sent by the first page after signing in when its content is on screen. */
 export const HOME_READY = "fxa:home-ready";
 
 const reduced = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -278,17 +278,31 @@ export function playGoalReached(o: { title: string; from: number; to: number; un
   play(button, [{ transform: "translateY(24px)", opacity: 0 }, { transform: "none", opacity: 1 }], 380, at + 560).finished.then(() => button.focus({ preventScroll: true })).catch(() => undefined);
 }
 
-/** A daily or weekly goal: a small badge at the top that never blocks the screen. */
-export function playBadge(o: { value: string; label: string }) {
+/**
+ * A small badge at the top that never blocks the screen: a goal reached, a session saved, a
+ * document sent. `roll` shows the sessions left turning over to the new number; `icon: "sent"`
+ * sends off a paper plane.
+ */
+export function playBadge(o: { value: string; label: string; roll?: { from: number; to: number } | null; icon?: "tick" | "sent" }) {
   document.querySelectorAll("[data-celebration=badge]").forEach((el) => el.remove());
   const { host, root } = open(`
     .b{position:absolute;left:50%;top:max(14px,env(safe-area-inset-top));display:flex;align-items:center;gap:14px;width:max-content;max-width:calc(100vw - 24px);padding:12px 24px 12px 14px;border-radius:26px;background:${Y};color:#111;transform:translateX(-50%);box-shadow:0 14px 40px rgba(0,0,0,.55)}
     svg{width:54px;height:54px;flex:none;overflow:visible}
-    .v{font-size:31px;white-space:nowrap}.l{margin-top:3px;font:700 14px/1.3 Arial,sans-serif}`);
+    .v{font-size:31px;white-space:nowrap}.l{margin-top:3px;font:700 14px/1.3 Arial,sans-serif}
+    .t{position:relative;flex:none;width:58px;height:58px;overflow:hidden;border-radius:16px;background:#111;color:${Y};font-size:38px;font-variant-numeric:tabular-nums}
+    .t div{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding-right:.08em}.t.s{font-size:28px}`);
   host.dataset.celebration = "badge";
   host.setAttribute("role", "status");
   const rays = Array.from({ length: 12 }, (_, i) => `<path class="r" d="M27 -3V-11" transform="rotate(${i * 30} 27 27)" pathLength="1" stroke-dasharray="1 1"/>`).join("");
-  const badge = add(root, "b", `<svg viewBox="0 0 54 54" fill="none" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="27" cy="27" r="23" opacity=".18"/><circle class="o" cx="27" cy="27" r="23" pathLength="1" stroke-dasharray="1 1" transform="rotate(-90 27 27)"/><path class="k" d="m17 28 7 7 13-15" pathLength="1" stroke-dasharray="1 1"/><g stroke-width="3">${rays}</g></svg>`);
+  const plane = `<svg viewBox="0 0 54 54" aria-hidden="true"><g class="p"><path d="M4 26 50 6 38 48 25 34Z" fill="#111"/><path d="M25 34 50 6 20 30 21 45Z" fill="#111" opacity=".55"/></g></svg>`;
+  const ring = `<svg viewBox="0 0 54 54" fill="none" stroke="#111" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="27" cy="27" r="23" opacity=".18"/><circle class="o" cx="27" cy="27" r="23" pathLength="1" stroke-dasharray="1 1" transform="rotate(-90 27 27)"/><path class="k" d="m17 28 7 7 13-15" pathLength="1" stroke-dasharray="1 1"/><g stroke-width="3">${rays}</g></svg>`;
+  const badge = add(root, "b", o.roll ? "" : o.icon === "sent" ? plane : ring);
+  let turn: HTMLElement[] = [];
+  if (o.roll) {
+    const tile = add(badge, `t d${Math.max(o.roll.from, o.roll.to) > 99 ? " s" : ""}`);
+    tile.setAttribute("aria-hidden", "true"); // The label says the number in words.
+    turn = [text(tile, "", String(o.roll.from)), text(tile, "", String(o.roll.to))];
+  }
   const words = add(badge, "");
   text(words, "v d", o.value);
   text(words, "l", o.label);
@@ -300,6 +314,12 @@ export function playBadge(o: { value: string; label: string }) {
   draw(".o", 620, 260);
   draw(".k", 240, 820);
   badge.querySelectorAll(".r").forEach((el) => play(el, [{ strokeDashoffset: 1, opacity: 1 }, { strokeDashoffset: 0, opacity: 1, offset: 0.4 }, { strokeDashoffset: -1, opacity: 0 }], still ? 1 : 420, still ? 0 : 860, "ease-out"));
+  if (turn.length) {
+    play(turn[0], [{ transform: "none" }, { transform: "translateY(-100%)" }], still ? 1 : 420, still ? 0 : 620, "cubic-bezier(.7,0,.2,1)");
+    play(turn[1], [{ transform: "translateY(100%)" }, { transform: "none" }], still ? 1 : 420, still ? 0 : 620, "cubic-bezier(.7,0,.2,1)");
+  }
+  const flight = badge.querySelector(".p");
+  if (flight && !still) play(flight, [{ transform: "translate(-70px,56px) scale(.5)", opacity: 0 }, { transform: "translate(5px,-5px) scale(1.08)", opacity: 1, offset: 0.75 }, { transform: "none", opacity: 1 }], 620, 300);
   if (!still) play(badge, [{ scale: "1" }, { scale: "1.06" }, { scale: "1" }], 260, 860, "ease-out");
   play(badge, [shown, hidden], 300, 3200, "ease-in").onfinish = () => host.remove();
 }
@@ -367,4 +387,59 @@ export function playWorkoutDone(o: { title: string; detail: string; best?: { lab
       confetti(root, [Y, "#fff", "#a16207"], [{ x: 0.12, y: 0.42, angle: -1.9 }, { x: 0.88, y: 0.42, angle: -1.24 }], 34);
     }, at);
   }
+}
+
+/** Every waiting meal reviewed: the last cards are ticked and leave, and the table is clear. */
+export function playAllClear(o: { title: string; detail: string }) {
+  const { host, root } = open(`
+    .bg{position:absolute;inset:0;background:${K}}
+    .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;color:#fff;text-align:center}
+    .deck{position:relative;width:min(46vw,190px);aspect-ratio:4/5}
+    .card{position:absolute;inset:0;border-radius:22px;background:#fafafa;overflow:hidden}
+    .card svg{position:absolute;inset:0;width:100%;height:100%}
+    .last{border-radius:50%;inset:auto 0;top:10%;aspect-ratio:1;background:${Y}}
+    .title{margin-top:30px;font-size:min(17vw,92px);line-height:1.1;text-wrap:balance}.detail{margin-top:12px;font:700 17px/1.4 Arial,sans-serif;color:#d4d4d8}`);
+  host.style.pointerEvents = "auto";
+  host.setAttribute("role", "status");
+  const still = reduced();
+  const bg = add(root, "bg");
+  const inner = add(root, "in");
+  const deck = add(inner, "deck");
+  const tick = (color: string, width: number) => `<path class="k" d="m62 128 26 26 50-58" fill="none" stroke="${color}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1 1"/>`;
+  const last = add(deck, "card last", `<svg viewBox="0 0 200 200" aria-hidden="true"><g transform="translate(0 -25)">${tick("#111", 17)}</g></svg>`);
+  // A plate with a different meal on each card.
+  const food = [
+    `<path d="M62 96a38 38 0 0 1 76 0Z" fill="#a16207"/><circle cx="82" cy="122" r="15" fill="#4d7c0f"/><circle cx="116" cy="122" r="18" fill="#c2410c"/>`,
+    `<circle cx="84" cy="96" r="20" fill="#4d7c0f"/><path d="M104 84h34v44h-34z" fill="#b45309"/><circle cx="82" cy="130" r="13" fill="#facc15"/>`,
+    `<path d="M66 88h68l-10 46H76Z" fill="#ea580c"/><circle cx="88" cy="90" r="12" fill="#65a30d"/><circle cx="114" cy="90" r="12" fill="#fde68a"/>`,
+  ];
+  const cards = still ? [] : food.map((dish) => add(deck, "card", `<svg viewBox="0 0 200 250" aria-hidden="true"><circle cx="100" cy="106" r="66" fill="#e4e4e7"/><circle cx="100" cy="106" r="54" fill="#fff"/>${dish}<rect x="40" y="196" width="78" height="12" rx="6" fill="#d4d4d8"/><rect x="40" y="216" width="48" height="12" rx="6" fill="#e4e4e7"/><g class="ok" transform="translate(116 158) scale(.42)"><circle cx="100" cy="125" r="78" fill="${Y}"/>${tick("#111", 20)}</g></svg>`)).reverse();
+  const title = text(inner, "title d", o.title);
+  const detail = text(inner, "detail", o.detail);
+  const close = () => {
+    const end = play(host, [{ opacity: 1 }, { opacity: 0 }], 200, 0, "ease-in");
+    end.onfinish = () => host.remove();
+  };
+  const timer = window.setTimeout(close, 2900);
+  host.addEventListener("pointerdown", () => {
+    window.clearTimeout(timer);
+    close();
+  }, { once: true });
+  if (still) return;
+  play(bg, [{ opacity: 0 }, { opacity: 1 }], 180);
+  cards.forEach((card, i) => {
+    const at = 260 + i * 270;
+    const tilt = i === 0 ? 0 : i % 2 ? 5 : -5;
+    const side = i % 2 ? -1 : 1;
+    card.style.zIndex = String(9 - i);
+    play(card, [{ transform: `translateY(40px) rotate(${tilt}deg)`, opacity: 0 }, { transform: `rotate(${tilt}deg)`, opacity: 1 }], 240, i * 30);
+    play(card.querySelector(".k") as Element, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 150, at);
+    play(card.querySelector(".ok") as Element, [{ opacity: 0 }, { opacity: 1 }], 80, at - 30);
+    card.animate([{ transform: `rotate(${tilt}deg)` }, { transform: `translate(${side * (window.innerWidth * 0.62 + 160)}px,-60px) rotate(${side * 34}deg)` }], { duration: 380, delay: at + 170, easing: "cubic-bezier(.6,0,.9,.6)", fill: "forwards" });
+  });
+  const at = 260 + cards.length * 270 + 130;
+  play(last, [{ transform: "scale(.4)", opacity: 0 }, { transform: "none", opacity: 1 }], 340, at, SLAM);
+  play(last.querySelector(".k") as Element, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 260, at + 160, "cubic-bezier(.6,0,.2,1)");
+  play(title, [{ transform: "translateY(24px)", opacity: 0 }, { transform: "none", opacity: 1 }], 380, at + 120);
+  play(detail, [{ transform: "translateY(14px)", opacity: 0 }, { transform: "none", opacity: 1 }], 380, at + 220);
 }

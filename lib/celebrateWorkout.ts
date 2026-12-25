@@ -1,0 +1,35 @@
+import { playBadge, playWorkoutDone, prepareCelebrations } from "@/lib/celebrate";
+import { loadEarlierWeights, personalBest, recordedName, summarizeSets, type SavedSet } from "@/lib/workouts";
+import type { useI18n } from "@/lib/i18n";
+
+/**
+ * After a workout is saved. The client sees the barbell every time. For staff it only fills the
+ * screen for a client's new best, which is worth turning the phone around for; otherwise a
+ * small badge confirms what was saved.
+ */
+export async function celebrateWorkout(o: {
+  clientId: string;
+  clientName?: string;
+  sets: SavedSet[];
+  sessionId: string | null;
+  staff?: boolean;
+  t: ReturnType<typeof useI18n>["t"];
+  lang: ReturnType<typeof useI18n>["lang"];
+}) {
+  const { t, lang } = o;
+  const [earlier] = await Promise.all([
+    o.sessionId ? loadEarlierWeights(o.clientId, [...new Set(o.sets.map((set) => set.exercise_name))], o.sessionId) : [],
+    prepareCelebrations(),
+  ]);
+  const best = personalBest(o.sets, earlier);
+  const { sets: count, volumeKg } = summarizeSets(o.sets);
+  if (!count) return;
+  const setsText = t(count === 1 ? "celebrate.set" : "celebrate.sets", { count });
+  const detail = volumeKg ? t("celebrate.setsVolume", { sets: setsText, kg: volumeKg.toLocaleString() }) : setsText;
+  if (o.staff && !best) return playBadge({ value: t("celebrate.workoutSaved"), label: detail });
+  playWorkoutDone({
+    title: o.staff && o.clientName ? o.clientName : t("celebrate.workout"),
+    detail,
+    best: best ? { label: t("celebrate.best"), detail: `${recordedName(best, lang)} · ${best.weight_kg} ${t("workout.kg")}` } : null,
+  });
+}

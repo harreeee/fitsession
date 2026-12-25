@@ -10,20 +10,16 @@ import { supabase } from "@/lib/supabaseClient";
 import { fetchStaffNames } from "@/lib/staffNames";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
-import { playWorkoutDone, prepareCelebrations } from "@/lib/celebrate";
+import { celebrateWorkout } from "@/lib/celebrateWorkout";
 import {
   describeSets,
   isMissingWorkoutSchema,
   lastSetsByItem,
   loadClientWorkouts,
-  loadEarlierWeights,
   loadWorkoutSessions,
-  personalBest,
   recordedName,
   sortItems,
-  summarizeSets,
   type ClientWorkout,
-  type SavedSet,
   type WorkoutSession,
 } from "@/lib/workouts";
 
@@ -101,21 +97,6 @@ export default function ClientWorkoutsPage() {
     };
   }, [router, load, t]);
 
-  async function celebrate(id: string, sets: SavedSet[], sessionId: string | null) {
-    const [earlier] = await Promise.all([
-      sessionId ? loadEarlierWeights(id, [...new Set(sets.map((set) => set.exercise_name))], sessionId) : [],
-      prepareCelebrations(),
-    ]);
-    const best = personalBest(sets, earlier);
-    const { sets: count, volumeKg } = summarizeSets(sets);
-    const setsText = t(count === 1 ? "celebrate.set" : "celebrate.sets", { count });
-    playWorkoutDone({
-      title: t("celebrate.workout"),
-      detail: volumeKg ? t("celebrate.setsVolume", { sets: setsText, kg: volumeKg.toLocaleString() }) : setsText,
-      best: best ? { label: t("celebrate.best"), detail: `${recordedName(best, lang)} · ${best.weight_kg} ${t("workout.kg")}` } : null,
-    });
-  }
-
   const lastSets = useMemo(() => lastSetsByItem(sessions), [sessions]);
   const titles = useMemo(() => new Map(workouts.map((w) => [w.id, w.title])), [workouts]);
   const activeWorkouts = workouts.filter((w) => w.status === "active");
@@ -139,7 +120,7 @@ export default function ClientWorkoutsPage() {
                 setLogging(null);
                 setMessage(t("workout.finished"));
                 void load(clientId);
-                void celebrate(clientId, sets, sessionId);
+                void celebrateWorkout({ clientId, sets, sessionId, t, lang });
               }}
             />
           </div>
