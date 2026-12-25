@@ -10,6 +10,8 @@ import {
   supabase,
 } from "../../lib/supabaseClient";
 import { getHomePathForRole } from "../../lib/roleHomePath";
+import { useI18n } from "@/lib/i18n";
+import { HOME_READY, playWelcome, prepareCelebrations } from "@/lib/celebrate";
 
 const MOTIVATION_QUOTES = [
   "Discipline beats motivation when motivation disappears.",
@@ -40,6 +42,7 @@ function getDailyQuote() {
 }
 
 export default function LoginPage() {
+  const { t } = useI18n();
   const router = useRouter();
 
   const [showStaffLogin, setShowStaffLogin] = useState(false);
@@ -127,6 +130,7 @@ export default function LoginPage() {
 
     setLoading(true);
     setMessage("");
+    void prepareCelebrations();
 
     try {
       setRememberLoginPreference(rememberMe);
@@ -143,7 +147,7 @@ export default function LoginPage() {
 
       const { data: profile, error: profileError } = await supabase
         .from("profiles")
-        .select("role")
+        .select("role, full_name")
         .eq("id", loginData.user.id)
         .maybeSingle();
 
@@ -167,6 +171,10 @@ export default function LoginPage() {
         return;
       }
 
+      if (profile.role === "trainer" || profile.role === "nutrition_coach") {
+        const ready = new Promise((resolve) => window.addEventListener(HOME_READY, resolve, { once: true }));
+        void playWelcome({ greeting: t("client.welcome"), name: (profile.full_name || "").trim().split(/\s+/)[0] || "", ready });
+      }
       router.replace(destination);
     } catch (error) {
       setMessage(

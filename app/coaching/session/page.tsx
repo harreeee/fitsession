@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { celebrateWorkout } from "@/lib/celebrateWorkout";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import TrainerNav from "@/components/TrainerNav";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -245,7 +246,7 @@ export default function StartSessionPage() {
 
         {step === "log" && workout ? (
           <div className="mt-4">
-            <WorkoutLogger workout={workout} lastSets={lastSets} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={() => setStep("done")} />
+            <WorkoutLogger workout={workout} lastSets={lastSets} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={(sets, sessionId) => { setStep("done"); if (client) void celebrateWorkout({ clientId: client.id, clientName: client.full_name, sets, sessionId, staff: true, t, lang }); }} />
           </div>
         ) : null}
 

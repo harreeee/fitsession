@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import TrainerNav from "@/components/TrainerNav";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
+import { celebrateWorkout } from "@/lib/celebrateWorkout";
 import { supabase } from "@/lib/supabaseClient";
 import { fetchClientNames, fetchMyClients, fetchStaffNames } from "@/lib/staffNames";
 import { useI18n } from "@/lib/i18n";
@@ -215,10 +216,11 @@ export default function ClientWorkoutsPage() {
               workout={logging}
               lastSets={lastSets}
               onCancel={() => setLogging(null)}
-              onSaved={() => {
+              onSaved={(sets, sessionId) => {
                 setLogging(null);
                 setMessage(t("workout.finished"));
                 void load();
+                void celebrateWorkout({ clientId, clientName, sets, sessionId, staff: true, t, lang });
               }}
             />
           </div>
