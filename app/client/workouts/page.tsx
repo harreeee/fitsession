@@ -4,6 +4,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import OwnWorkoutForm, { fromSession, newOwnWorkout, readOwnDraft, type OwnWorkout } from "@/components/workouts/OwnWorkoutForm";
+import { BlockHeader } from "@/components/workouts/WorkoutPlan";
+import { inLanguage, prescription, toBlocks } from "@/lib/workoutPlan";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -23,6 +25,7 @@ import {
   setsByExercise,
   sortItems,
   type ClientWorkout,
+  workoutTitle,
   type WorkoutSession,
 } from "@/lib/workouts";
 
@@ -218,17 +221,18 @@ export default function ClientWorkoutsPage() {
               {activeWorkouts.map((workout) => (
                 <li key={workout.id} className="rounded-3xl border border-white/[0.08] bg-[#0e0e0e] p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <h2 className="text-lg font-semibold">{workout.title}</h2>
+                    <h2 className="text-lg font-semibold">{workoutTitle(workout, lang)}</h2>
                     <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${workout.mode === "pt" ? "bg-yellow-400/10 text-yellow-300" : "bg-emerald-400/10 text-emerald-300"}`}>
                       {workout.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
                     </span>
                   </div>
-                  {workout.notes ? <p className="mt-1 text-sm text-zinc-400">{workout.notes}</p> : null}
+                  {workout.notes ? <p className="mt-1 text-sm text-zinc-400">{inLanguage(lang, workout.notes, workout.notes_en)}</p> : null}
                   <ol className="mt-3 space-y-2">
-                    {sortItems(workout.client_workout_items).map((item) => {
+                    {toBlocks(sortItems(workout.client_workout_items)).flatMap(({ block, rows }) => rows.map((item, index) => {
                       const last = lastSets.get(item.id);
                       return (
                         <li key={item.id} className="rounded-2xl bg-black/40 p-3">
+                          {block && index === 0 ? <div className="mb-2"><BlockHeader block={block} /></div> : null}
                           <div className="flex items-start justify-between gap-2">
                             <p className="font-medium text-white">{recordedName(item, lang)}</p>
                             {item.video_url ? (
@@ -236,15 +240,14 @@ export default function ClientWorkoutsPage() {
                             ) : null}
                           </div>
                           <p className="text-xs text-zinc-400">
-                            {item.sets} × {item.reps}
+                            {prescription(item, t)}
                             {item.target_kg !== null ? ` · ${item.target_kg} ${t("workout.kg")}` : ""}
-                            {item.rest_seconds ? ` · ${item.rest_seconds}s` : ""}
                           </p>
                           {item.notes ? <p className="text-xs text-zinc-500">{item.notes}</p> : null}
                           {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
                         </li>
                       );
-                    })}
+                    }))}
                   </ol>
                   {workout.mode === "self" ? (
                     <button type="button" onClick={() => { setMessage(""); setLogging(workout); }} className="mt-3 min-h-12 w-full rounded-2xl bg-emerald-400 text-sm font-bold text-black">

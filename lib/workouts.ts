@@ -1,5 +1,6 @@
 import type { Language } from "@/lib/i18n";
 import { supabase } from "@/lib/supabaseClient";
+import type { ItemPlan, Program, SessionPlan } from "@/lib/workoutPlan";
 
 export const COACHING_ROLES = ["admin", "manager", "trainer", "nutrition_coach"] as const;
 
@@ -23,13 +24,24 @@ export type TemplateItem = {
   reps: string;
   rest_seconds: number | null;
   notes: string | null;
+  plan?: ItemPlan | null;
 };
 
-export type Template = {
+/** What a picker needs of a library workout. */
+export type TemplateChoice = {
   id: string;
   title: string;
+  title_en: string | null;
   program: string | null;
+  plan: SessionPlan | null;
+  workout_programs: Pick<Program, "name_vi" | "name_en" | "sort_order"> | null;
+};
+
+export type Template = Omit<TemplateChoice, "workout_programs"> & {
   description: string | null;
+  description_en: string | null;
+  status: "draft" | "ready";
+  workout_programs: Program | null;
   level: WorkoutLevel | null;
   is_active: boolean;
   updated_at: string;
@@ -48,14 +60,18 @@ export type ClientWorkoutItem = {
   rest_seconds: number | null;
   target_kg: number | null;
   notes: string | null;
+  plan?: ItemPlan | null;
 };
 
 export type ClientWorkout = {
   id: string;
   client_id: string;
   title: string;
+  title_en: string | null;
   mode: WorkoutMode;
   notes: string | null;
+  notes_en: string | null;
+  plan: SessionPlan | null;
   status: "active" | "archived";
   created_at: string;
   updated_at: string;
@@ -98,13 +114,22 @@ export const libraryName = (exercise: Pick<Exercise, "name" | "name_en">, lang: 
 export const recordedName = (row: { exercise_name: string; exercise_name_en: string | null }, lang: Language) =>
   lang === "en" ? row.exercise_name_en || row.exercise_name : row.exercise_name;
 
+/** Title of a client's workout in the reader's language. */
+export const workoutTitle = (workout: Pick<ClientWorkout, "title" | "title_en">, lang: Language) => (lang === "en" && workout.title_en) || workout.title;
+
 /** Someone else saved this workout after it was opened. */
 export const isWorkoutChanged = (error: { message?: string } | null | undefined) => /WORKOUT_CHANGED/.test(error?.message || "");
 
-/** Library workouts by program, in program order; workouts without one come last. */
-export function byProgram<T extends { title: string; program: string | null }>(templates: T[]) {
+/** Library workouts that may be given to a client. Drafts are left out. */
+export async function loadTemplateChoices() {
+  const { data, error } = await supabase.from("workout_templates").select("id, title, title_en, program, plan, workout_programs(name_vi, name_en, sort_order)").eq("is_active", true).eq("status", "ready").order("title");
+  return { data: (data || []) as unknown as TemplateChoice[], error };
+}
+
+/** Library workouts by program: handbook programs in their own order, then by name; workouts without one come last. */
+export function byProgram<T extends { title: string; program: string | null; plan?: { order: number } | null; workout_programs?: { sort_order: number } | null }>(templates: T[]) {
   const groups = new Map<string | null, T[]>();
-  const order = (a: T, b: T) => (a.program === null ? 1 : 0) - (b.program === null ? 1 : 0) || (a.program || "").localeCompare(b.program || "") || a.title.localeCompare(b.title, "vi", { numeric: true });
+  const order = (a: T, b: T) => (a.program === null ? 1 : 0) - (b.program === null ? 1 : 0) || (a.workout_programs?.sort_order ?? 99) - (b.workout_programs?.sort_order ?? 99) || (a.program || "").localeCompare(b.program || "") || (a.plan?.order ?? 0) - (b.plan?.order ?? 0) || a.title.localeCompare(b.title, "vi", { numeric: true });
   for (const template of [...templates].sort(order)) groups.set(template.program, [...(groups.get(template.program) || []), template]);
   return [...groups.entries()];
 }
@@ -114,7 +139,7 @@ export const sortItems = <T extends { position: number }>(items: T[]) => [...ite
 export async function loadClientWorkouts(clientId: string) {
   return supabase
     .from("client_workouts")
-    .select("id, client_id, title, mode, notes, status, created_at, updated_at, client_workout_items(id, position, exercise_id, exercise_name, exercise_name_en, video_url, sets, reps, rest_seconds, target_kg, notes)")
+    .select("id, client_id, title, title_en, mode, notes, notes_en, plan, status, created_at, updated_at, client_workout_items(id, position, exercise_id, exercise_name, exercise_name_en, video_url, sets, reps, rest_seconds, target_kg, notes, plan)")
     .eq("client_id", clientId)
     .order("status")
     .order("created_at", { ascending: false });

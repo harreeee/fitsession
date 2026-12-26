@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
-import { describeSets, recordedName, sortItems, type ClientWorkout, type SavedSet, type SetLog } from "@/lib/workouts";
+import { BlockHeader, RowNotes } from "@/components/workouts/WorkoutPlan";
+import { isTimed, prescription, toBlocks } from "@/lib/workoutPlan";
+import { describeSets, recordedName, sortItems, workoutTitle, type ClientWorkout, type SavedSet, type SetLog } from "@/lib/workouts";
 import {
   clearLocal,
   currentUserId,
@@ -263,7 +265,7 @@ export default function WorkoutLogger({
     onSaved(
       sets.map((set) => {
         const item = items.find((row) => row.id === set.item_id)!;
-        return { exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, weight_kg: set.weight_kg, reps: set.reps };
+        return { exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, weight_kg: set.weight_kg, reps: isTimed(item) ? null : set.reps };
       }),
       typeof data === "string" ? data : null,
     );
@@ -282,7 +284,7 @@ export default function WorkoutLogger({
     <section className="rounded-3xl border border-yellow-400/30 bg-[#101010] p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-white">{workout.title}</h2>
+          <h2 className="text-lg font-semibold text-white">{workoutTitle(workout, lang)}</h2>
           <p className="mt-1 text-xs text-zinc-400">{t("workout.recordHint")}</p>
         </div>
         <button type="button" onClick={close} disabled={saving} className="min-h-11 shrink-0 rounded-xl border border-white/10 px-3 text-sm text-zinc-300">
@@ -298,19 +300,20 @@ export default function WorkoutLogger({
       ) : null}
 
       <ol className="mt-4 space-y-4">
-        {items.map((item) => {
+        {toBlocks(items).flatMap(({ block, rows: inBlock }) => inBlock.map((item, n) => {
           const last = lastSets.get(item.id);
           return (
             <li key={item.id} className="rounded-2xl border border-white/[0.08] bg-black/40 p-3">
+              {block && n === 0 ? <div className="mb-3 border-b border-white/[0.08] pb-2"><BlockHeader block={block} coach={workout.mode === "pt"} /></div> : null}
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold text-white">{recordedName(item, lang)}</p>
                   <p className="text-xs text-zinc-400">
-                    {item.sets} × {item.reps}
-                    {item.rest_seconds ? ` · ${t("workout.restShort", { seconds: item.rest_seconds })}` : ""}
+                    {prescription(item, t)}
                     {item.target_kg !== null ? ` · ${item.target_kg} ${t("workout.kg")}` : ""}
                     {item.notes ? ` · ${item.notes}` : ""}
                   </p>
+                  {workout.mode === "pt" ? <RowNotes plan={item.plan} /> : null}
                   {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
                 </div>
                 {item.video_url ? (
@@ -322,7 +325,7 @@ export default function WorkoutLogger({
               <div className="mt-3 grid grid-cols-[2rem_1fr_1fr] items-center gap-2 text-xs text-zinc-500">
                 <span>#</span>
                 <span>{t("workout.kg")}</span>
-                <span>{t("workout.reps")}</span>
+                <span>{t(isTimed(item) ? "plan.seconds" : "workout.reps")}</span>
                 {rows[item.id].map((row, index) => (
                   <div key={index} className="contents">
                     <span className="text-sm text-zinc-400">{index + 1}</span>
@@ -336,7 +339,7 @@ export default function WorkoutLogger({
                     />
                     <input
                       inputMode="numeric"
-                      aria-label={`${recordedName(item, lang)} · ${index + 1} · ${t("workout.reps")}`}
+                      aria-label={`${recordedName(item, lang)} · ${index + 1} · ${t(isTimed(item) ? "plan.seconds" : "workout.reps")}`}
                       value={row.reps}
                       placeholder={hint(last?.[index]?.reps ?? (/^\d+$/.test(item.reps) ? item.reps : null))}
                       onChange={(event) => update(item.id, index, "reps", event.target.value)}
@@ -354,7 +357,7 @@ export default function WorkoutLogger({
               </div>
             </li>
           );
-        })}
+        }))}
       </ol>
 
       <label className="mt-4 block text-sm text-zinc-300">

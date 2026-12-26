@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
+import { TemplateOptions, TemplatePreview } from "@/components/workouts/WorkoutPlan";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import TrainerNav from "@/components/TrainerNav";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -13,14 +14,16 @@ import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import { addDays, businessDate, torontoInstant } from "@/lib/businessTime";
 import { loadOpenDraftIds } from "@/lib/workoutDraft";
 import {
-  byProgram,
   isMissingWorkoutSchema,
   lastSetsByItem,
   loadClientWorkouts,
+  loadTemplateChoices,
   loadWorkoutSessions,
   recordedName,
   sortItems,
   type ClientWorkout,
+  type TemplateChoice,
+  workoutTitle,
   type WorkoutSession,
 } from "@/lib/workouts";
 
@@ -41,8 +44,9 @@ export default function StartSessionPage() {
   const [client, setClient] = useState<ClientRow | null>(null);
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
-  const [templates, setTemplates] = useState<{ id: string; title: string; program: string | null }[]>([]);
+  const [templates, setTemplates] = useState<TemplateChoice[]>([]);
   const [templateId, setTemplateId] = useState("");
+  const [optionalBlocks, setOptionalBlocks] = useState<number[]>([]);
   const [workout, setWorkout] = useState<ClientWorkout | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -80,12 +84,12 @@ export default function StartSessionPage() {
         .gte("starts_at", torontoInstant(today)!)
         .lt("starts_at", torontoInstant(addDays(today, 1))!)
         .order("starts_at"),
-      supabase.from("workout_templates").select("id, title, program").eq("is_active", true).order("title"),
+      loadTemplateChoices(),
     ]).then(([clientRes, bookingRes, templateRes]) => {
       if (templateRes.error && isMissingWorkoutSchema(templateRes.error)) setError(t("workout.migrationMissing"));
       setClients((clientRes.data || []) as ClientRow[]);
       setBooked((bookingRes.data || []) as { client_id: string; starts_at: string }[]);
-      setTemplates((templateRes.data || []) as { id: string; title: string; program: string | null }[]);
+      setTemplates(templateRes.data);
       // Opened from another screen with ?client=<id>: skip to the workout step.
       const preset = new URLSearchParams(window.location.search).get("client");
       const found = ((clientRes.data || []) as ClientRow[]).find((c) => c.id === preset);
@@ -97,10 +101,10 @@ export default function StartSessionPage() {
   async function assignAndStart() {
     if (!client || !templateId) return;
     setBusy(true);
-    const { data, error: rpcError } = await supabase.rpc("assign_workout_template", { p_client_id: client.id, p_template_id: templateId, p_mode: "pt", p_title: null });
+    const { data, error: rpcError } = await supabase.rpc("assign_workout_template", { p_client_id: client.id, p_template_id: templateId, p_mode: "pt", p_title: null, p_optional_blocks: optionalBlocks });
     if (rpcError) {
       setBusy(false);
-      setError(/not assigned/.test(rpcError.message) ? t("session.notAssigned") : rpcError.message);
+      setError(/not assigned/.test(rpcError.message) ? t("session.notAssigned") : /TRACK_CONFLICT/.test(rpcError.message) ? t("plan.trackConflict") : rpcError.message);
       return;
     }
     const { data: rows } = await loadClientWorkouts(client.id);
@@ -214,7 +218,7 @@ export default function StartSessionPage() {
                   <li key={w.id}>
                     <button type="button" onClick={() => { setWorkout(w); setStep("log"); }} className="w-full rounded-2xl border border-white/10 bg-[#111] p-4 text-left hover:border-yellow-400/50">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="font-semibold">{w.title}</span>
+                        <span className="font-semibold">{workoutTitle(w, lang)}</span>
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${w.mode === "pt" ? "bg-yellow-400/10 text-yellow-300" : "bg-emerald-400/10 text-emerald-300"}`}>
                           {w.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
                         </span>
@@ -229,13 +233,11 @@ export default function StartSessionPage() {
               {client.relation === "assigned" ? (
 <div className="rounded-2xl border border-white/10 bg-[#111] p-4">
               <p className="text-sm text-zinc-300">{t(workouts.length ? "session.otherTemplate" : "session.noWorkout")}</p>
-              <select aria-label={t("workout.assignFrom")} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${input} mt-3`}>
+              <select aria-label={t("workout.assignFrom")} value={templateId} onChange={(e) => { setTemplateId(e.target.value); setOptionalBlocks([]); }} className={`${input} mt-3`}>
                 <option value="">{t("workout.assignFrom")}…</option>
-                {byProgram(templates).map(([program, group]) => {
-                  const options = group.map((tpl) => <option key={tpl.id} value={tpl.id}>{tpl.title}</option>);
-                  return program ? <optgroup key={program} label={program}>{options}</optgroup> : options;
-                })}
+                <TemplateOptions templates={templates} />
               </select>
+              {templateId ? <div className="mt-3"><TemplatePreview templateId={templateId} chosen={optionalBlocks} onChange={setOptionalBlocks} /></div> : null}
               <button type="button" onClick={assignAndStart} disabled={!templateId || busy} className="mt-3 min-h-12 w-full rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-40">
                 {t("session.assignAndStart")}
               </button>
