@@ -39,7 +39,7 @@ function Sparkline({ values }: { values: number[] }) {
   const d = values.map((v, i) => `${i ? "L" : "M"}${((i / (values.length - 1)) * w).toFixed(1)},${(h - 4 - ((v - min) / span) * (h - 8)).toFixed(1)}`).join(" ");
   return (
     <svg viewBox={`0 0 ${w} ${h}`} className="h-10 w-28" aria-hidden="true">
-      <path d={d} fill="none" stroke="#facc15" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+      <path d={d} fill="none" stroke="#fcb426" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -100,7 +100,7 @@ export default function HomeProgressCard({ clientId }: { clientId: string }) {
   const maxSteps = Math.max(goal || 0, ...(data?.steps || []).map((d) => d.steps || 0), 1);
 
   return (
-    <section aria-labelledby="home-progress" className="rounded-[28px] border-2 border-yellow-400/60 bg-[radial-gradient(circle_at_top_left,_rgba(250,204,21,0.18),_transparent_45%),#0b0b0b] p-5 shadow-[0_0_40px_rgba(250,204,21,0.08)]">
+    <section aria-labelledby="home-progress" className="rounded-[28px] border-2 border-yellow-400/60 bg-[radial-gradient(circle_at_top_left,_rgba(252,180,38,0.18),_transparent_45%),#0b0b0b] p-5 shadow-[0_0_40px_rgba(252,180,38,0.08)]">
       <div className="flex items-center justify-between gap-3">
         <h2 id="home-progress" className="text-lg font-semibold text-white">{t("home.progressTitle")}</h2>
         <Link href="/client/progress" className="rounded-xl bg-yellow-400 px-3 py-1.5 text-xs font-bold text-black">

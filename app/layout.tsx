@@ -36,13 +36,13 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1, themeColor: "#facc15", colorScheme: "dark" };
+export const viewport: Viewport = { width: "device-width", initialScale: 1, maximumScale: 1, themeColor: "#fcb426", colorScheme: "dark" };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth" className={`${geistSans.variable} ${geistMono.variable} h-full scroll-smooth antialiased`}>
       <body suppressHydrationWarning className="min-h-full bg-black text-white selection:bg-yellow-400 selection:text-black">
-        <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(250,204,21,0.16),_transparent_32%),linear-gradient(180deg,_#050505_0%,_#000000_45%,_#050505_100%)]">
+        <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(252,180,38,0.16),_transparent_32%),linear-gradient(180deg,_#050505_0%,_#000000_45%,_#050505_100%)]">
           <div className="min-h-screen bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:48px_48px]">
             <LanguageProvider>
               <StaffToolsShortcut />

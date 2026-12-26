@@ -1,5 +1,6 @@
 "use client";
 
+import FXABrandLogo from "@/components/FXABrandLogo";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
@@ -180,9 +181,7 @@ export default function AdminMembershipPlansPage() {
       <main className="min-h-screen bg-black p-6 text-white">
         <div className="flex min-h-[70vh] items-center justify-center">
           <div className="rounded-[2rem] border border-yellow-500/30 bg-white/[0.06] p-8 text-center shadow-2xl">
-            <p className="text-xs font-black uppercase tracking-[0.4em] text-yellow-400">
-              FXA FITNESS
-            </p>
+            <FXABrandLogo className="mx-auto h-8" />
             <p className="mt-4 text-lg font-bold text-white">
               Checking admin access...
             </p>
@@ -194,14 +193,12 @@ export default function AdminMembershipPlansPage() {
 
   return (
     <main className="min-h-screen bg-black p-3 text-white md:p-6">
-      <div className="min-h-screen rounded-[1.75rem] border border-yellow-500/10 bg-[radial-gradient(circle_at_top_left,_rgba(250,204,21,0.18),_transparent_32%),radial-gradient(circle_at_bottom_right,_rgba(250,204,21,0.08),_transparent_28%),linear-gradient(135deg,_#050505,_#111111_45%,_#050505)] p-4 shadow-2xl md:rounded-[2.5rem] md:p-8">
+      <div className="min-h-screen rounded-[1.75rem] border border-yellow-500/10 bg-[radial-gradient(circle_at_top_left,_rgba(252,180,38,0.18),_transparent_32%),radial-gradient(circle_at_bottom_right,_rgba(252,180,38,0.08),_transparent_28%),linear-gradient(135deg,_#050505,_#111111_45%,_#050505)] p-4 shadow-2xl md:rounded-[2.5rem] md:p-8">
         <div className="mx-auto max-w-7xl">
           <header className="mb-8 overflow-hidden rounded-[2rem] border border-yellow-500/20 bg-black/50 p-5 shadow-2xl backdrop-blur md:p-8">
             <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
               <div>
-                <p className="mb-3 text-xs font-black uppercase tracking-[0.45em] text-yellow-400">
-                  FXA FITNESS
-                </p>
+                <FXABrandLogo className="mb-4 h-7" />
 
                 <h1 className="text-4xl font-black tracking-tight text-white md:text-6xl">
                   Membership Plans

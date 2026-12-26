@@ -364,7 +364,7 @@ export default function WorkHistoryPage() {
   return (
     <main className="min-h-screen bg-black p-4 text-white md:p-6">
       <div className="mx-auto max-w-7xl">
-        <header className="rounded-3xl border border-yellow-400/25 bg-[radial-gradient(circle_at_top_left,_rgba(250,204,21,0.13),_transparent_38%),#0b0b0b] p-5 md:p-7">
+        <header className="rounded-3xl border border-yellow-400/25 bg-[radial-gradient(circle_at_top_left,_rgba(252,180,38,0.13),_transparent_38%),#0b0b0b] p-5 md:p-7">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
             <div>
               <p className="text-xs font-black uppercase tracking-[0.28em] text-yellow-400">FXA FITNESS · HISTORY</p>

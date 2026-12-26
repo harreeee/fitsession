@@ -904,7 +904,7 @@ export default function ImportClientsPage() {
         html,
         body {
           scrollbar-width: thin;
-          scrollbar-color: #facc15 #111111;
+          scrollbar-color: #fcb426 #111111;
         }
 
         ::-webkit-scrollbar {
@@ -918,18 +918,18 @@ export default function ImportClientsPage() {
         }
 
         ::-webkit-scrollbar-thumb {
-          background: linear-gradient(180deg, #facc15, #ca8a04);
+          background: linear-gradient(180deg, #fcb426, #b97a00);
           border: 3px solid #111111;
           border-radius: 999px;
         }
 
         ::-webkit-scrollbar-thumb:hover {
-          background: linear-gradient(180deg, #fde047, #facc15);
+          background: linear-gradient(180deg, #ffce73, #fcb426);
         }
 
         .fxa-scrollbar {
           scrollbar-width: thin;
-          scrollbar-color: #facc15 #111111;
+          scrollbar-color: #fcb426 #111111;
         }
       `}</style>
 

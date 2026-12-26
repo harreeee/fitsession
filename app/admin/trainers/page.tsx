@@ -1,5 +1,6 @@
 "use client";
 
+import FXABrandLogo from "@/components/FXABrandLogo";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -552,9 +553,7 @@ export default function AdminTrainersPage() {
           <header className="mb-4 rounded-3xl border border-yellow-500/25 bg-black/50 p-5 shadow-2xl">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
               <div>
-                <p className="mb-1 text-xs font-semibold uppercase tracking-[0.28em] text-yellow-400">
-                  FXA FITNESS
-                </p>
+                <FXABrandLogo className="mb-4 h-7" />
 
                 <h1 className="text-3xl font-semibold md:text-5xl">
                   Staff & Access Management

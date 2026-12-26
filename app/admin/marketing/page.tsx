@@ -1203,7 +1203,7 @@ export default function MarketingDashboardPage() {
   return (
     <main className="min-h-screen bg-[#070707] p-4 text-white md:p-6">
       <div className="mx-auto max-w-[96rem]">
-        <header className="rounded-3xl border border-yellow-400/25 bg-[radial-gradient(circle_at_top_left,_rgba(250,204,21,0.13),_transparent_38%),#0b0b0b] p-6">
+        <header className="rounded-3xl border border-yellow-400/25 bg-[radial-gradient(circle_at_top_left,_rgba(252,180,38,0.13),_transparent_38%),#0b0b0b] p-6">
           <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
             <div className="max-w-4xl">
               <p className="text-xs font-medium uppercase tracking-[0.32em] text-yellow-400">

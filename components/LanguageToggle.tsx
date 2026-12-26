@@ -4,8 +4,9 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useI18n, type Language } from "@/lib/i18n";
 
-// The sign-in screens place the toggle in their own layout, clear of the form.
-const INLINE_PATHS = ["/login", "/client/activate"];
+// The sign-in screens and the client header place the toggle in their own layout, so it never
+// covers a button. The survey runs full screen without that header.
+const hasOwnToggle = (path: string) => path === "/login" || (path.startsWith("/client") && !path.startsWith("/client/survey"));
 
 export default function LanguageToggle({ inline = false }: { inline?: boolean }) {
   const pathname = usePathname();
@@ -29,10 +30,10 @@ export default function LanguageToggle({ inline = false }: { inline?: boolean })
     </button>
   );
 
-  if (!inline && INLINE_PATHS.includes(pathname)) return null;
+  if (!inline && hasOwnToggle(pathname)) return null;
 
   const place = inline
-    ? "bg-fxa-ink"
+    ? "bg-fxa-surface"
     : "fixed bottom-24 right-4 z-[90] border border-yellow-400/25 bg-black/85 shadow-2xl shadow-black/50 backdrop-blur md:bottom-4";
 
   return (

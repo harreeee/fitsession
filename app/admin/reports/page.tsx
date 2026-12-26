@@ -704,7 +704,7 @@ function buildReportStyles() {
     .page { max-width: 1240px; margin: 0 auto; padding: 28px; }
     .report { overflow: hidden; border: 1px solid #dce1e8; border-radius: 22px; background: white; box-shadow: 0 22px 70px rgba(15, 23, 42, .11); }
     .hero { padding: 32px 36px; border-bottom: 6px solid #f3c71b; background: #111827; color: white; }
-    .brand { color: #facc15; font-size: 12px; font-weight: 800; letter-spacing: .28em; text-transform: uppercase; }
+    .brand { color: #fcb426; font-size: 12px; font-weight: 800; letter-spacing: .28em; text-transform: uppercase; }
     h1 { margin: 10px 0 0; font-size: 40px; line-height: 1.08; letter-spacing: -.035em; }
     .hero p { margin: 10px 0 0; color: #cbd5e1; }
     .section { padding: 27px 34px; border-bottom: 1px solid #e5e7eb; }
@@ -737,14 +737,14 @@ function buildReportStyles() {
     .activity-bar { width: 8px; border-radius: 4px 4px 0 0; }
     .activity-bar.income { background: #16a34a; }
     .activity-bar.expense { background: #dc2626; }
-    .activity-bar.session { background: #eab308; }
+    .activity-bar.session { background: #e59a05; }
     .activity-label { max-width: 62px; color: #667085; font-size: 9px; text-align: center; white-space: nowrap; }
     .legend { display: flex; flex-wrap: wrap; gap: 15px; margin-top: 11px; color: #667085; font-size: 12px; }
     .legend span { display: inline-flex; align-items: center; gap: 6px; }
     .legend b { display: inline-block; width: 10px; height: 10px; border-radius: 999px; }
     .legend-income { background: #16a34a; }
     .legend-expense { background: #dc2626; }
-    .legend-session { background: #eab308; }
+    .legend-session { background: #e59a05; }
     .table-wrap { width: 100%; overflow-x: auto; }
     table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
     th { padding: 10px; background: #172033; color: white; text-align: left; font-size: 10px; letter-spacing: .065em; text-transform: uppercase; white-space: nowrap; }

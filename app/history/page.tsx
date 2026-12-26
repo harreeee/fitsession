@@ -1,4 +1,5 @@
 "use client";
+import FXABrandLogo from "@/components/FXABrandLogo";
 import { sessionText } from "@/lib/dataIntegrity";
 
 import { useEffect, useMemo, useState } from "react";
@@ -426,9 +427,7 @@ export default function HistoryPage() {
         <div className="mx-auto max-w-7xl">
           <header className="mb-6 flex flex-col gap-4 rounded-3xl border border-yellow-500/25 bg-black/50 p-5 shadow-2xl md:flex-row md:items-end md:justify-between">
             <div>
-              <p className="mb-2 text-xs font-semibold uppercase tracking-[0.35em] text-yellow-400">
-                FXA FITNESS
-              </p>
+              <FXABrandLogo className="mb-4 h-7" />
 
               <h1 className="text-4xl font-semibold tracking-tight md:text-6xl">
                 Session History

@@ -3,10 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/lib/supabaseClient";
+
+const OWN_LINK = ["/admin", "/trainer/scan", "/work", "/nutrition", "/staff"];
 
 export default function StaffToolsShortcut() {
   const pathname = usePathname();
+  const { t } = useI18n();
   const [show, setShow] = useState(false);
 
   useEffect(() => {
@@ -35,15 +39,17 @@ export default function StaffToolsShortcut() {
 
   if (!show) return null;
 
+  // These screens carry their own link to Staff Tools; floating here it covered their buttons.
+  if (OWN_LINK.includes(pathname)) return null;
   // On phones it would cover names and tabs of the coaching screens; Home in the bottom bar has it.
-  const place = pathname.startsWith("/coaching") ? "hidden md:block " : "";
+  const place = pathname.startsWith("/coaching") || pathname === "/trainer/today" ? "hidden md:block " : "";
 
   return (
     <Link
       href="/staff"
       className={`${place}fixed right-4 top-4 z-[110] rounded-xl border border-yellow-400/40 bg-black/85 px-3 py-2 text-xs font-bold uppercase tracking-wide text-yellow-400 shadow-xl backdrop-blur-md transition hover:bg-yellow-400 hover:text-black`}
     >
-      Staff Tools
+      {t("nav.staffTools")}
     </Link>
   );
 }
