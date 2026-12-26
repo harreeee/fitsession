@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import TrainerNav from "@/components/TrainerNav";
+import ClientTabs from "@/components/goals/ClientTabs";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
@@ -192,16 +193,11 @@ export default function ClientWorkoutsPage() {
   return (
     <main className="min-h-screen bg-black p-3 pb-28 text-white md:p-5">
       <div className="mx-auto max-w-3xl rounded-3xl bg-[linear-gradient(135deg,_#050505,_#101010_45%,_#050505)] p-4 md:p-6">
-        {access.role === "admin" || access.role === "manager" ? (
-          <Link href={`/admin/clients/${clientId}`} className="mb-4 inline-block text-sm font-semibold text-yellow-300">← {t("workout.back")}</Link>
-        ) : (
-          <TrainerNav active="Library" />
-        )}
+        {access.role === "admin" || access.role === "manager" ? null : <TrainerNav active="Library" />}
+        <ClientTabs clientId={clientId} active="workouts" adminSide={access.role === "admin" || access.role === "manager"} />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="text-2xl font-semibold">{t("workout.clientWorkouts", { name: clientName || t("common.client") })}</h1>
           {canEdit ? <Link href={`/coaching/documents?client=${clientId}`} className="text-sm font-semibold text-yellow-300">{t("library.sendDocument")} →</Link> : null}
-          <Link href={`/coaching/clients/${clientId}/progress`} className="text-sm font-semibold text-yellow-300">{t("progress.openProgress")} →</Link>
-          <Link href={`/coaching/meals?client=${clientId}`} className="text-sm font-semibold text-yellow-300">{t("meal.openMeals")} →</Link>
         </div>
 
         {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}

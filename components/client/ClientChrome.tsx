@@ -16,7 +16,7 @@ const NAV: NavItem[] = [
   { href: "/client", label: "nav.home", icon: "M3.75 10.5 12 3.75l8.25 6.75v8.25a1.5 1.5 0 0 1-1.5 1.5h-13.5a1.5 1.5 0 0 1-1.5-1.5V10.5Z", match: (p, tab) => p === "/client" && tab !== "account" },
   { href: "/client/workouts", label: "nav.training", icon: "M4 9v6M8 7v10M16 7v10M20 9v6M8 12h8", match: (p) => p.startsWith("/client/workouts") || p.startsWith("/client/history") },
   { href: "/client/nutrition", label: "nav.nutrition", icon: "M7 3v8a2 2 0 0 0 2 2v8M11 3v8M15.5 21V3c2.5 1.5 3.5 4 3.5 7.5S18 15 15.5 15", match: (p) => p.startsWith("/client/nutrition") || p.startsWith("/client/library") },
-  { href: "/client/progress", label: "nav.progress", icon: "M4 19h16M6 15l4-5 3 3 5-7", match: (p) => p.startsWith("/client/progress") },
+  { href: "/client/progress", label: "nav.progress", icon: "M4 19h16M6 15l4-5 3 3 5-7", match: (p) => p.startsWith("/client/progress") || p.startsWith("/client/goals") },
   { href: "/client?tab=account", label: "nav.account", icon: "M12 11.5a3.25 3.25 0 1 0 0-6.5 3.25 3.25 0 0 0 0 6.5ZM5 20c.7-4.1 3.1-6.15 7-6.15S18.3 15.9 19 20", match: (p, tab) => (p === "/client" && tab === "account") || p.startsWith("/client/membership") || p.startsWith("/client/book") },
 ];
 

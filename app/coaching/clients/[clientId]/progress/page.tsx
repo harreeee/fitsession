@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useParams } from "next/navigation";
 import TrainerNav from "@/components/TrainerNav";
+import ClientTabs from "@/components/goals/ClientTabs";
 import ProgressView from "@/components/progress/ProgressView";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
 import { fetchClientNames, fetchMyClients } from "@/lib/staffNames";
@@ -31,18 +31,14 @@ export default function StaffClientProgressPage() {
   return (
     <main className="min-h-screen bg-black px-3 pb-28 pt-5 text-white md:p-5">
       <div className="mx-auto max-w-xl md:max-w-3xl">
-        {access.role === "admin" || isManager ? (
-          <Link href={`/admin/clients/${clientId}`} className="mb-4 inline-block text-sm font-semibold text-yellow-300">← {t("workout.back")}</Link>
-        ) : (
-          <TrainerNav active="Clients" />
-        )}
+        {access.role === "admin" || isManager ? null : <TrainerNav active="Clients" />}
+        <ClientTabs clientId={clientId} active="progress" adminSide={access.role === "admin" || isManager} />
         <PageTitle
           eyebrow={t("nav.progress")}
           title={t("progress.clientProgress", { name: name || t("common.client") })}
-          action={<Link href={`/coaching/clients/${clientId}`} className="text-sm font-semibold text-yellow-300">{t("workout.openWorkouts")} →</Link>}
         />
         {access.ready ? (
-          <ProgressView clientId={clientId} userId={access.userId} viewer="staff" canWrite={canWrite} canSetGoals={canWrite} />
+          <ProgressView clientId={clientId} userId={access.userId} viewer="staff" canWrite={canWrite} />
         ) : (
           <PageSkeleton />
         )}

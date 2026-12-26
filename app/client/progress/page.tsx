@@ -39,7 +39,7 @@ export default function ClientProgressPage() {
       {error ? (
         <p className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p>
       ) : ids ? (
-        <ProgressView clientId={ids.clientId} userId={ids.userId} viewer="client" canWrite canSetGoals={false} />
+        <ProgressView clientId={ids.clientId} userId={ids.userId} viewer="client" canWrite />
       ) : (
         <PageSkeleton />
       )}
