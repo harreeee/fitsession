@@ -2,7 +2,7 @@
 import { currentPackage as selectCurrentPackage } from "@/lib/businessTime";
 import { effectivePackageStatus } from "@/lib/packageStatus";
 
-import { FormEvent, Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { fetchStaffNames } from "@/lib/staffNames";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -12,6 +12,8 @@ import QRCode from "qrcode";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import NewDocuments from "@/components/library/NewDocuments";
+import ClientCheckin from "@/components/checkin/ClientCheckin";
+import SessionNotices from "@/components/checkin/SessionNotices";
 import { HOME_READY } from "@/lib/celebrate";
 import HomeProgressCard from "@/components/progress/HomeProgressCard";
 
@@ -764,6 +766,14 @@ function ClientPortal() {
     protectClientPortal();
   }, [router]);
 
+  // A session was just recorded: show the new balance without a reload.
+  const clientId = client?.id;
+  const refreshAfterSession = useCallback(async () => {
+    if (!clientId) return;
+    const { data } = await supabase.from("session_packages").select("total_sessions, used_sessions, remaining_sessions, status, created_at, expires_at, starts_at").eq("client_id", clientId);
+    if (data) setClient((current) => (current ? { ...current, session_packages: data as ClientData["session_packages"] } : current));
+  }, [clientId]);
+
   const homeReady = !checkingRole && !loading && Boolean(client);
   useEffect(() => {
     if (homeReady) window.dispatchEvent(new Event(HOME_READY));
@@ -867,7 +877,9 @@ function ClientPortal() {
               ))}
             </nav>
 
+            <SessionNotices onNew={refreshAfterSession} />
             <section className="overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0e0e0e] p-4">
+              <ClientCheckin name={client.full_name}>
               <button
                 type="button"
                 onClick={() => qrCode && setShowQrFullscreen(true)}
@@ -890,6 +902,7 @@ function ClientPortal() {
                   {qrCode ? <span className="mt-1 block text-xs font-semibold text-white underline">{t("client.qrTapFull")}</span> : null}
                 </span>
               </button>
+              </ClientCheckin>
 
               {activePackage ? (
               <>

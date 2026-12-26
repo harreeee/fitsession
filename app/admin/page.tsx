@@ -258,6 +258,7 @@ export default function AdminDashboardPage() {
   const navActions: { href: string; label: MessageKey; icon: string; adminOnly: boolean }[] = [
     { href: "/admin/clients", label: "admin.navClients", icon: "👥", adminOnly: false },
     { href: "/admin/review", label: "review.title", icon: "🔎", adminOnly: false },
+    { href: "/admin/check-in", label: "policy.title", icon: "🔁", adminOnly: false },
     { href: "/coaching/library", label: "nav.library", icon: "🏋️‍♀️", adminOnly: false },
     { href: "/coaching/meals", label: "nav.mealReview", icon: "🍽️", adminOnly: false },
     { href: "/nutrition", label: "admin.navNutrition", icon: "🥗", adminOnly: false },
