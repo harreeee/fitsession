@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { fetchMyClients } from "@/lib/staffNames";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
-import { isMissingWorkoutSchema, isWorkoutChanged, libraryName, sortItems, type Exercise, type Template, type TemplateItem, type WorkoutLevel } from "@/lib/workouts";
+import { byProgram, isMissingWorkoutSchema, isWorkoutChanged, libraryName, sortItems, type Exercise, type Template, type TemplateItem, type WorkoutLevel } from "@/lib/workouts";
 
 type Draft = { id: string | null; updatedAt: string | null; title: string; description: string; level: WorkoutLevel | ""; items: TemplateItem[] };
 
@@ -34,7 +34,7 @@ export default function WorkoutLibraryPage() {
 
   const load = useCallback(async () => {
     const [templateRes, exerciseRes, clientRes] = await Promise.all([
-      supabase.from("workout_templates").select("id, title, description, level, is_active, updated_at, workout_template_items(id, position, exercise_id, sets, reps, rest_seconds, notes)").eq("is_active", true).order("title"),
+      supabase.from("workout_templates").select("id, title, program, description, level, is_active, updated_at, workout_template_items(id, position, exercise_id, sets, reps, rest_seconds, notes)").eq("is_active", true).order("title"),
       supabase.from("workout_exercises").select("id, name, name_en, category, equipment, video_url, is_active").order("name"),
       fetchMyClients(),
     ]);
@@ -55,7 +55,7 @@ export default function WorkoutLibraryPage() {
 
   const exerciseName = useMemo(() => new Map(exercises.map((e) => [e.id, libraryName(e, lang)])), [exercises, lang]);
   const query = search.trim().toLowerCase();
-  const shownTemplates = templates.filter((tpl) => !query || tpl.title.toLowerCase().includes(query));
+  const shownTemplates = templates.filter((tpl) => !query || `${tpl.program || ""} ${tpl.title}`.toLowerCase().includes(query));
   const shownExercises = exercises.filter((e) => !query || `${e.name} ${e.name_en || ""} ${e.category || ""}`.toLowerCase().includes(query));
 
   function editTemplate(template: Template) {
@@ -274,8 +274,11 @@ export default function WorkoutLibraryPage() {
                 {shownTemplates.length === 0 ? (
                   <p className="mt-4 text-sm text-zinc-400">{t("workout.noTemplates")}</p>
                 ) : (
-                  <ul className="mt-4 grid gap-2 md:grid-cols-2">
-                    {shownTemplates.map((template) => (
+                  byProgram(shownTemplates).map(([program, group]) => (
+                  <div key={program || "other"}>
+                  {templates.some((tpl) => tpl.program) ? <h2 className="mt-5 text-lg font-semibold">{program || t("workout.otherTemplates")} <span className="text-sm font-normal text-zinc-400">({group.length})</span></h2> : null}
+                  <ul className="mt-3 grid gap-2 md:grid-cols-2">
+                    {group.map((template) => (
                       <li key={template.id} className="rounded-2xl border border-white/[0.08] bg-[#111] p-4">
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
@@ -296,6 +299,8 @@ export default function WorkoutLibraryPage() {
                       </li>
                     ))}
                   </ul>
+                  </div>
+                  ))
                 )}
               </section>
             ) : (

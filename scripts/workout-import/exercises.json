@@ -1,0 +1,1077 @@
+[
+ {
+  "name_en": "Barbell back squat",
+  "name": "Squat với tạ đòn",
+  "category": "legs",
+  "equipment": "barbell",
+  "source_names": [
+   "Barbell Back Squat"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "Goblet squat",
+  "name": "Goblet squat",
+  "category": "legs",
+  "equipment": "dumbbell",
+  "source_names": [
+   "DB Goblet Squat"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "Romanian deadlift",
+  "name": "Romanian deadlift",
+  "category": "posterior chain",
+  "equipment": "barbell",
+  "source_names": [
+   "Barbell Romanian Deadlift"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "Hip thrust",
+  "name": "Hip thrust",
+  "category": "glutes",
+  "equipment": "barbell",
+  "source_names": [
+   "Barbell Hip Thrust"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "Walking lunge",
+  "name": "Lunge",
+  "category": "legs",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Walking Lunge"
+  ],
+  "existing": true,
+  "review": "Library entry is a dumbbell walking lunge. The PDF does not say whether dumbbells are used (no dumbbell in its equipment list). Reused because the name is the same."
+ },
+ {
+  "name_en": "Leg press",
+  "name": "Leg press",
+  "category": "legs",
+  "equipment": "machine",
+  "source_names": [
+   "LEG PRESS"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "Barbell bench press",
+  "name": "Đẩy ngực tạ đòn",
+  "category": "chest",
+  "equipment": "barbell",
+  "source_names": [
+   "Barbell Bench Press"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "Dumbbell bench press",
+  "name": "Đẩy ngực tạ đơn",
+  "category": "chest",
+  "equipment": "dumbbell",
+  "source_names": [
+   "DB Bench Press"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "Push-up",
+  "name": "Hít đất",
+  "category": "chest",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Push Up"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "One-arm dumbbell row",
+  "name": "Chèo tạ đơn",
+  "category": "back",
+  "equipment": "dumbbell",
+  "source_names": [
+   "1 Arm DB Row"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "Seated cable row",
+  "name": "Chèo cáp ngồi",
+  "category": "back",
+  "equipment": "cable",
+  "source_names": [
+   "Cable Seated Row"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "Biceps curl",
+  "name": "Cuốn tay trước",
+  "category": "arms",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Bicep Curl"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "Dead bug",
+  "name": "Dead bug",
+  "category": "core",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Bodyweight Deadbug"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "Farmer carry",
+  "name": "Farmer carry",
+  "category": "full body",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Farmer Walk"
+  ],
+  "existing": true
+ },
+ {
+  "name_en": "Dead Bug (Iso Hold)",
+  "name": "Dead bug giữ tĩnh",
+  "category": "core",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Dead Bug (Iso Hold)"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Deadbug - Arms Only",
+  "name": "Dead bug chỉ tay",
+  "category": "core",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Deadbug - Arms Only"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Bird Dog",
+  "name": "Bird dog",
+  "category": "core",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Bird Dog"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Back Squat - Heels Elevated",
+  "name": "Squat tạ đòn kê gót",
+  "category": "legs",
+  "equipment": "barbell",
+  "source_names": [
+   "Back Squat - Heels Elevated"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "1 1/4 Barbell Hip Thrust",
+  "name": "Hip thrust tạ đòn 1 1/4",
+  "category": "glutes",
+  "equipment": "barbell",
+  "source_names": [
+   "1 1/4 Barbell Hip Thrust"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "45 Degree hip extension",
+  "name": "Duỗi hông ghế 45 độ",
+  "category": "posterior chain",
+  "equipment": "machine",
+  "source_names": [
+   "45 Degree hip extension"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "1 Legged DB Hip Thrust",
+  "name": "Hip thrust một chân tạ đơn",
+  "category": "glutes",
+  "equipment": "dumbbell",
+  "source_names": [
+   "1 Legged DB Hip Thrust"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "45 degree prone incline back extensions w/db on chest",
+  "name": "Duỗi lưng ghế 45 độ ôm tạ đơn",
+  "category": "posterior chain",
+  "equipment": "dumbbell",
+  "source_names": [
+   "45 degree prone incline back extensions w/db on chest"
+  ],
+  "existing": false,
+  "review": "Similar to '45 Degree hip extension', but loaded and named as a back extension. Kept separate."
+ },
+ {
+  "name_en": "Hamstring Bridge Iso Hold",
+  "name": "Bridge gân kheo giữ tĩnh",
+  "category": "posterior chain",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Hamstring Bridge Iso Hold"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "90/90 Switches",
+  "name": "Xoay hông 90/90",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "90/90 Switches"
+  ],
+  "existing": false,
+  "review": "Probably the same movement as '90-90 Hip Switch' (GM-03). The Day 2 PDF has no description to confirm it. Kept separate."
+ },
+ {
+  "name_en": "90-90 Hip Switch",
+  "name": "Đổi bên hông 90-90",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "90-90 Hip Switch"
+  ],
+  "existing": false,
+  "review": "Probably the same movement as '90/90 Switches' (Day 2). Kept separate."
+ },
+ {
+  "name_en": "Dumbbell Incline Bench Press",
+  "name": "Đẩy ngực dốc lên tạ đơn",
+  "category": "chest",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Incline Bench Press",
+   "DB Incline Bench Press"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Cable Incline Chest Fly",
+  "name": "Ép ngực cáp ghế dốc lên",
+  "category": "chest",
+  "equipment": "cable",
+  "source_names": [
+   "Cable Incline Chest Fly"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Dumbbell Seated Shoulder Press",
+  "name": "Đẩy vai ngồi tạ đơn",
+  "category": "shoulders",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Seated Shoulder Press"
+  ],
+  "existing": false,
+  "review": "Library has 'Dumbbell shoulder press' without saying seated or standing. Kept separate."
+ },
+ {
+  "name_en": "Cable Lateral Raise",
+  "name": "Dang tay ngang với cáp",
+  "category": "shoulders",
+  "equipment": "cable",
+  "source_names": [
+   "Cable Lateral Raise"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Cable Rope Face Pull",
+  "name": "Face pull dây thừng cáp",
+  "category": "shoulders",
+  "equipment": "cable",
+  "source_names": [
+   "Cable Rope Face Pull"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Cable Rope Overhead Tricep Extension",
+  "name": "Duỗi tay sau qua đầu dây thừng cáp",
+  "category": "arms",
+  "equipment": "cable",
+  "source_names": [
+   "Cable Rope Overhead Tricep Extension"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Cable Rope Tricep Extension",
+  "name": "Duỗi tay sau dây thừng cáp",
+  "category": "arms",
+  "equipment": "cable",
+  "source_names": [
+   "Cable Rope Tricep Extension"
+  ],
+  "existing": false,
+  "review": "Library has 'Triceps pushdown' (cable) without the attachment. This one uses a rope. Kept separate."
+ },
+ {
+  "name_en": "Alternating DB Drop Lunge",
+  "name": "Lunge thả luân phiên tạ đơn",
+  "category": "legs",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Alternating DB Drop Lunge"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Back Foot Elevated DB Split Squat",
+  "name": "Split squat kê chân sau tạ đơn",
+  "category": "legs",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Back Foot Elevated DB Split Squat"
+  ],
+  "existing": false,
+  "review": "Same position as 'Bulgarian Split Squat' (GM-03), which does not name its load. Kept separate."
+ },
+ {
+  "name_en": "Bulgarian Split Squat",
+  "name": "Bulgarian split squat",
+  "category": "legs",
+  "equipment": null,
+  "source_names": [
+   "Bulgarian Split Squat"
+  ],
+  "existing": false,
+  "review": "Same position as 'Back Foot Elevated DB Split Squat' (Day 3-4). The PDF does not name the load. Kept separate."
+ },
+ {
+  "name_en": "Alternating Lateral Deadlift Hinge",
+  "name": "Gập hông deadlift sang bên luân phiên",
+  "category": "posterior chain",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Alternating Lateral Deadlift Hinge"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Active Straight Leg Drop",
+  "name": "Hạ chân thẳng chủ động",
+  "category": "core",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Active Straight Leg Drop"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Bear Plank with Shoulder Tap",
+  "name": "Bear plank chạm vai",
+  "category": "core",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Bear Plank with Shoulder Tap"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "30 Degree Incline Neutral Grip DB Row",
+  "name": "Chèo tạ đơn ghế dốc 30 độ nắm trung lập",
+  "category": "back",
+  "equipment": "dumbbell",
+  "source_names": [
+   "30 Degree Incline Neutral Grip DB Row"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Assisted Pull up machine",
+  "name": "Kéo xà có máy trợ lực",
+  "category": "back",
+  "equipment": "machine",
+  "source_names": [
+   "Assisted Pull up machine"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Band Face Pulls",
+  "name": "Face pull dây kháng lực",
+  "category": "shoulders",
+  "equipment": "band",
+  "source_names": [
+   "Band Face Pulls"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "30° DUMBBELL CURL",
+  "name": "Cuốn tay trước ghế dốc 30 độ",
+  "category": "arms",
+  "equipment": "dumbbell",
+  "source_names": [
+   "30° DUMBBELL CURL"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Dumbbell Alternating Bicep Curl",
+  "name": "Cuốn tay trước luân phiên tạ đơn",
+  "category": "arms",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Alternating Bicep Curl"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "30 Degree Prone Dumbbell Lateral Raises",
+  "name": "Dang tay nằm sấp ghế dốc 30 độ",
+  "category": "shoulders",
+  "equipment": "dumbbell",
+  "source_names": [
+   "30 Degree Prone Dumbbell Lateral Raises"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Dumbbell Single Leg Deadlift",
+  "name": "Deadlift một chân tạ đơn",
+  "category": "posterior chain",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Single Leg Deadlift"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Dumbbell Step Up",
+  "name": "Bước lên bục tạ đơn",
+  "category": "legs",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Step Up"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Cable Pull Through",
+  "name": "Kéo cáp qua chân",
+  "category": "glutes",
+  "equipment": "cable",
+  "source_names": [
+   "Cable Pull Through"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Cable Kneeling Crunch",
+  "name": "Gập bụng quỳ với cáp",
+  "category": "core",
+  "equipment": "cable",
+  "source_names": [
+   "Cable Kneeling Crunch"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Hanging Leg Raise",
+  "name": "Treo người nâng chân",
+  "category": "core",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Hanging Leg Raise"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Pallof Press",
+  "name": "Pallof press",
+  "category": "core",
+  "equipment": "cable",
+  "source_names": [
+   "Pallof Press"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Ab Sit Up",
+  "name": "Gập bụng ngồi dậy",
+  "category": "core",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Ab Sit Up"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Stationary Exercise Bike",
+  "name": "Đạp xe tại chỗ",
+  "category": "cardio",
+  "equipment": "machine",
+  "source_names": [
+   "Stationary Exercise Bike"
+  ],
+  "existing": false,
+  "review": "Library has 'Đạp xe / Bike intervals'. The PDFs use a steady 3-minute warm-up, not intervals. Kept separate."
+ },
+ {
+  "name_en": "Bodyweight squat",
+  "name": "Squat không tạ",
+  "category": "legs",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Bodyweight squat"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Band Pull Aparts",
+  "name": "Kéo giãn dây ngang ngực",
+  "category": "shoulders",
+  "equipment": "band",
+  "source_names": [
+   "Band Pull Aparts"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Dumbbell Romanian Deadlift",
+  "name": "Romanian deadlift tạ đơn",
+  "category": "posterior chain",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Romanian deadlift",
+   "Dumbbell Romanian Deadlift"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Hip&Quad Stretch",
+  "name": "Giãn hông và đùi trước",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Hip&Quad Stretch"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Foam Roller Chest Opener Stretch",
+  "name": "Mở ngực trên con lăn",
+  "category": "mobility",
+  "equipment": "foam roller",
+  "source_names": [
+   "Foam Roller Chest Opener Stretch"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Hamstring Stretch",
+  "name": "Giãn gân kheo",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Hamstring Stretch"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Crocodile Breathing",
+  "name": "Thở cá sấu",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Crocodile Breathing"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Walking",
+  "name": "Đi bộ",
+  "category": "cardio",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Walking"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Glute Bridge Bodyweight",
+  "name": "Glute bridge không tạ",
+  "category": "glutes",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Glute Bridge Bodyweight"
+  ],
+  "existing": false,
+  "review": "Probably the same movement as 'Glute Bridge' (GM-02, 03, 04). The PDFs give them two names. Kept separate."
+ },
+ {
+  "name_en": "Glute Bridge",
+  "name": "Glute bridge",
+  "category": "glutes",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Glute Bridge"
+  ],
+  "existing": false,
+  "review": "Probably the same movement as 'Glute Bridge Bodyweight' (GM-01). Kept separate."
+ },
+ {
+  "name_en": "Good Morning With Band",
+  "name": "Good morning dây kháng lực",
+  "category": "posterior chain",
+  "equipment": "band",
+  "source_names": [
+   "Good Morning With Band"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Band Lat Pull Down",
+  "name": "Kéo xuống dây kháng lực",
+  "category": "back",
+  "equipment": "band",
+  "source_names": [
+   "Band Lat Pull Down"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Trap Bar Deadlift",
+  "name": "Deadlift trap bar",
+  "category": "posterior chain",
+  "equipment": "trap bar",
+  "source_names": [
+   "Trap Bar Deadlift"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Lat Pull Down Pronated Grip",
+  "name": "Kéo cáp xuống nắm sấp",
+  "category": "back",
+  "equipment": "machine",
+  "source_names": [
+   "Lat Pull Down Pronated Grip"
+  ],
+  "existing": false,
+  "review": "Library has 'Kéo cáp xuống / Lat pulldown' without the grip. This one is overhand. Kept separate."
+ },
+ {
+  "name_en": "NEUTRAL GRIP LAT PULLDOWN",
+  "name": "Kéo cáp xuống nắm trung lập",
+  "category": "back",
+  "equipment": "machine",
+  "source_names": [
+   "NEUTRAL GRIP LAT PULLDOWN"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Figure 4 Stretch",
+  "name": "Giãn cơ mông số 4",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Figure 4 Stretch"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Lat Stretch",
+  "name": "Giãn cơ xô",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Lat Stretch"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Lower Calf Stretch",
+  "name": "Giãn bắp chân dưới",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Lower Calf Stretch"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Incline Treadmill Walk",
+  "name": "Đi bộ dốc trên máy chạy",
+  "category": "cardio",
+  "equipment": "machine",
+  "source_names": [
+   "Incline Treadmill Walk"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Marching On The Spot",
+  "name": "Bước đều tại chỗ",
+  "category": "cardio",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Marching On The Spot"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Bodyweight Deadlift",
+  "name": "Gập hông không tạ",
+  "category": "posterior chain",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Bodyweight Deadlift"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Dumbbell Floor Press",
+  "name": "Đẩy ngực nằm sàn tạ đơn",
+  "category": "chest",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Floor Press"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Child's Pose",
+  "name": "Tư thế em bé",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Child's Pose"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Body Weight Reverse Lunge",
+  "name": "Lunge lùi không tạ",
+  "category": "legs",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Body Weight Reverse Lunge"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "External rotation with band",
+  "name": "Xoay ngoài vai dây kháng lực",
+  "category": "shoulders",
+  "equipment": "band",
+  "source_names": [
+   "External rotation with band"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Dumbbell Split Squat",
+  "name": "Split squat tạ đơn",
+  "category": "legs",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Split Squat"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Dumbbell Hip Thrust",
+  "name": "Hip thrust tạ đơn",
+  "category": "glutes",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Hip Thrust"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Half Kneeling SuperBand Single Arm Row",
+  "name": "Chèo một tay dây kháng lực nửa quỳ",
+  "category": "back",
+  "equipment": "band",
+  "source_names": [
+   "Half Kneeling SuperBand Single Arm Row"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Static Hip Flexor Stretch",
+  "name": "Giãn cơ gập hông",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Static Hip Flexor Stretch"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Upper Trap Stretch",
+  "name": "Giãn cơ thang trên",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Upper Trap Stretch"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Dumbbell Deadlift",
+  "name": "Deadlift tạ đơn",
+  "category": "posterior chain",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Deadlift"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Band Standing Row",
+  "name": "Chèo đứng dây kháng lực",
+  "category": "back",
+  "equipment": "band",
+  "source_names": [
+   "Band Standing Row"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Band Standing Hip Abduction",
+  "name": "Dang hông đứng dây kháng lực",
+  "category": "glutes",
+  "equipment": "band",
+  "source_names": [
+   "Band Standing Hip Abduction"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Machine Seated Calf Raise",
+  "name": "Nâng bắp chân ngồi máy",
+  "category": "legs",
+  "equipment": "machine",
+  "source_names": [
+   "Machine Seated Calf Raise"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Standing Calf Raise",
+  "name": "Nâng bắp chân đứng",
+  "category": "legs",
+  "equipment": null,
+  "source_names": [
+   "Standing Calf Raise"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Static Pigeon Stretch",
+  "name": "Giãn mông tư thế bồ câu",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Static Pigeon Stretch"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Machine Lying Leg Curl",
+  "name": "Cuốn chân nằm máy",
+  "category": "posterior chain",
+  "equipment": "machine",
+  "source_names": [
+   "Machine Lying Leg Curl"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Rowing Machine",
+  "name": "Chèo máy",
+  "category": "cardio",
+  "equipment": "machine",
+  "source_names": [
+   "Rowing Machine"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Scapular Pushups",
+  "name": "Hít đất xương bả vai",
+  "category": "shoulders",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Scapular Pushups"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Barbell Overhead Press",
+  "name": "Đẩy vai tạ đòn",
+  "category": "shoulders",
+  "equipment": "barbell",
+  "source_names": [
+   "Barbell Overhead Press"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Dumbbell Incline Bench Chest Fly",
+  "name": "Ép ngực ghế dốc lên tạ đơn",
+  "category": "chest",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Incline Bench Chest Fly"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Dumbbell Hammer Curl",
+  "name": "Cuốn tay búa tạ đơn",
+  "category": "arms",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Dumbbell Hammer Curl"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Suspension Chest Stretch",
+  "name": "Giãn ngực với dây treo",
+  "category": "mobility",
+  "equipment": "suspension",
+  "source_names": [
+   "Suspension Chest Stretch"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Static Rear Delt Stretch",
+  "name": "Giãn vai sau",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Static Rear Delt Stretch"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Chest Supported Row",
+  "name": "Chèo tựa ngực",
+  "category": "back",
+  "equipment": null,
+  "source_names": [
+   "Chest Supported Row"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "STANDING CABLE FLY",
+  "name": "Ép ngực cáp đứng",
+  "category": "chest",
+  "equipment": "cable",
+  "source_names": [
+   "STANDING CABLE FLY"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Cable Straight Bar Tricep Pushdown",
+  "name": "Đẩy tay sau thanh thẳng cáp",
+  "category": "arms",
+  "equipment": "cable",
+  "source_names": [
+   "Cable Straight Bar Tricep Pushdown"
+  ],
+  "existing": false,
+  "review": "Library has 'Triceps pushdown' (cable) without the attachment. This one uses a straight bar. Kept separate."
+ },
+ {
+  "name_en": "Incline Push Up",
+  "name": "Hít đất dốc lên",
+  "category": "chest",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Incline Push Up"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Cat to Cow",
+  "name": "Mèo - bò",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Cat to Cow"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Glute Marches",
+  "name": "Glute march",
+  "category": "glutes",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Glute Marches"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Tricep Kickback",
+  "name": "Đá tay sau tạ đơn",
+  "category": "arms",
+  "equipment": "dumbbell",
+  "source_names": [
+   "Tricep Kickback"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Band Bent Over Row",
+  "name": "Chèo gập người dây kháng lực",
+  "category": "back",
+  "equipment": "band",
+  "source_names": [
+   "Band Bent Over Row"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Sit-to-Stand",
+  "name": "Ngồi xuống đứng lên ghế",
+  "category": "legs",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Sit-to-Stand"
+  ],
+  "existing": false
+ },
+ {
+  "name_en": "Static Lateral Neck Stretch",
+  "name": "Giãn cổ nghiêng",
+  "category": "mobility",
+  "equipment": "bodyweight",
+  "source_names": [
+   "Static Lateral Neck Stretch"
+  ],
+  "existing": false
+ }
+]

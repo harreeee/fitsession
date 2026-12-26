@@ -1,0 +1,2895 @@
+[
+ {
+  "source_file": "01-Day1-LowerA-Glute-Hamstring-Heavy.pdf",
+  "sha256": "700f208132ee71b98a9102935137b11ad0b2fd3c20d8924908e25c232fc1c6ba",
+  "source_updated": "29 May 2026",
+  "program": "Day 1–6",
+  "title": "Day 1 (Lower A: Glute & Hamstring, Heavy)",
+  "estimate": "56 minutes",
+  "equipment": [
+   "Body weight",
+   "Mat"
+  ],
+  "instructions": "Begin each session with core activation (Dead Bug Iso Hold and Bird Dog). Follow the exercise order and groupings as listed. For supersets, perform paired exercises back-to-back before resting. Use prescribed rest periods between sets and supersets. Focus on controlled tempo and full range of motion for all movements. Prioritize glute and hamstring engagement on all lower body lifts. Maintain proper form and technique throughout. Adjust loads as needed to stay within the target rep range and maintain good form.",
+  "items": [
+   {
+    "prescription": "2 sets x 30 sec each, 30 sec",
+    "group": null,
+    "rest_text": "Rest 30 sec between sets",
+    "rest_seconds": 30,
+    "name": "Dead Bug (Iso Hold)",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 12 reps",
+    "group": null,
+    "rest_text": "Rest 30 sec between sets",
+    "rest_seconds": 30,
+    "name": "Bird Dog",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "4 sets x 10 reps",
+    "group": null,
+    "rest_text": "Rest 2 min between sets",
+    "rest_seconds": 120,
+    "name": "Back Squat - Heels Elevated",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 4,
+     "label": "A"
+    },
+    "rest_text": "Rest for 90 sec",
+    "rest_seconds": 90,
+    "name": "1 1/4 Barbell Hip Thrust",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "10 reps",
+    "group": {
+     "type": "superset",
+     "sets": 4,
+     "label": "A"
+    },
+    "rest_text": "Rest for 90 sec",
+    "rest_seconds": 90,
+    "name": "45 Degree hip extension",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "3 sets x 10 reps",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "1 Legged DB Hip Thrust",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "B"
+    },
+    "rest_text": "Rest for 1 min 15 sec",
+    "rest_seconds": 75,
+    "name": "45 degree prone incline back extensions w/db on chest",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "30 sec, 30 sec",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "B"
+    },
+    "rest_text": "Rest for 1 min 15 sec",
+    "rest_seconds": 75,
+    "name": "Hamstring Bridge Iso Hold",
+    "tracking_sets": 3
+   }
+  ],
+  "details": {
+   "Dead Bug (Iso Hold)": [
+    "Lie on your back with your arms extended toward the ceiling and knees bent at 90 degrees, shins parallel to",
+    "the floor.",
+    "Extend the opposite arm and leg (right arm and left leg, or left arm and right leg) while keeping your lower",
+    "back pressed into the floor and the other arm and leg stable.",
+    "Hold this position, maintaining tension in your core and avoiding any arching of the lower back."
+   ],
+   "Bird Dog": [
+    "1) When lifting your leg in this exercise, try to isolate the movement from your hip or your glute so squeeze",
+    "your bum.",
+    "2) Get into a 4-point position.",
+    "3) Hands underneath your shoulders. Knees underneath hips.",
+    "4) From here, make sure you squeeze your abdominals and make sure they are tight. Prevent any lower",
+    "back arching.",
+    "5) Lift the opposing arm and hand, slowly move as you lift."
+   ],
+   "Hamstring Bridge Iso Hold": [
+    "Lie on your back with your knees bent and feet flat on the floor, hip-width apart.",
+    "Engage your glutes and hamstrings to lift your hips into a bridge position, creating a straight line from your",
+    "shoulders to your knees.",
+    "Hold this position, keeping your core tight and your glutes contracted throughout. Avoid letting your lower",
+    "back sag."
+   ]
+  }
+ },
+ {
+  "source_file": "02-Day2-UpperA-Push.pdf",
+  "sha256": "4d93edb30685564412b2d97ac633f90c07a7d286baf82206b32c6a579d0a7c7b",
+  "source_updated": "29 May 2026",
+  "program": "Day 1–6",
+  "title": "Day 2 (Upper A: Push - Chest/Shoulders/Triceps)",
+  "estimate": "52 minutes",
+  "equipment": [
+   "Bench",
+   "Body weight",
+   "Cable",
+   "Dumbbell"
+  ],
+  "instructions": "Begin with the core activation and mobility warm-up (Deadbug - Arms Only, 90/90 Switches). Move to the main workout, following the prescribed supersets and tri-sets: perform each exercise in the group back-to-back, then rest as indicated before repeating the set. Focus on controlled tempo, full range of motion, and muscle engagement, especially for chest, shoulders, and triceps. Maintain proper form and breathing throughout. Adjust weights to stay within the target rep ranges. Rest as indicated between sets and supersets. Complete all sets for each group before moving to the next. Cool down and stretch after the session.",
+  "items": [
+   {
+    "prescription": "2 sets x 12-15 reps",
+    "group": null,
+    "rest_text": "Rest 30 sec between sets",
+    "rest_seconds": 30,
+    "name": "Deadbug - Arms Only",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 10 reps",
+    "group": null,
+    "rest_text": "Rest 30 sec between sets",
+    "rest_seconds": 30,
+    "name": "90/90 Switches",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "8-12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 4,
+     "label": "A"
+    },
+    "rest_text": "Rest for 90 sec",
+    "rest_seconds": 90,
+    "name": "Dumbbell Incline Bench Press",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "12-15 reps",
+    "group": {
+     "type": "superset",
+     "sets": 4,
+     "label": "A"
+    },
+    "rest_text": "Rest for 60 sec",
+    "rest_seconds": 60,
+    "name": "Cable Incline Chest Fly",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "10-12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 4,
+     "label": "B"
+    },
+    "rest_text": "Rest for 1 min 15 sec",
+    "rest_seconds": 75,
+    "name": "Dumbbell Seated Shoulder Press",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "15-20 reps",
+    "group": {
+     "type": "superset",
+     "sets": 4,
+     "label": "B"
+    },
+    "rest_text": "Rest for 45 sec",
+    "rest_seconds": 45,
+    "name": "Cable Lateral Raise",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "15-20 reps",
+    "group": {
+     "type": "superset",
+     "sets": 4,
+     "label": "B"
+    },
+    "rest_text": "Rest for 45 sec",
+    "rest_seconds": 45,
+    "name": "Cable Rope Face Pull",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "12-15 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "C"
+    },
+    "rest_text": "Rest for 60 sec",
+    "rest_seconds": 60,
+    "name": "Cable Rope Overhead Tricep Extension",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "15-20 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "C"
+    },
+    "rest_text": "Rest for 45 sec",
+    "rest_seconds": 45,
+    "name": "Cable Rope Tricep Extension",
+    "tracking_sets": 3
+   }
+  ],
+  "details": {
+   "Deadbug - Arms Only": [
+    "Lie on your back with your knees bent at 90 degrees and feet lifted off the floor, shins parallel to the ground.",
+    "Extend both arms straight toward the ceiling. Slowly lower one arm overhead toward the floor while",
+    "keeping your lower back pressed into the ground and your legs stable.",
+    "Return the arm to the starting position and repeat with the other arm."
+   ],
+   "Dumbbell Incline Bench Press": [
+    "1) Sit on an incline bench set at 45 degrees with dumbbells resting on both thighs.",
+    "2) Start with both dumbbells at shoulder level.",
+    "3) Press the weights upwards over your upper chest until the weights meet at the top.",
+    "4) Lower the weights slowly and repeat."
+   ],
+   "Cable Incline Chest Fly": [
+    "1.Lie on an incline bench set at 45 degrees holding the handles on your side, elbows slightly bent.",
+    "2.Raise the handles up over your chest.",
+    "3.Lower the handles returning to starting position.",
+    "4.Repeat."
+   ],
+   "Dumbbell Seated Shoulder Press": [
+    "Start with both dumbbells positioned to each side of the shoulders with at a 90 degree fashion. Press",
+    "dumbbells upwards until arms are extended overhead. Lower and repeat."
+   ],
+   "Cable Lateral Raise": [
+    "1.Stand upright holding the cables with your hands crossed and your feet hip-width apart.",
+    "2.Raise the handles up and outward to shoulder height, keeping your arms straight or with a slight bend at",
+    "the elbows.",
+    "3.Lower the handles returning to starting position.",
+    "4.Repeat."
+   ],
+   "Cable Rope Face Pull": [
+    "1.Stand upright holding a rope with your palms facing each other arms straight at shoulder height and your",
+    "back flat.",
+    "2.Pull the rope straight in toward your face, bending elbows up and high, full extension.",
+    "3.Remain upright throughout and do not sway back and forth."
+   ],
+   "Cable Rope Overhead Tricep Extension": [
+    "1.Stand upright facing away from a cable system holding the rope with both arms behind your head with",
+    "your elbows bent.",
+    "2. Make sure core is flexed, no arching. Extend your arms overhead, keeping your shoulders steady and core",
+    "tight.",
+    "3. Return to starting position. Repeat."
+   ],
+   "Cable Rope Tricep Extension": [
+    "1. Grasp a rope attached to a high cable pulley.",
+    "2.Your forearms should be parallel to the floor. With your elbows against your sides, push the rope",
+    "downwards as far as possible.",
+    "3. Pause and return to starting position."
+   ]
+  }
+ },
+ {
+  "source_file": "03-Day3-4.pdf",
+  "sha256": "50fc23a024ce453bbb5e49fb5951bb1ab7512c89fc16b1ea1a9eb752c235e0d4",
+  "source_updated": "29 May 2026",
+  "program": "Day 1–6",
+  "title": "Day 3-4",
+  "estimate": "59 minutes",
+  "equipment": [
+   "Body weight",
+   "Mat"
+  ],
+  "instructions": "Begin with core activation (Bird Dog and Deadbug - Arms Only) as your warm-up. Move to the main strength block, starting with Back Squat - Heels Elevated. Follow with two supersets: (1) Alternating DB Drop Lunge + Back Foot Elevated DB Split Squat, (2) Alternating Lateral Deadlift Hinge + Active Straight Leg Drop. Finish with 1 1/4 Barbell Hip Thrust and 45 Degree Hip Extension. Rest as indicated between sets and supersets. Focus on controlled tempo and full range of motion for each rep. Prioritize glute and quad engagement throughout. Cool down as needed after the session.",
+  "items": [
+   {
+    "prescription": "2 sets x 15 reps",
+    "group": null,
+    "rest_text": "Rest 30 sec between sets",
+    "rest_seconds": 30,
+    "name": "Bird Dog",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 15 reps",
+    "group": null,
+    "rest_text": "Rest 30 sec between sets",
+    "rest_seconds": 30,
+    "name": "Deadbug - Arms Only",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "4 sets x 10 reps",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Back Squat - Heels Elevated",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "A"
+    },
+    "rest_text": "Rest for 1 min 15 sec",
+    "rest_seconds": 75,
+    "name": "Alternating DB Drop Lunge",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "A"
+    },
+    "rest_text": "Rest for 1 min 15 sec",
+    "rest_seconds": 75,
+    "name": "Back Foot Elevated DB Split Squat",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "10 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "B"
+    },
+    "rest_text": "Rest for 1 min 15 sec",
+    "rest_seconds": 75,
+    "name": "Alternating Lateral Deadlift Hinge",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "B"
+    },
+    "rest_text": "Rest for 1 min 15 sec",
+    "rest_seconds": 75,
+    "name": "Active Straight Leg Drop",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "4 sets x 10 reps",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "1 1/4 Barbell Hip Thrust",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "3 sets x 12 reps",
+    "group": null,
+    "rest_text": "Rest 1 min 15 sec between sets",
+    "rest_seconds": 75,
+    "name": "45 Degree hip extension",
+    "tracking_sets": 3
+   }
+  ],
+  "details": {
+   "Bird Dog": [
+    "1) When lifting your leg in this exercise, try to isolate the movement from your hip or your glute so squeeze",
+    "your bum.",
+    "2) Get into a 4-point position.",
+    "3) Hands underneath your shoulders. Knees underneath hips.",
+    "4) From here, make sure you squeeze your abdominals and make sure they are tight. Prevent any lower",
+    "back arching.",
+    "5) Lift the opposing arm and hand, slowly move as you lift."
+   ],
+   "Deadbug - Arms Only": [
+    "Lie on your back with your knees bent at 90 degrees and feet lifted off the floor, shins parallel to the ground.",
+    "Extend both arms straight toward the ceiling. Slowly lower one arm overhead toward the floor while",
+    "keeping your lower back pressed into the ground and your legs stable.",
+    "Return the arm to the starting position and repeat with the other arm."
+   ],
+   "Alternating Lateral Deadlift Hinge": [
+    "Stand with feet hip-width apart. Push your hips back, keeping your back flat, and bend at the hips (not the",
+    "knees) to lower your torso. Return to standing by pushing your hips forward.",
+    "This targets the hamstrings, glutes, and core."
+   ],
+   "Active Straight Leg Drop": [
+    "Lie on your back with one leg extended straight up and the other hovering above the floor.",
+    "Lower the raised leg slowly while keeping your core engaged, then return to the start.",
+    "Switch legs and repeat."
+   ]
+  }
+ },
+ {
+  "source_file": "04-Day5.pdf",
+  "sha256": "aad6aa16645f1bfac2e3723f7e09546b0196e8f024b991986b7d58bc96a4f6ca",
+  "source_updated": "29 May 2026",
+  "program": "Day 1–6",
+  "title": "Day 5",
+  "estimate": "52 minutes",
+  "equipment": [
+   "Bands (handles)",
+   "Body weight",
+   "Dumbbell"
+  ],
+  "instructions": "Begin with the core activation warm-up (Dead Bug Iso Hold and Bear Plank with Shoulder Tap). Then proceed through the main workout, following the prescribed supersets and rest periods. Maintain controlled tempo and focus on muscle engagement, especially during back and biceps work. Finish with the final isolation exercise for shoulders. Rest as indicated between sets and supersets. Prioritize form and full range of motion throughout.",
+  "items": [
+   {
+    "prescription": "2 sets x 30 sec each, 30 sec",
+    "group": null,
+    "rest_text": "Rest 30 sec between sets",
+    "rest_seconds": 30,
+    "name": "Dead Bug (Iso Hold)",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 30 sec each, 30 sec",
+    "group": null,
+    "rest_text": "Rest 30 sec between sets",
+    "rest_seconds": 30,
+    "name": "Bear Plank with Shoulder Tap",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "10-12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 4,
+     "label": "A"
+    },
+    "rest_text": "Rest for 1 min 15 sec",
+    "rest_seconds": 75,
+    "name": "30 Degree Incline Neutral Grip DB Row",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "9-12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 4,
+     "label": "A"
+    },
+    "rest_text": "Rest for 1 min 15 sec",
+    "rest_seconds": 75,
+    "name": "Assisted Pull up machine",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "10-12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "B"
+    },
+    "rest_text": "Rest for 1 min 15 sec",
+    "rest_seconds": 75,
+    "name": "1 Arm DB Row",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "13-15 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "B"
+    },
+    "rest_text": "Rest for 60 sec",
+    "rest_seconds": 60,
+    "name": "Band Face Pulls",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "10-12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "C"
+    },
+    "rest_text": "Rest for 60 sec",
+    "rest_seconds": 60,
+    "name": "30° DUMBBELL CURL",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "10-12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "C"
+    },
+    "rest_text": "Rest for 60 sec",
+    "rest_seconds": 60,
+    "name": "Dumbbell Alternating Bicep Curl",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 13-15 reps",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "30 Degree Prone Dumbbell Lateral Raises",
+    "tracking_sets": 3
+   }
+  ],
+  "details": {
+   "Dead Bug (Iso Hold)": [
+    "Lie on your back with your arms extended toward the ceiling and knees bent at 90 degrees, shins parallel to",
+    "the floor.",
+    "Extend the opposite arm and leg (right arm and left leg, or left arm and right leg) while keeping your lower",
+    "back pressed into the floor and the other arm and leg stable.",
+    "Hold this position, maintaining tension in your core and avoiding any arching of the lower back."
+   ],
+   "Bear Plank with Shoulder Tap": [
+    "Start on all fours, then lift your knees slightly off the ground so your hips are low and your back is flat,",
+    "forming a bear plank position. Keep your core engaged and hips stable.",
+    "Lift one hand off the ground and tap the opposite shoulder, then return it to the floor. Alternate sides,",
+    "tapping each shoulder while minimizing any rotation in the hips or torso."
+   ],
+   "Band Face Pulls": [
+    "1. Start by securing a band to an anchor point above head height.",
+    "2. With the handles in both hands, pull the band up and towards your temples.",
+    "3. Your upper arms should be parallel to the floor, with your hands pointed towards the ceiling.",
+    "4. Slowly return to the start position. Repeat."
+   ],
+   "30° DUMBBELL CURL": [
+    "1.Sit on a 30° incline bench holding a dumbbell in each hand.",
+    "2 Keeping your back flat against the bench and your elbows close to your sides curl the weights up to",
+    "2.Keeping your back flat against the bench and your elbows close to your sides, curl the weights up to",
+    "shoulder height.",
+    "3.Squeeze your biceps at the top of the move. Slowly return to the start.",
+    "TIP",
+    "Contract your triceps as hard as possible at the bottom of the movement (under control, do not bounce it!),",
+    "and squeeze at the top as if you’re trying to squash a pencil in the crook of your arm."
+   ],
+   "Dumbbell Alternating Bicep Curl": [
+    "1) Stand up with arms hanging and dumbbells in both hands, palms facing in.",
+    "2) Curl dumbbell for one arm, twisting your wrist on the way up and keeping your elbows still.",
+    "3) Slowly lower and alternate with the other arm"
+   ]
+  }
+ },
+ {
+  "source_file": "05-Day6.pdf",
+  "sha256": "ecb671d8662113f1c42e324791da0b207b7f0cb9a856b8f68f6680c7bb709d3a",
+  "source_updated": "29 May 2026",
+  "program": "Day 1–6",
+  "title": "Day 6",
+  "estimate": "1h 4m",
+  "equipment": [
+   "Barbell",
+   "Body weight",
+   "Box",
+   "Cable",
+   "Dumbbell",
+   "Mat",
+   "Pull up bar"
+  ],
+  "instructions": "Day 6: Glute Hypertrophy + Weighted Abs. Begin with core activation (Dead Bug, Bird Dog). Progress to glute- focused supersets, emphasizing controlled tempo and full range of motion. Maintain rest periods as prescribed. Finish with a weighted ab circuit, moving briskly between exercises. Focus on progressive overload, muscle tension, and proper form throughout. Supersets: Complete both exercises in a group back-to-back before resting. Circuit: Complete all exercises in the group sequentially, rest, then repeat for prescribed sets.",
+  "items": [
+   {
+    "prescription": "2 sets x 12 reps",
+    "group": null,
+    "rest_text": "Rest 30 sec between sets",
+    "rest_seconds": 30,
+    "name": "Bodyweight Deadbug",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 12 reps",
+    "group": null,
+    "rest_text": "Rest 30 sec between sets",
+    "rest_seconds": 30,
+    "name": "Bird Dog",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "10-12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 4,
+     "label": "A"
+    },
+    "rest_text": "Rest for 90 sec",
+    "rest_seconds": 90,
+    "name": "Barbell Hip Thrust",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "8-10 reps",
+    "group": {
+     "type": "superset",
+     "sets": 4,
+     "label": "A"
+    },
+    "rest_text": "Rest for 90 sec",
+    "rest_seconds": 90,
+    "name": "Dumbbell Single Leg Deadlift",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "10-12 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "B"
+    },
+    "rest_text": "Rest for 1 min 15 sec",
+    "rest_seconds": 75,
+    "name": "Dumbbell Step Up",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "12-15 reps",
+    "group": {
+     "type": "superset",
+     "sets": 3,
+     "label": "B"
+    },
+    "rest_text": "Rest for 60 sec",
+    "rest_seconds": 60,
+    "name": "Cable Pull Through",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "12-15 reps",
+    "group": {
+     "type": "circuit",
+     "sets": 4,
+     "label": "C"
+    },
+    "rest_text": "Rest for 60 sec",
+    "rest_seconds": 60,
+    "name": "Cable Kneeling Crunch",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "10-15 reps",
+    "group": {
+     "type": "circuit",
+     "sets": 4,
+     "label": "C"
+    },
+    "rest_text": "Rest for 60 sec",
+    "rest_seconds": 60,
+    "name": "Hanging Leg Raise",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "12 reps",
+    "group": {
+     "type": "circuit",
+     "sets": 4,
+     "label": "C"
+    },
+    "rest_text": "Rest for 45 sec",
+    "rest_seconds": 45,
+    "name": "Pallof Press",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "10-12 reps",
+    "group": {
+     "type": "circuit",
+     "sets": 4,
+     "label": "C"
+    },
+    "rest_text": "Rest for 60 sec",
+    "rest_seconds": 60,
+    "name": "Ab Sit Up",
+    "tracking_sets": 3
+   }
+  ],
+  "details": {
+   "Bodyweight Deadbug": [
+    "Lie on your back with arms extended towards the ceiling and knees bent.",
+    "Lower opposite arm and leg towards the floor, then return to start. Alternate sides."
+   ],
+   "Bird Dog": [
+    "1) When lifting your leg in this exercise, try to isolate the movement from your hip or your glute so squeeze",
+    "your bum.",
+    "2) Get into a 4-point position.",
+    "3) Hands underneath your shoulders. Knees underneath hips.",
+    "4) From here, make sure you squeeze your abdominals and make sure they are tight. Prevent any lower",
+    "back arching.",
+    "5) Lift the opposing arm and hand, slowly move as you lift."
+   ],
+   "Barbell Hip Thrust": [
+    "1) For this exercise, squeeze your glutes to lift the barbell off the ground. To ensure you’re not arching your",
+    "back excessively, set your abdominals tight and keep a flat back throughout the exercise.",
+    "2) Begin seated on the ground with a loaded barbell over your legs. Using a fat bar or having a pad on the",
+    "bar can greatly reduce the discomfort caused by this exercise.",
+    "3) Roll the bar so that it is directly above your hips, and rest your arms and back on a bench.",
+    "4) Begin the movement by driving through with your heels, extending your hips vertically through the bar.",
+    "5) Extend as far as possible then return to the starting position."
+   ],
+   "Dumbbell Single Leg Deadlift": [
+    "Stand on one leg, holding a dumbbell in the opposite hand.",
+    "Hinge at your hips, lowering the weight towards the ground while extending the free leg behind you.",
+    "Return to standing and repeat on the other leg."
+   ],
+   "Dumbbell Step Up": [
+    "1. When performing the step up, ensure that your leg gets the full extention at the top of the step. Keep your",
+    "knee in line with your foot and your hip as you extend your leg.",
+    "2. Stand up straight with dumbbells on each hand.",
+    "3 Pl h i h f h l d l f A dl h l f f h d Thi ill b",
+    "3. Place the right foot on the elevated platform. And let the left foot stay on the ground. This will be your",
+    "starting position.",
+    "4. Lift your left foot all the way forward while keeping your knee slightly bent. And your right foot straight.",
+    "5. Then back to starting position.",
+    "6. Once you’re completed one side, do the other."
+   ],
+   "Cable Pull Through": [
+    "1.Squat with your back to a cable system holding a rope between your legs with your arms straight and",
+    "back flat.",
+    "2.Stand upright, pulling the rope forward and up between your legs, keeping your arms straight.",
+    "3. Return to starting position."
+   ],
+   "Cable Kneeling Crunch": [
+    "1.Kneel and grasp a cable rope attached to a high pulley, arms extended.",
+    "2.Curl your head and torso down to your knees, hands at the sides of your head.",
+    "3.Return to starting position.",
+    "4.Repeat."
+   ],
+   "Hanging Leg Raise": [
+    "1) Hang from a pull-up bar with your legs straight down.",
+    "2) Start by using your abs to bring your knees up until your waist. Pause, and slowly return to the starting",
+    "position.",
+    "3) Repeat."
+   ],
+   "Pallof Press": [
+    "1.For this exercise, set the rollers at shoulder height.",
+    "2.You’re gonna be focusing on your abdominals even though your arms will be moving.",
+    "3.Have a nice soft knee bend and have a quiet body or a still body where you’re not moving.",
+    "4.With your side to the cable, grab the handle with both hands.",
+    "5.You should be approximately arm’s length away from the pulley, with the tension of the weight on the",
+    "cable.",
+    "5.Align outstretched arm with cable. Pull the cable into your chest. Then, press the cable away. You core",
+    "should be tight and engaged.",
+    "6. Repeat."
+   ]
+  }
+ },
+ {
+  "source_file": "06-GM01-BuoiA-Squat-Push.pdf",
+  "sha256": "e705ed0b99f08fbee0a66f0c9ac736ae6b264868267a073a61661f5c0235992a",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-01",
+  "title": "GM-01 Buổi A — Squat + Push",
+  "estimate": "41 minutes",
+  "equipment": [
+   "Body weight",
+   "Cable",
+   "Foam roller",
+   "Mat"
+  ],
+  "instructions": null,
+  "items": [
+   {
+    "prescription": "1 set x 3 min",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Stationary Exercise Bike",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 8 reps; tempo: controlled; rest: 0 sec; RPE: 6",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Bodyweight squat",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 12 reps; tempo: controlled; rest: 0 sec; RPE: 6",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Band Pull Aparts",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 6 reps per side; tempo: controlled; rest: 0 sec; RPE: 6",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Bodyweight Deadbug",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "3 sets x 8 reps; tempo: 3-1-1-0; rest:…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "DB Goblet Squat",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 8 reps; tempo: 2-0-1-0; rest:…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "DB Bench Press",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 10 reps; tempo: 2-1-1-1; res…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Cable Seated Row",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "2 sets x 10 reps; tempo: 3-1-1-0; res…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Dumbbell Romanian deadlift",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 8 reps per side; tempo: 2-2-…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "Pallof Press",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "1 set x 30 sec, 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Hip&Quad Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 30 sec, 30 sec; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Foam Roller Chest Opener Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 30 sec, 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Hamstring Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "4 breaths; tempo: slow nasal breathing; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Crocodile Breathing",
+    "tracking_sets": 0
+   }
+  ],
+  "details": {
+   "Bodyweight Deadbug": [
+    "Lie on your back with arms extended towards the ceiling and knees bent.",
+    "Lower opposite arm and leg towards the floor, then return to start. Alternate sides."
+   ],
+   "Cable Seated Row": [
+    "1) Sit at a seated cable row station with feet against the pads and knees slightly bent.",
+    "2) Lean forward and grasp the pulley handly with both hands and arms fully extended.",
+    "3) With your back straight, pull the handles towards your stomach, pause, and return to the starting",
+    "position."
+   ],
+   "Pallof Press": [
+    "1.For this exercise, set the rollers at shoulder height.",
+    "2.You’re gonna be focusing on your abdominals even though your arms will be moving.",
+    "3.Have a nice soft knee bend and have a quiet body or a still body where you’re not moving.",
+    "4.With your side to the cable, grab the handle with both hands.",
+    "5.You should be approximately arm’s length away from the pulley, with the tension of the weight on the",
+    "cable.",
+    "5.Align outstretched arm with cable. Pull the cable into your chest. Then, press the cable away. You core",
+    "should be tight and engaged.",
+    "6. Repeat."
+   ],
+   "Foam Roller Chest Opener Stretch": [
+    "Lie on a foam roller lengthwise along your spine. Open your arms wide to the sides, letting your chest",
+    "stretch. Hold and breathe deeply."
+   ],
+   "Crocodile Breathing": [
+    "1. Lie on your chest, with your hands stacked, supporting your forehead.",
+    "2. Take a deep breath in, lasting about 4 seconds. Hold for a count of 2-4 seconds, then exhale for 4",
+    "seconds.",
+    "3. Focus on expanding your ribcage in 360 degrees, as if you had a balloon inflating in your abdomen.",
+    "4. Find a natural rhythm, and repeat for desired time or number of breaths."
+   ]
+  }
+ },
+ {
+  "source_file": "07-GM01-BuoiB-Hinge-Pull.pdf",
+  "sha256": "7a0ac9bcce4dbe8b3591452ba620ba259c79eee2ad3711f3dd00b7c2cd987d89",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-01",
+  "title": "GM-01 Buổi B — Hinge + Pull",
+  "estimate": "39 minutes",
+  "equipment": [
+   "Bands (handles)",
+   "Barbell",
+   "Body weight",
+   "Dumbbell",
+   "Machine"
+  ],
+  "instructions": null,
+  "items": [
+   {
+    "prescription": "1 set x 3 min, 3 minutes; tempo: steady; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Walking",
+    "tracking_sets": null
+   },
+   {
+    "prescription": "1 set x 10 reps; tempo: controlled; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Glute Bridge Bodyweight",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 10 reps; tempo: controlled; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Good Morning With Band",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 10 reps; tempo: controlled; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Band Lat Pull Down",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "3 sets x 6 reps; tempo: 2-1-1-0; rest:…",
+    "group": null,
+    "rest_text": "Rest 2 min between sets",
+    "rest_seconds": 120,
+    "name": "Trap Bar Deadlift",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 8 reps; tempo: 2-1-1-1; rest:…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Lat Pull Down Pronated Grip",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "2 sets x 10 reps; tempo: 2-1-1-0; res…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "LEG PRESS",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 10 reps; tempo: 2-0-1-0; res…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "DB Incline Bench Press",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "3 sets x 30 m; tempo: controlled; res…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Farmer Walk",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "1 set x 30 sec, 30 seconds per side; tempo: controlled; rest: 0 secon…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Figure 4 Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 30 sec, 30 seconds per side; tempo: controlled; rest: 0 secon…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Lat Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "30 sec, 30 seconds per side; tempo: controlled; rest: 0 seconds; RPE…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Lower Calf Stretch",
+    "tracking_sets": 0
+   }
+  ],
+  "details": {
+   "Band Lat Pull Down": [
+    "1. Start by securing a band to an anchor that is above head height.",
+    "2. From a kneeling position, grasp the band with both hands.",
+    "3. Fully extend your arms up towards the anchor point, until your elbows are straight.",
+    "4. Pull the band all the way down until the handles are next to your shoulders. Repeat."
+   ],
+   "Trap Bar Deadlift": [
+    "1. When performing this exercise, maintain a back that is in slight extension.",
+    "2. Keep your hips high (relative to a squat where your hips will be lower). When you set your feet, keep them",
+    "roughly hip-width, or with a little bit of a turn-out.",
+    "3. Stand in the center of the apparatus and grasp the centre point of both handles. Lower your hips, look",
+    "forward with your head and squeeze your shoulder blades together to keep your back set. Raise your hips",
+    "without losing your set back position. This will be your starting position.",
+    "4. Begin the movement by driving through the heels and extend your hips and knees. Avoid rounding or",
+    "hyper-extending your back at all times.",
+    "5. At the completion of the movement, lower the weight back to the ground under control. Back to starting",
+    "position."
+   ],
+   "Farmer Walk": [
+    "1.Stand upright holding dumbbells with your arms straight by your sides.",
+    "2.Walk forward as far as you can while holding the dumbbells.",
+    "3.Move for a given distance, typically 50-100 feet, as fast as possible."
+   ],
+   "Figure 4 Stretch": [
+    "Piriformis Figure 4 Stretch - Ask Doctor Jo"
+   ],
+   "Lower Calf Stretch": [
+    "1. For this stretch, you'll want to find aDismiss",
+    "ledge or a step or if you're at home, you can use the wall.",
+    "2. Keep your heel on the ground at all times while you stretch.",
+    "3. Let your knee bend, push forward towards your toes.",
+    "4. You'll feel the stretch a little bit lower down closer to your ankle.",
+    "5. When you're done holding, switch, then do the other side\""
+   ]
+  }
+ },
+ {
+  "source_file": "08-GM01-Cardio-Zone2.pdf",
+  "sha256": "794cbaa865b1dc221c0c7c620a0b4547dce11e4750643fa817fe0248ce76a0d4",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-01",
+  "title": "GM-01 Cardio — Zone 2 + Bước đi",
+  "estimate": "34 minutes",
+  "equipment": [
+   "Body weight",
+   "Machine"
+  ],
+  "instructions": "Zone 2 cardio for Tue / Thu / Sat. Do the 30-min incline treadmill walk (see its exercise notes), plus daily walking toward 7,000–9,000 steps, building gradually from your current baseline.",
+  "items": [
+   {
+    "prescription": "1 set x 30 min, 30 min, incline 8–12…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Incline Treadmill Walk",
+    "tracking_sets": null
+   },
+   {
+    "prescription": "1 set x Mục tiêu bước đi mỗi ngày: 7.…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Walking",
+    "tracking_sets": null
+   }
+  ],
+  "details": {
+   "Incline Treadmill Walk": [
+    "30 min, incline 8–12%, speed 4.5–5.5 km/h, heart rate Zone 2 (about 60–70% max HR), RPE 4–5. Walk",
+    "steadily, keep a conversational pace, hold the rails only lightly if needed for balance."
+   ]
+  }
+ },
+ {
+  "source_file": "09-GM02-BuocDi.pdf",
+  "sha256": "31627cb6dac69244445917a179409ca027d2691460851f5f58ce68c9cc193a43",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-02",
+  "title": "GM-02 Bước đi — Mục tiêu 7.000–9.000 bước",
+  "estimate": "1 minute",
+  "equipment": [
+   "Body weight",
+   "Machine"
+  ],
+  "instructions": "Daily step goal: 7,000–9,000 steps, building gradually from your current baseline. On days without a main session, walk lightly for 20–30 minutes, Zone 1–2.",
+  "items": [
+   {
+    "prescription": "1 set x Mục tiêu bước đi mỗi ngày: 7.000–9.000 bước, tăng dần từ …",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Walking",
+    "tracking_sets": null
+   }
+  ],
+  "details": {}
+ },
+ {
+  "source_file": "10-GM02-BuoiA-Fullbody.pdf",
+  "sha256": "a2f5d7f55007fd6648da2217ebaae785b1b25d05a7402f9034a000b86a9e1952",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-02",
+  "title": "GM-02 Buổi A — Full-body tại nhà",
+  "estimate": "36 minutes",
+  "equipment": [
+   "Body weight",
+   "Dumbbell",
+   "Foam roller",
+   "Mat"
+  ],
+  "instructions": "Home full-body session with dumbbells and a band. Warm up, then the main lifts, then stretches. Follow the RPE, tempo and rest shown on each exercise.",
+  "items": [
+   {
+    "prescription": "1 set x 2 min; tempo: easy; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Marching On The Spot",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 10 reps; tempo: controlled; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Bodyweight Deadlift",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 12 reps; tempo: controlled; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Band Pull Aparts",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 12 reps; tempo: controlled; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Glute Bridge",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "3 sets x 10 reps; tempo: 3-1-1-0; res…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "DB Goblet Squat",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 10 reps per side; tempo: 2-1…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "1 Arm DB Row",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 10 reps; tempo: 3-1-1-0; res…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Dumbbell Romanian deadlift",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "2 sets x 10 reps; tempo: 2-0-1-0; res…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Dumbbell Floor Press",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 6 reps per side; tempo: cont…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "Bodyweight Deadbug",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "1 set x 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Hip&Quad Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 30 sec; tempo: relaxed; rest: 0 sec; RPE: 1; doorway version: …",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Foam Roller Chest Opener Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Hamstring Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "45 sec; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Child's Pose",
+    "tracking_sets": 0
+   }
+  ],
+  "details": {
+   "Marching On The Spot": [
+    "March in place, focusing on controlled movements and alternating legs while engaging the core."
+   ],
+   "Bodyweight Deadlift": [
+    "Perform a hinge movement by pushing your hips back, lowering your torso while maintaining a flat back,",
+    "then standing up again."
+   ],
+   "Glute Bridge": [
+    "1) For this exercise, lie on your back.",
+    "2) Squeeze your glutes to lift your hips. Keep your tummy tight throughout."
+   ],
+   "Dumbbell Floor Press": [
+    "1.Lie on the floor holding dumbbells at shoulder level with your elbows bent and your palms facing forward.",
+    "2.Press the dumbbells straight up over your chest, arms straight, keeping your palms facing forward.",
+    "3.Lower the dumbbells back to shoulder level, returning to starting position.",
+    "4.Repeat."
+   ],
+   "Bodyweight Deadbug": [
+    "Lie on your back with arms extended towards the ceiling and knees bent.",
+    "Lower opposite arm and leg towards the floor, then return to start. Alternate sides."
+   ],
+   "Foam Roller Chest Opener Stretch": [
+    "Lie on a foam roller lengthwise along your spine. Open your arms wide to the sides, letting your chest",
+    "stretch. Hold and breathe deeply."
+   ],
+   "Child's Pose": [
+    "1. Get onto your hands and knees on the floor, with your hands slightly in front of your shoulders.",
+    "2. Sit your hips back towards your feet, while keeping your hands planted on the mat.",
+    "3. Hold this position while breathing and relaxing."
+   ]
+  }
+ },
+ {
+  "source_file": "11-GM02-BuoiB-Fullbody.pdf",
+  "sha256": "d55dac3dcb643e9b6cc1102959a8ce2a1110f712f89209ecfce26a72077dd8d1",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-02",
+  "title": "GM-02 Buổi B — Full-body tại nhà",
+  "estimate": "36 minutes",
+  "equipment": [
+   "Bench",
+   "Body weight",
+   "Dumbbell",
+   "Machine",
+   "Bands (loops)"
+  ],
+  "instructions": "Home full-body session with dumbbells and a band. Warm up, then the main lifts, then stretches. Start each unilateral exercise on the weak/left side. Follow the RPE, tempo and rest shown on each exercise.",
+  "items": [
+   {
+    "prescription": "1 set x 2 min; tempo: easy; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Walking",
+    "tracking_sets": null
+   },
+   {
+    "prescription": "1 set x 6 reps per side; tempo: controlled; rest: 0 sec; RPE: 2; weak/l…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Body Weight Reverse Lunge",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 10 reps per side; tempo: controlled; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "External rotation with band",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "3 sets x 8 reps per side; tempo: 2-1-…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Dumbbell Split Squat",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 10 reps; tempo: 2-1-1-1; res…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Dumbbell Hip Thrust",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 10 reps per side; tempo: con…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Half Kneeling SuperBand Single Arm Row",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "2 sets x 8 reps; tempo: 2-0-1-0; rest:…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Push Up",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "3 sets x 30 sec; tempo: controlled; re…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "Marching On The Spot",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "1 set x 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Figure 4 Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Static Hip Flexor Stretch",
+    "tracking_sets": 0
+   },
+   {
+    "prescription": "1 set x 20 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Upper Trap Stretch",
+    "tracking_sets": 1
+   }
+  ],
+  "details": {
+   "Body Weight Reverse Lunge": [
+    "1) As you step back, plant your foot and put your body weight over top of your back knee.",
+    "2) Keep your body position tall. All lower body segments in 90 degrees.",
+    "3) Return to start position.",
+    "4) Repeat."
+   ],
+   "Dumbbell Split Squat": [
+    "Stand tall holding a dumbbell in each hand by your sides. Step one leg back into a split squat position,",
+    "bending both knees to roughly 90 degrees, with your front knee above the ankle and your back knee",
+    "pointing toward the floor.",
+    "Keep your torso upright and core engaged. Push through your front heel to return to standing. Repeat for",
+    "reps before switching legs."
+   ],
+   "Dumbbell Hip Thrust": [
+    "1. When performing this exercise, you'll want most of the work being done from your hips rather than your",
+    "lower back. Keep your abdominal set - particularly at the top of the lift.",
+    "2. To stabilized the dumbbell, you'll need to use your hands to make sure it doesn't roll off.",
+    "3. Begin by sitting close to a bench while holding the dumbbells. This will be your starting position.",
+    "4. Begin the movement by driving through with your heels, extending your hips vertically keeping the",
+    "dumbbells in place. Your weight should be supported by your upper back and the heels of your feet.",
+    "5. Extend as far as possible."
+   ],
+   "Half Kneeling SuperBand Single Arm Row": [
+    "1. Start by securing a band to an anchor point at about hip height.",
+    "2. Kneel on one knee, facing the anchor point, holding the band in one hand.",
+    "3. Pull the band towards your armpit while keeping an open chest position. Be sure not to rotate the body",
+    "as you pull.",
+    "5. Slowly return to the start position, and repeat on the opposite side."
+   ],
+   "Push Up": [
+    "1.Lie with your chest facing down, palms flat on the floor and slightly more than shoulder-width apart, your",
+    "feet should be together and your legs straight.",
+    "2.Push your body upwards and straighten your arms.",
+    "3.Lower your body returning to starting position.",
+    "4.Repeat."
+   ],
+   "Marching On The Spot": [
+    "March in place, focusing on controlled movements and alternating legs while engaging the core."
+   ],
+   "Figure 4 Stretch": [
+    "Piriformis Figure 4 Stretch - Ask Doctor Jo"
+   ],
+   "Static Hip Flexor Stretch": [
+    "1. When performing this stretch, you'll want to ensure that you keep your abdominal on and activate your",
+    "glutes to tack your knees underneath you. That will set the hip flexor to be anchored and from there, lean",
+    "forward and feel a deeper stretch.",
+    "2. Kneel on a mat and bring your right knee up so the bottom of your foot is on the floor and extend your left",
+    "leg out behind you so the top of your foot is on the floor.",
+    "3. Shift your weight forward until you feel a stretch in your hip. Hold for 15 seconds.",
+    "4. Once you're done one side, repeat it on the other.",
+    "O ce you e do e o e s de, epeat t o t e ot e"
+   ]
+  }
+ },
+ {
+  "source_file": "12-GM02-BuoiC-Conditioning20p.pdf",
+  "sha256": "ad65f39f6c584b630202b6a36333504d1f0635d4924bc750e1e9e6a0d9bb60b6",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-02",
+  "title": "GM-02 Buổi C — Conditioning 20 phút",
+  "estimate": "20 minutes",
+  "equipment": [
+   "Bands (handles)",
+   "Body weight",
+   "Dumbbell",
+   "Mat"
+  ],
+  "instructions": "MAIN — Circuit: repeat the 4 circuit exercises below for 3 rounds, rest 60 sec after each round, overall RPE ≤8. Stop the circuit if form breaks on 2 exercises in a row — walk lightly for the remaining time.",
+  "items": [
+   {
+    "prescription": "1 set x 2 min; tempo: easy; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Marching On The Spot",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 8 reps; tempo: controlled; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Bodyweight squat",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 10 reps; tempo: controlled; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Band Pull Aparts",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 10 reps; tempo: controlled; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Glute Bridge",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "10 reps; RPE: 7; light dumbbells — keep the back flat",
+    "group": {
+     "type": "circuit",
+     "sets": 3,
+     "label": "A"
+    },
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Dumbbell Deadlift",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "12 reps; RPE: 7",
+    "group": {
+     "type": "circuit",
+     "sets": 3,
+     "label": "A"
+    },
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Band Standing Row",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "40 sec; tempo: fast; RPE: 7; march fast in place, knees high",
+    "group": {
+     "type": "circuit",
+     "sets": 3,
+     "label": "A"
+    },
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Marching On The Spot",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "12 reps; RPE: 7",
+    "group": {
+     "type": "circuit",
+     "sets": 3,
+     "label": "A"
+    },
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Glute Bridge",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "1 set x 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Figure 4 Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Static Hip Flexor Stretch",
+    "tracking_sets": 0
+   },
+   {
+    "prescription": "1 set x 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Upper Trap Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Lower Calf Stretch",
+    "tracking_sets": 0
+   }
+  ],
+  "details": {
+   "Marching On The Spot": [
+    "March in place, focusing on controlled movements and alternating legs while engaging the core."
+   ],
+   "Glute Bridge": [
+    "1) For this exercise, lie on your back.",
+    "2) Squeeze your glutes to lift your hips. Keep your tummy tight throughout."
+   ],
+   "Dumbbell Deadlift": [
+    "1) Stand and hold two dumbbells with palms facing in.",
+    "2) With your back straight and knees locked, bend your body at your waist and lower down to the floor.",
+    "3) Then straighten up while still holding the dumbbells at arms length. This is a very difficult exercise and is",
+    "not meant for beginners."
+   ],
+   "Band Standing Row": [
+    "1. Start by securing a band to an anchor point at chest height, and standing facing it.",
+    "2. Grasp the handles in both hands, with your arms fully extended in front of you.",
+    "3. Pull the handles towards your armpits, while keeping an \"open chest\" posture.",
+    "4. Return to the start position under control. Repeat."
+   ],
+   "Figure 4 Stretch": [
+    "Piriformis Figure 4 Stretch - Ask Doctor Jo"
+   ],
+   "Static Hip Flexor Stretch": [
+    "1. When performing this stretch, you'll want to ensure that you keep your abdominal on and activate your",
+    "glutes to tack your knees underneath you. That will set the hip flexor to be anchored and from there, lean",
+    "forward and feel a deeper stretch.",
+    "2. Kneel on a mat and bring your right knee up so the bottom of your foot is on the floor and extend your left",
+    "leg out behind you so the top of your foot is on the floor.",
+    "3. Shift your weight forward until you feel a stretch in your hip. Hold for 15 seconds.",
+    "4. Once you're done one side, repeat it on the other."
+   ],
+   "Lower Calf Stretch": [
+    "1. For this stretch, you'll want to find a ledge or a step or if you're at home, you can use the wall.",
+    "2. Keep your heel on the ground at all times while you stretch.",
+    "3. Let your knee bend, push forward towards your toes.",
+    "4. You'll feel the stretch a little bit lower down closer to your ankle.",
+    "5. When you're done holding, switch, then do the other side\""
+   ]
+  }
+ },
+ {
+  "source_file": "13-GM03-Cardio-Zone2.pdf",
+  "sha256": "bff90fe22c76ee808aa34dc54ca2ded858e90a619d13eb8af6732a8570c416a1",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-03",
+  "title": "GM-03 Cardio — Zone 2 + Bước đi",
+  "estimate": "34 minutes",
+  "equipment": [
+   "Body weight",
+   "Machine"
+  ],
+  "instructions": "Zone 2 cardio for Wed and Sat. Do the 30-min incline treadmill walk (see its exercise notes), plus the daily step target of 7.000–9.000 steps.",
+  "items": [
+   {
+    "prescription": "1 set x 30 min, 30 min, incline 8-12…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Incline Treadmill Walk",
+    "tracking_sets": null
+   },
+   {
+    "prescription": "1 set x Mục tiêu bước đi mỗi ngày: 7.…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Walking",
+    "tracking_sets": null
+   }
+  ],
+  "details": {
+   "Incline Treadmill Walk": [
+    "30 min, incline 8–12%, speed 4.5–5.5 km/h, heart rate Zone 2 (about 60–70% max HR), RPE 4–5. Walk",
+    "steadily, keep a conversational pace, hold the rails only lightly if needed for balance."
+   ]
+  }
+ },
+ {
+  "source_file": "14-GM03-LowerA.pdf",
+  "sha256": "6b023d19209e6808082d47483e5829ef25ada31a93d8fa9de4412608aacf479b",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-03",
+  "title": "GM-03 Lower A",
+  "estimate": "43 minutes",
+  "equipment": [
+   "Barbell",
+   "Body weight",
+   "Cable",
+   "Machine"
+  ],
+  "instructions": "Warm-up first, then main lifts in order, then stretches. Follow sets, reps, tempo, rest and RPE shown with each exercise.",
+  "items": [
+   {
+    "prescription": "1 set x 3 min, 3 minutes; tempo: steady; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Stationary Exercise Bike",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 6 reps/side; tempo: controlled; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "90-90 Hip Switch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 6 reps; tempo: controlled; rest: 0 seconds; RPE: easy. Light lo…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "DB Goblet Squat",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 12 reps; tempo: controlled; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Band Standing Hip Abduction",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "4 sets x 5 reps; tempo: 2-1-1-0; rest:…",
+    "group": null,
+    "rest_text": "Rest 2 min between sets",
+    "rest_seconds": 120,
+    "name": "Barbell Back Squat",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "3 sets x 8 reps; tempo: 3-1-1-0; rest:…",
+    "group": null,
+    "rest_text": "Rest 2 min between sets",
+    "rest_seconds": 120,
+    "name": "Barbell Romanian Deadlift",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "2 sets x 8 reps/side; tempo: controlle…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Walking Lunge",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "3 sets x 10 reps; tempo: 2-2-1-1; res…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Machine Seated Calf Raise",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "2 sets x 10 reps; tempo: controlled; r…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Cable Kneeling Crunch",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "1 set x 30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seco…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Hip&Quad Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seconds; RP…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Static Pigeon Stretch",
+    "tracking_sets": 0
+   },
+   {
+    "prescription": "30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seconds; RP…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Lower Calf Stretch",
+    "tracking_sets": 0
+   }
+  ],
+  "details": {
+   "90-90 Hip Switch": [
+    "From a seated 90-90 position, switch legs to the opposite side, focusing on a gentle hip stretch."
+   ],
+   "Barbell Back Squat": [
+    "1) With the Barbell across your upper back, set your feet slightly wider than shoulder-width apart. Have",
+    "your feet turned out slightly.",
+    "2) Keep your chest up and knees out as you sit back and down into your hips.",
+    "3) Under control, reverse the motion and push yourself back up to a standing position."
+   ],
+   "Barbell Romanian Deadlift": [
+    "1) Stand straight holding a barbell in overhand grip with feet hip-width apart. Your arms will need to be",
+    "kept straight for the full exercise.",
+    "2) Start by lowering the bar down by pushing your hips back as your chest and shoulders move ahead of",
+    "the bar.",
+    "3) Keep lowering until you feel a stretch in the hamstrings.",
+    "4) Stop when bar is in middle of knees and shin, pause, and get back to starting position."
+   ],
+   "Machine Seated Calf Raise": [
+    "1.When performing this exercise, put the ball of your foot on the step.",
+    "2.Place your lower thighs under the lever pad, which will need to be adjusted according to the height of your",
+    "thighs. Now place your hands on top of the lever pad in order to prevent it from slipping forward.",
+    "3.In order to get full range of motion, point your toe as far as it will go. And then, let the heel drop down as",
+    "low as it will go.",
+    "4.Lift the lever slightly by pushing your heels up and release the safety bar. This will be your starting",
+    "position.",
+    "5.Slowly lower your heels by bending at the ankles until the calves are fully stretched. Inhale as you perform",
+    "this movement.",
+    "6.Raise the heels by extending the ankles as high as possible as you contract the calves and breathe out.",
+    "Hold the top contraction for a second.",
+    "7.Repeat for the recommended amount of repetitions."
+   ],
+   "Cable Kneeling Crunch": [
+    "1.Kneel and grasp a cable rope attached to a high pulley, arms extended.",
+    "2C l h d dt d t k h d t th id f h d",
+    "2.Curl your head and torso down to your knees, hands at the sides of your head.",
+    "3.Return to starting position.",
+    "4.Repeat."
+   ],
+   "Static Pigeon Stretch": [
+    "1. When performing this exercise, ensure to lower yourself down into position as to not strain anything.",
+    "2. Get down on the floor, roll your right leg underneath you, stretch your left leg back.",
+    "3. Use your elbows to support the upper body. Hold.",
+    "4. When you've completed one side, do the other."
+   ],
+   "Lower Calf Stretch": [
+    "1. For this stretch, you'll want to find a ledge or a step or if you're at home, you can use the wall.",
+    "2. Keep your heel on the ground at all times while you stretch.",
+    "3. Let your knee bend, push forward towards your toes.",
+    "4. You'll feel the stretch a little bit lower down closer to your ankle.",
+    "5. When you're done holding, switch, then do the other side\""
+   ]
+  }
+ },
+ {
+  "source_file": "15-GM03-LowerB.pdf",
+  "sha256": "cbec2a1a74567f6c57cd013248faac9f828e2a4bc9585391a5003e3e486f13a5",
+  "source_updated": "25 Nov 2026",
+  "program": "GM-03",
+  "title": "GM-03 Lower B",
+  "estimate": "57 minutes",
+  "equipment": [
+   "Body weight",
+   "Cable",
+   "Machine",
+   "Mat"
+  ],
+  "instructions": "Warm-up first, then main lifts in order, then stretches. Follow sets, reps, tempo, rest and RPE shown with each exercise. If back pain, substitute Hip Thrust + DB Hinge for Trap Bar Deadlift per coach assessment.",
+  "items": [
+   {
+    "prescription": "1 set x 3 min, 3 minutes; tempo: steady; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Stationary Exercise Bike",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 6 reps/side; tempo: controlled; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "90-90 Hip Switch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 8 reps; tempo: controlled; rest: 0 seconds; RPE: easy. Dowel …",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Bodyweight Deadlift",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 12 reps; tempo: controlled; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Band Standing Hip Abduction",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "4 sets x 5 reps; tempo: 2-1-1-0; rest:…",
+    "group": null,
+    "rest_text": "Rest 2 min between sets",
+    "rest_seconds": 120,
+    "name": "Trap Bar Deadlift",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "3 sets x 10 reps; tempo: 2-1-1-0; res…",
+    "group": null,
+    "rest_text": "Rest 2 min between sets",
+    "rest_seconds": 120,
+    "name": "LEG PRESS",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "2 sets x 8 reps/side; tempo: controlle…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Bulgarian Split Squat",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "3 sets x 10 reps; tempo: 2-0-1-1; res…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Machine Lying Leg Curl",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 12 reps; tempo: controlled; r…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Standing Calf Raise",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "2 sets x 10 reps/side; tempo: controll…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Pallof Press",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "1 set x 30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seco…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Hip&Quad Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seconds; RP…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Static Pigeon Stretch",
+    "tracking_sets": 0
+   },
+   {
+    "prescription": "30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seconds; RP…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Lower Calf Stretch",
+    "tracking_sets": 0
+   },
+   {
+    "prescription": "3 sets",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Glute Bridge",
+    "tracking_sets": 3
+   }
+  ],
+  "details": {
+   "90-90 Hip Switch": [
+    "From a seated 90-90 position, switch legs to the opposite side, focusing on a gentle hip stretch."
+   ],
+   "Bodyweight Deadlift": [
+    "Perform a hinge movement by pushing your hips back, lowering your torso while maintaining a flat back,",
+    "then standing up again."
+   ],
+   "Machine Lying Leg Curl": [
+    "1.When performing the leg curl, what you wanna do is ensure that the bottom pad is just above the ankles",
+    "and the top pad is above your knee.",
+    "2.You don’t want the pad resting on your knee cap.",
+    "3.Also, ensure that the weights don’t tap down between your repetitions.",
+    "4. Keeping the torso flat on the bench, ensure your legs are fully stretched.",
+    "5.Position your toes straight. This will be your starting position.",
+    "6.Begin by curling your leg up as far as you can.",
+    "7.Lower back to the starting position."
+   ],
+   "Pallof Press": [
+    "1.For this exercise, set the rollers at shoulder height.",
+    "2.You’re gonna be focusing on your abdominals even though your arms will be moving.",
+    "3.Have a nice soft knee bend and have a quiet body or a still body where you’re not moving.",
+    "4.With your side to the cable, grab the handle with both hands.",
+    "5.You should be approximately arm’s length away from the pulley, with the tension of the weight on the",
+    "cable.",
+    "5.Align outstretched arm with cable. Pull the cable into your chest. Then, press the cable away. You core",
+    "should be tight and engaged.",
+    "6. Repeat."
+   ],
+   "Static Pigeon Stretch": [
+    "1. When performing this exercise, ensure to lower yourself down into position as to not strain anything.",
+    "2. Get down on the floor, roll your right leg underneath you, stretch your left leg back.",
+    "3. Use your elbows to support the upper body. Hold.",
+    "4. When you've completed one side, do the other."
+   ],
+   "Lower Calf Stretch": [
+    "1. For this stretch, you'll want to find a ledge or a step or if you're at home, you can use the wall.",
+    "2. Keep your heel on the ground at all times while you stretch.",
+    "3. Let your knee bend, push forward towards your toes.",
+    "4. You'll feel the stretch a little bit lower down closer to your ankle.",
+    "5. When you're done holding, switch, then do the other side\""
+   ],
+   "Glute Bridge": [
+    "1) For this exercise, lie on your back.",
+    "2) Squeeze your glutes to lift your hips. Keep your tummy tight throughout."
+   ]
+  }
+ },
+ {
+  "source_file": "16-GM03-UpperA.pdf",
+  "sha256": "b19b6f7c4ac4b0c3e85d5fef994b7c856e872b765b0c01124da4c2f9a04324f2",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-03",
+  "title": "GM-03 Upper A",
+  "estimate": "47 minutes",
+  "equipment": [
+   "Bands (handles)",
+   "Barbell",
+   "Bench",
+   "Body weight",
+   "Dumbbell",
+   "Machine",
+   "Mat",
+   "Suspension"
+  ],
+  "instructions": "Warm-up first, then main lifts in order, then stretches. Follow sets, reps, tempo, rest and RPE shown with each exercise. Superset: Incline DB Fly + Hammer Curl — do the pair back to back, rest 60 seconds after each pair. If shoulder pain, substitute Landmine Press for Standing Overhead Press.",
+  "items": [
+   {
+    "prescription": "1 set x 3 min, 3 minutes, light; tempo: steady; rest: 0 seconds; RPE: …",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Rowing Machine",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 12 reps; tempo: controlled; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Band Face Pulls",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 8 reps; tempo: controlled; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Scapular Pushups",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "4 sets x 6 reps; tempo: 2-1-1-0; rest:…",
+    "group": null,
+    "rest_text": "Rest 2 min between sets",
+    "rest_seconds": 120,
+    "name": "Barbell Bench Press",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "3 sets x 8 reps; tempo: 2-1-1-1; rest:…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "1 Arm DB Row",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 8 reps; tempo: 2-0-1-0; rest:…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Barbell Overhead Press",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 10 reps; tempo: controlled; r…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "NEUTRAL GRIP LAT PULLDOWN",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "12 reps; tempo: controlled; rest: 60 seconds after each pair; RPE: 7…",
+    "group": {
+     "type": "superset",
+     "sets": 2,
+     "label": "A"
+    },
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Dumbbell Incline Bench Chest Fly",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "12 reps; tempo: controlled; rest: 60 seconds after each pair; RPE: 7…",
+    "group": {
+     "type": "superset",
+     "sets": 2,
+     "label": "A"
+    },
+    "rest_text": "Rest for 60 sec",
+    "rest_seconds": 60,
+    "name": "Dumbbell Hammer Curl",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "30 sec, 30 seconds; tempo: relaxed; rest: 0 seconds; RPE: easy. Doo…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Suspension Chest Stretch",
+    "tracking_sets": 0
+   },
+   {
+    "prescription": "30 sec, 30 seconds per side; tempo: relaxed; rest: 0 seconds; RPE: e…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Static Rear Delt Stretch",
+    "tracking_sets": 0
+   },
+   {
+    "prescription": "1 set x 30 sec, 30 seconds per side; tempo: relaxed; rest: 0 seconds;…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Lat Stretch",
+    "tracking_sets": 1
+   }
+  ],
+  "details": {
+   "Rowing Machine": [
+    "Sit on the rower, strap in, and use legs, core, then arms to pull. Extend fully, then reverse: arms, core, legs."
+   ],
+   "Band Face Pulls": [
+    "1. Start by securing a band to an anchor point above head height.",
+    "2. With the handles in both hands, pull the band up and towards your temples.",
+    "3. Your upper arms should be parallel to the floor, with your hands pointed towards the ceiling.",
+    "4. Slowly return to the start position. Repeat."
+   ],
+   "Scapular Pushups": [
+    "1. Start in a plank position on your hands and toes.",
+    "2. Allow your torso to drop slightly - bringing your shoulder blades together.",
+    "3. Push the floor away, spreading your shoulder blades away from each other as far as you can.",
+    "4. Slowly return to the start position."
+   ],
+   "Barbell Bench Press": [
+    "1) Lie on a flat bench and start by holding a barbell above your chest with your hands slightly wider than",
+    "shoulder width.",
+    "2) Slowly lower the barbell to the middle of your chest and then press the barbell back up to the same start",
+    "position until your arms are straight.",
+    "3) Repeat."
+   ],
+   "Barbell Overhead Press": [
+    "1) Start by holding a barbell near your upper chest, in a slightly wider than shoulder width overhand grip.",
+    "2) Press the bar overhead until your arms are extended, pause, return to start position and repeat."
+   ],
+   "Dumbbell Incline Bench Chest Fly": [
+    "1. Lie on an incline bench set at 45 degrees holding the dumbbells up over your chest at 90 degrees to the",
+    "ground with your arms straight.",
+    "2. Lower the dumbbells to the sides of your body in an arc-like motion inline with the middle of your chest,",
+    "until your hands are at the same level as your chest.",
+    "3. Raise the dumbbells back up over your chest, keeping your arms straight throughout.",
+    "4. Repeat."
+   ],
+   "Dumbbell Hammer Curl": [
+    "1) Stand up straight with arms hanging and dumbbells in both hands, palms facing in.",
+    "2) Curl the weight in your right hand up toward your right shoulder, keeping your palm faced inwards at all",
+    "times.",
+    "3) Pause at the top of the lift and then slowly lower.",
+    "4) Alternate."
+   ],
+   "Suspension Chest Stretch": [
+    "1.When performing the stretch, you’ll be stretching your pec muscle and your interior delt. Ensure to keep a",
+    "tall thoracic spine or open rib cage as you slowly lean forward and increase your stretch.",
+    "2.With your back at the equipment, grab the straps with your arms spread to the sides. One foot in front of",
+    "the other.",
+    "3.Slowly lean forward and increase your stretch. Hold for approximately 20 – 30 seconds."
+   ],
+   "Static Rear Delt Stretch": [
+    "1. Start standing with one arm fully extended, across your body.",
+    "2. Gently draw the arm in towards your body until you feel a light stretch in the back of your shoulder.",
+    "3. Breathe and hold this stretch position.",
+    "4. Repeat on the other side."
+   ]
+  }
+ },
+ {
+  "source_file": "17-GM03-UpperB.pdf",
+  "sha256": "b6edc566d56dd23891ea6de20890d692a2fabe649f66f6dd7d86efa25da753bb",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-03",
+  "title": "GM-03 Upper B",
+  "estimate": "45 minutes",
+  "equipment": [
+   "Bands (handles)",
+   "Barbell",
+   "Bench",
+   "Body weight",
+   "Cable",
+   "Dumbbell",
+   "Machine",
+   "Mat",
+   "Suspension"
+  ],
+  "instructions": "Warm-up first, then main lifts in order, then stretches. Follow sets, reps, tempo, rest and RPE shown with each exercise. Superset: Cable Fly + Triceps Pushdown — do the pair back to back, rest 60 seconds after each pair.",
+  "items": [
+   {
+    "prescription": "1 set x 3 min, 3 minutes, light; tempo: steady; rest: 0 seconds; RPE: …",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Rowing Machine",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 12 reps; tempo: controlled; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Band Face Pulls",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 8 reps; tempo: controlled; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Scapular Pushups",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 10 reps/side; tempo: controlled; rest: 0 seconds; RPE: easy",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "External rotation with band",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "4 sets x 5 reps; tempo: 2-1-1-0; rest:…",
+    "group": null,
+    "rest_text": "Rest 2 min between sets",
+    "rest_seconds": 120,
+    "name": "Barbell Bench Press",
+    "tracking_sets": 4
+   },
+   {
+    "prescription": "3 sets x 8 reps; tempo: 2-1-1-1; rest:…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Chest Supported Row",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "2 sets x 8 reps; tempo: 2-0-1-0; rest:…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Dumbbell Seated Shoulder Press",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "3 sets x 8 reps; tempo: controlled; re…",
+    "group": null,
+    "rest_text": "Rest 90 sec between sets",
+    "rest_seconds": 90,
+    "name": "Lat Pull Down Pronated Grip",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "12 reps; tempo: controlled; rest: 60 seconds after each pair; RPE: 7…",
+    "group": {
+     "type": "superset",
+     "sets": 2,
+     "label": "A"
+    },
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "STANDING CABLE FLY",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "12 reps; tempo: controlled; rest: 60 seconds after each pair; RPE: 7…",
+    "group": {
+     "type": "superset",
+     "sets": 2,
+     "label": "A"
+    },
+    "rest_text": "Rest for 60 sec",
+    "rest_seconds": 60,
+    "name": "Cable Straight Bar Tricep Pushdown",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "30 sec, 30 seconds; tempo: relaxed; rest: 0 seconds; RPE: easy. Doo…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Suspension Chest Stretch",
+    "tracking_sets": 0
+   },
+   {
+    "prescription": "30 sec, 30 seconds per side; tempo: relaxed; rest: 0 seconds; RPE: e…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Static Rear Delt Stretch",
+    "tracking_sets": 0
+   },
+   {
+    "prescription": "1 set x 30 sec, 30 seconds per side; tempo: relaxed; rest: 0 seconds;…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Lat Stretch",
+    "tracking_sets": 1
+   }
+  ],
+  "details": {
+   "Rowing Machine": [
+    "Sit on the rower, strap in, and use legs, core, then arms to pull. Extend fully, then reverse: arms, core, legs."
+   ],
+   "Band Face Pulls": [
+    "1. Start by securing a band to an anchor point above head height.",
+    "2. With the handles in both hands, pull the band up and towards your temples.",
+    "3. Your upper arms should be parallel to the floor, with your hands pointed towards the ceiling.",
+    "4. Slowly return to the start position. Repeat."
+   ],
+   "Scapular Pushups": [
+    "1. Start in a plank position on your hands and toes.",
+    "2. Allow your torso to drop slightly - bringing your shoulder blades together.",
+    "3. Push the floor away, spreading your shoulder blades away from each other as far as you can.",
+    "4. Slowly return to the start position."
+   ],
+   "Barbell Bench Press": [
+    "1) Lie on a flat bench and start by holding a barbell above your chest with your hands slightly wider than",
+    "shoulder width.",
+    "2) Slowly lower the barbell to the middle of your chest and then press the barbell back up to the same start",
+    "position until your arms are straight.",
+    "3) Repeat."
+   ],
+   "Dumbbell Seated Shoulder Press": [
+    "Start with both dumbbells positioned to each side of the shoulders with at a 90 degree fashion. Press",
+    "dumbbells upwards until arms are extended overhead. Lower and repeat."
+   ],
+   "Cable Straight Bar Tricep Pushdown": [
+    "1) Grip the bar in both hands at chest level with your elbows bent.",
+    "2) Push the bar down, fully extending your arms and keeping your shoulders steady.",
+    "3) Your hands should finish at the top of your thighs in the downward position."
+   ],
+   "Suspension Chest Stretch": [
+    "1.When performing the stretch, you’ll be stretching your pec muscle and your interior delt. Ensure to keep a",
+    "tall thoracic spine or open rib cage as you slowly lean forward and increase your stretch.",
+    "2.With your back at the equipment, grab the straps with your arms spread to the sides. One foot in front of",
+    "the other.",
+    "3.Slowly lean forward and increase your stretch. Hold for approximately 20 – 30 seconds."
+   ],
+   "Static Rear Delt Stretch": [
+    "1. Start standing with one arm fully extended, across your body.",
+    "2. Gently draw the arm in towards your body until you feel a light stretch in the back of your shoulder.",
+    "3. Breathe and hold this stretch position.",
+    "4. Repeat on the other side."
+   ]
+  }
+ },
+ {
+  "source_file": "18-GM04-BuocDi.pdf",
+  "sha256": "3f57c937920792de6c8fa05f59ca56ff96ff50d4bdd39c5ea07c7da63d81ce5d",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-04",
+  "title": "GM-04 Bước đi — Mục tiêu bước đi hằng ngày",
+  "estimate": "1 minute",
+  "equipment": [
+   "Body weight",
+   "Machine"
+  ],
+  "instructions": "Daily step goal: build gradually to 7,000–9,000 steps, according to your capacity. On days without a main session, walk lightly for 20–30 minutes.",
+  "items": [
+   {
+    "prescription": "1 set x Mục tiêu bước đi mỗi ngày: tăng dần tới 7.000–9.000 bước t…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Walking",
+    "tracking_sets": null
+   }
+  ],
+  "details": {}
+ },
+ {
+  "source_file": "19-GM04-BuoiChinh1-Fullbody45p.pdf",
+  "sha256": "8b41394b74050cdca833b3316a15d481bb7bdddd312be438256672bdd5ca0b02",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-04",
+  "title": "GM-04 Buổi Chính 1 — Full-body 45 phút",
+  "estimate": "30 minutes",
+  "equipment": [
+   "Barbell",
+   "Body weight",
+   "Cable",
+   "Foam roller",
+   "Machine",
+   "Mat"
+  ],
+  "instructions": "Full-body main session, about 45 minutes: warm up, then the main lifts, then stretches. Main sessions are circuits WITH rest, never to exhaustion — the client should leave with more energy than she came in with. Follow the RPE, tempo and rest shown on each exercise, and stop each set with 3–4 reps in reserve.",
+  "items": [
+   {
+    "prescription": "1 set x 3 min; tempo: easy; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Walking",
+    "tracking_sets": null
+   },
+   {
+    "prescription": "1 set x 10 reps; tempo: controlled; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Glute Bridge",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 12 reps; tempo: controlled; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Band Pull Aparts",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "3 sets x 10 reps; tempo: 2-1-1-0; res…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "DB Goblet Squat",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 10 reps/side; tempo: controll…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "1 Arm DB Row",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 10 reps; tempo: 2-1-1-1; res…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Barbell Hip Thrust",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "2 sets x 10 reps; tempo: controlled; r…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Incline Push Up",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 8 reps/side; tempo: controlle…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "Pallof Press",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "30 sec, 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Static Hip Flexor Stretch",
+    "tracking_sets": 0
+   },
+   {
+    "prescription": "1 set x 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Foam Roller Chest Opener Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 6 reps; tempo: controlled; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Cat to Cow",
+    "tracking_sets": 1
+   }
+  ],
+  "details": {
+   "Glute Bridge": [
+    "1) For this exercise, lie on your back.",
+    "2) Squeeze your glutes to lift your hips. Keep your tummy tight throughout."
+   ],
+   "Barbell Hip Thrust": [
+    "1) For this exercise, squeeze your glutes to lift the barbell off the ground. To ensure you’re not arching your",
+    "back excessively, set your abdominals tight and keep a flat back throughout the exercise.",
+    "2) Begin seated on the ground with a loaded barbell over your legs. Using a fat bar or having a pad on the",
+    "bar can greatly reduce the discomfort caused by this exercise.",
+    "3) Roll the bar so that it is directly above your hips, and rest your arms and back on a bench.",
+    "4) Begin the movement by driving through with your heels, extending your hips vertically through the bar.",
+    "5) Extend as far as possible then return to the starting position."
+   ],
+   "Incline Push Up": [
+    "1.Using an object to create an incline with your body, support your body on your toes, legs and arms",
+    "straight.",
+    "2.Lower your chest, elbows bent.",
+    "3.Push up to a straight arm, returning to starting position.",
+    "4.Return."
+   ],
+   "Pallof Press": [
+    "1.For this exercise, set the rollers at shoulder height.",
+    "2.You’re gonna be focusing on your abdominals even though your arms will be moving.",
+    "3.Have a nice soft knee bend and have a quiet body or a still body where you’re not moving.",
+    "4.With your side to the cable, grab the handle with both hands.",
+    "5.You should be approximately arm’s length away from the pulley, with the tension of the weight on the",
+    "cable.",
+    "5.Align outstretched arm with cable. Pull the cable into your chest. Then, press the cable away. You core",
+    "should be tight and engaged.",
+    "6. Repeat."
+   ],
+   "Static Hip Flexor Stretch": [
+    "1. When performing this stretch, you'll want to ensure that you keep your abdominal on and activate your",
+    "glutes to tack your knees underneath you. That will set the hip flexor to be anchored and from there, lean",
+    "forward and feel a deeper stretch.",
+    "2. Kneel on a mat and bring your right knee up so the bottom of your foot is on the floor and extend your left",
+    "leg out behind you so the top of your foot is on the floor.",
+    "3. Shift your weight forward until you feel a stretch in your hip. Hold for 15 seconds.",
+    "4. Once you're done one side, repeat it on the other."
+   ],
+   "Foam Roller Chest Opener Stretch": [
+    "Lie on a foam roller lengthwise along",
+    "your spine. Open your arms wide to the sides, letting your chest",
+    "stretch. Hold and breathe deeply."
+   ],
+   "Cat to Cow": [
+    "1. When performing this mobility exercise, try to round out your lower back in one position and extend and",
+    "open up your thoracic spine or the top part of your back in the other position.",
+    "2. Position yourself on the floor on your hands and knees.",
+    "3. Pull your belly in and round your spine, lower back, shoulders, and neck, letting your head drop."
+   ]
+  }
+ },
+ {
+  "source_file": "20-GM04-BuoiChinh2-Fullbody45p.pdf",
+  "sha256": "0b6ba6f3856ec6cce92f705c52a8a28f67947a4abe0bf5482ef5b3fa75131e7e",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-04",
+  "title": "GM-04 Buổi Chính 2 — Full-body 45 phút",
+  "estimate": "35 minutes",
+  "equipment": [
+   "Body weight",
+   "Dumbbell",
+   "Foam roller",
+   "Machine",
+   "Mat"
+  ],
+  "instructions": "Full-body main session, about 45 minutes: warm up, then the main lifts, then stretches. Main sessions are circuits WITH rest, never to exhaustion — the client should leave with more energy than she came in with. Follow the RPE, tempo and rest shown on each exercise, and stop each set with 3–4 reps in reserve. At home, substitute High Band Row for the Lat Pulldown.",
+  "items": [
+   {
+    "prescription": "1 set x 3 min; tempo: easy; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Walking",
+    "tracking_sets": null
+   },
+   {
+    "prescription": "1 set x 10 reps; tempo: controlled; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Glute Bridge",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 12 reps; tempo: controlled; rest: 0 sec; RPE: 2",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Band Pull Aparts",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 8 reps; tempo: controlled; rest: 0 sec; RPE: 2; note: Dowel Hip…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Bodyweight Deadlift",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "3 sets x 10 reps; tempo: 3-1-1-0; res…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Dumbbell Romanian Deadlift",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "3 sets x 10 reps; tempo: 2-1-1-1; res…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "Lat Pull Down Pronated Grip",
+    "tracking_sets": 3
+   },
+   {
+    "prescription": "2 sets x 8 reps/side; tempo: 2-1-1-0;…",
+    "group": null,
+    "rest_text": "Rest 60 sec between sets",
+    "rest_seconds": 60,
+    "name": "Dumbbell Split Squat",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 8 reps/side; tempo: controlle…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "Glute Marches",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "12 reps; tempo: controlled; RPE: 6-7; note: superset with Tricep Ki…",
+    "group": {
+     "type": "superset",
+     "sets": 2,
+     "label": "A"
+    },
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Dumbbell Bicep Curl",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "12 reps; tempo: controlled; rest: 45 sec; RPE: 6-7",
+    "group": {
+     "type": "superset",
+     "sets": 2,
+     "label": "A"
+    },
+    "rest_text": "Rest for 45 sec",
+    "rest_seconds": 45,
+    "name": "Tricep Kickback",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 6 reps/side; tempo: controlle…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "Bodyweight Deadbug",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "30 sec, 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Static Hip Flexor Stretch",
+    "tracking_sets": 0
+   },
+   {
+    "prescription": "1 set x 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Foam Roller Chest Opener Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 6 reps; tempo: controlled; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Cat to Cow",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Figure 4 Stretch",
+    "tracking_sets": 1
+   }
+  ],
+  "details": {
+   "Glute Bridge": [
+    "1) For this exercise, lie on your back.",
+    "2) Squeeze your glutes to lift your hips. Keep your tummy tight throughout."
+   ],
+   "Bodyweight Deadlift": [
+    "Perform a hinge movement by pushing your hips back, lowering your torso while maintaining a flat back,",
+    "then standing up again."
+   ],
+   "Dumbbell Romanian Deadlift": [
+    "Stand with feet hip-width apart, holding dumbbells in front of your thighs.",
+    "Hinge at your hips, lowering the weights down your legs while keeping your back straight.",
+    "Return to standing by driving your hips forward."
+   ],
+   "Dumbbell Split Squat": [
+    "Stand tall holding a dumbbell in each hand by your sides. Step one leg back into a split squat position,",
+    "bending both knees to roughly 90 degrees, with your front knee above the ankle and your back knee",
+    "pointing toward the floor.",
+    "Keep your torso upright and core engaged. Push through your front heel to return to standing. Repeat for",
+    "reps before switching legs."
+   ],
+   "Dumbbell Bicep Curl": [
+    "1) Stand up straight with arms hanging and dumbbells in both hands, palms facing in.",
+    "2) Curl dumbbells for both arms at once, twisting your wrists on the way up and keeping your elbows still.",
+    "3) Slowly lower repeat."
+   ],
+   "Tricep Kickback": [
+    "Dual Tricep Kickback with Alex Coffey - Personal Trainer in Kansas City"
+   ],
+   "Bodyweight Deadbug": [
+    "Lie on your back with arms extended towards the ceiling and knees bent.",
+    "Lower opposite arm and leg towards the floor, then return to start. Alternate sides."
+   ],
+   "Static Hip Flexor Stretch": [
+    "1. When performing this stretch, you'll want to ensure that you keep your abdominal on and activate your",
+    "glutes to tack your knees underneath you. That will set the hip flexor to be anchored and from there, lean",
+    "forward and feel a deeper stretch.",
+    "2. Kneel on a mat and bring your right knee up so the bottom of your foot is on the floor and extend your left",
+    "leg out behind you so the top of your foot is on the floor.",
+    "3. Shift your weight forward until you feel a stretch in your hip. Hold for 15 seconds.",
+    "4. Once you're done one side, repeat it on the other."
+   ],
+   "Foam Roller Chest Opener Stretch": [
+    "Lie on a foam roller lengthwise along your spine. Open your arms wide to the sides, letting your chest",
+    "stretch. Hold and breathe deeply."
+   ],
+   "Cat to Cow": [
+    "1. When performing this mobility exercise, try to round out your lower back in one position and extend and",
+    "open up your thoracic spine or the top part of your back in the other position.",
+    "2. Position yourself on the floor on your hands and knees.",
+    "3. Pull your belly in and round your spine, lower back, shoulders, and neck, letting your head drop."
+   ],
+   "Figure 4 Stretch": [
+    "Piriformis Figure 4 Stretch - Ask Doctor Jo"
+   ]
+  }
+ },
+ {
+  "source_file": "21-GM04-BuoiMiniM-TaiNha20p.pdf",
+  "sha256": "a93ecba866786dfbfdab140142d739b98e24c81a53ac6e123752ed912def4ef4",
+  "source_updated": "22 Nov 2026",
+  "program": "GM-04",
+  "title": "GM-04 Buổi Mini M — Tại nhà 20 phút",
+  "estimate": "22 minutes",
+  "equipment": [
+   "Bands (handles)",
+   "Body weight",
+   "Dumbbell",
+   "Foam roller"
+  ],
+  "instructions": "At-home mini session, about 20 minutes, for Phase 2 (Weeks 5–8) only: warm up, then the main moves, then stretches. Main sessions are circuits WITH rest, never to exhaustion — the client should leave with more energy than she came in with. Keep every set at RPE 6, with 3–4 reps in reserve, and rest as shown.",
+  "items": [
+   {
+    "prescription": "1 set x 3 min total with Bodyweight Hip Hinge; tempo: easy; rest: 0 …",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Marching On The Spot",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "1 set x 10 reps; tempo: controlled; rest: 0 sec; RPE: 2; note: within th…",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Bodyweight Deadlift",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "2 sets x 15 reps; tempo: controlled; r…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "Band Bent Over Row",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 8 reps/side; tempo: controlle…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "Glute Marches",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 12 reps; tempo: controlled; r…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "Sit-to-Stand",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 6 reps/side; tempo: controlle…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "Bodyweight Deadbug",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "2 sets x 40 sec; tempo: controlled; re…",
+    "group": null,
+    "rest_text": "Rest 45 sec between sets",
+    "rest_seconds": 45,
+    "name": "Farmer Walk",
+    "tracking_sets": 2
+   },
+   {
+    "prescription": "1 set x 30 sec each; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Hamstring Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "30 sec, 30 sec each; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Static Hip Flexor Stretch",
+    "tracking_sets": 0
+   },
+   {
+    "prescription": "1 set x 30 sec each; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Foam Roller Chest Opener Stretch",
+    "tracking_sets": 1
+   },
+   {
+    "prescription": "30 sec, 30 sec each; tempo: relaxed; rest: 0 sec; RPE: 1",
+    "group": null,
+    "rest_text": null,
+    "rest_seconds": null,
+    "name": "Static Lateral Neck Stretch",
+    "tracking_sets": 0
+   }
+  ],
+  "details": {
+   "Marching On The Spot": [
+    "March in place, focusing on controlled movements and alternating legs while engaging the core."
+   ],
+   "Bodyweight Deadlift": [
+    "Perform a hinge movement by pushing your hips back, lowering your torso while maintaining a flat back,",
+    "g yp gy p , gy g ,",
+    "then standing up again."
+   ],
+   "Band Bent Over Row": [
+    "1. Start by standing on the band with both feet planted roughly shoulder-width apart.",
+    "2. Reach your hips backwards, with knees slightly bent, while maintaining a long spine position.",
+    "3. Fully extend your arms towards the floor. Pull your hands back towards your body, opening the chest and",
+    "bringing hands towards the hip crease. Repeat."
+   ],
+   "Sit-to-Stand": [
+    "Chair squat: sit tall on a chair with feet flat on the floor, stand up fully, then sit back down with control. Use",
+    "your hands on the chair for support only if needed."
+   ],
+   "Bodyweight Deadbug": [
+    "Lie on your back with arms extended towards the ceiling and knees bent.",
+    "Lower opposite arm and leg towards the floor, then return to start. Alternate sides."
+   ],
+   "Farmer Walk": [
+    "1.Stand upright holding dumbbells with your arms straight by your sides.",
+    "2.Walk forward as far as you can while holding the dumbbells.",
+    "3.Move for a given distance, typically 50-100 feet, as fast as possible."
+   ],
+   "Static Hip Flexor Stretch": [
+    "1. When performing this stretch, you'll want to ensure that you keep your abdominal on and activate your",
+    "glutes to tack your knees underneath you. That will set the hip flexor to be anchored and from there, lean",
+    "forward and feel a deeper stretch.",
+    "2. Kneel on a mat and bring your right knee up so the bottom of your foot is on the floor and extend your left",
+    "leg out behind you so the top of your foot is on the floor.",
+    "3. Shift your weight forward until you feel a stretch in your hip. Hold for 15 seconds.",
+    "4. Once you're done one side, repeat it on the other."
+   ],
+   "Foam Roller Chest Opener Stretch": [
+    "Lie on a foam roller lengthwise along your spine. Open your arms wide to the sides, letting your chest",
+    "stretch. Hold and breathe deeply."
+   ],
+   "Static Lateral Neck Stretch": [
+    "1) Allow your head to tip sideways towards your shoulder. Don't let it turn.",
+    "2) Lightly rest your hand from the side of your body you tilted your head towards on your head.",
+    "3) Hold.",
+    "4) Repeat on the other side."
+   ]
+  }
+ }
+]

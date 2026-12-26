@@ -1,0 +1,1046 @@
+[
+ {
+  "pdf": "01",
+  "workout": "Day 1 (Lower A: Glute & Hamstring, Heavy)",
+  "row": null,
+  "exercise": null,
+  "kind": "conflict",
+  "source": "Begin each session with core activation (Dead Bug Iso Hold and Bird Dog). Follow the exercise order and groupings as listed. For supersets, perform paired exercises back-to-back before resting. Use prescribed rest periods between sets and supersets. Focus on controlled tempo and full range of motion for all movements. Prioritize glute and hamstring engagement on all lower body lifts. Maintain proper form and technique throughout. Adjust loads as needed to stay within the target rep range and maintain good form.",
+  "issue": "Hướng dẫn ghi tập liền các bài trong nhóm rồi mới nghỉ, nhưng danh sách có giờ nghỉ sau từng bài; dùng giờ nghỉ trong danh sách"
+ },
+ {
+  "pdf": "02",
+  "workout": "Day 2 (Upper A: Push - Chest/Shoulders/Triceps)",
+  "row": 4,
+  "exercise": "Cable Incline Chest Fly",
+  "kind": "conflict",
+  "issue": "Superset ghi 4 hiệp nhưng Tracking Sheet chỉ có 3; dùng 4",
+  "source": "12-15 reps"
+ },
+ {
+  "pdf": "02",
+  "workout": "Day 2 (Upper A: Push - Chest/Shoulders/Triceps)",
+  "row": 6,
+  "exercise": "Cable Lateral Raise",
+  "kind": "conflict",
+  "issue": "Superset ghi 4 hiệp nhưng Tracking Sheet chỉ có 3; dùng 4",
+  "source": "15-20 reps"
+ },
+ {
+  "pdf": "02",
+  "workout": "Day 2 (Upper A: Push - Chest/Shoulders/Triceps)",
+  "row": 7,
+  "exercise": "Cable Rope Face Pull",
+  "kind": "conflict",
+  "issue": "Superset ghi 4 hiệp nhưng Tracking Sheet chỉ có 3; dùng 4",
+  "source": "15-20 reps"
+ },
+ {
+  "pdf": "02",
+  "workout": "Day 2 (Upper A: Push - Chest/Shoulders/Triceps)",
+  "row": null,
+  "exercise": null,
+  "kind": "conflict",
+  "source": "Begin with the core activation and mobility warm-up (Deadbug - Arms Only, 90/90 Switches). Move to the main workout, following the prescribed supersets and tri-sets: perform each exercise in the group back-to-back, then rest as indicated before repeating the set. Focus on controlled tempo, full range of motion, and muscle engagement, especially for chest, shoulders, and triceps. Maintain proper form and breathing throughout. Adjust weights to stay within the target rep ranges. Rest as indicated between sets and supersets. Complete all sets for each group before moving to the next. Cool down and stretch after the session.",
+  "issue": "Hướng dẫn ghi tập liền các bài trong nhóm rồi mới nghỉ, nhưng danh sách có giờ nghỉ sau từng bài; dùng giờ nghỉ trong danh sách"
+ },
+ {
+  "pdf": "05",
+  "workout": "Day 6",
+  "row": 8,
+  "exercise": "Hanging Leg Raise",
+  "kind": "conflict",
+  "issue": "Circuit ghi 4 hiệp nhưng Tracking Sheet chỉ có 3; dùng 4",
+  "source": "10-15 reps"
+ },
+ {
+  "pdf": "05",
+  "workout": "Day 6",
+  "row": 9,
+  "exercise": "Pallof Press",
+  "kind": "conflict",
+  "issue": "Circuit ghi 4 hiệp nhưng Tracking Sheet chỉ có 3; dùng 4",
+  "source": "12 reps"
+ },
+ {
+  "pdf": "05",
+  "workout": "Day 6",
+  "row": 10,
+  "exercise": "Ab Sit Up",
+  "kind": "conflict",
+  "issue": "Circuit ghi 4 hiệp nhưng Tracking Sheet chỉ có 3; dùng 4",
+  "source": "10-12 reps"
+ },
+ {
+  "pdf": "05",
+  "workout": "Day 6",
+  "row": null,
+  "exercise": null,
+  "kind": "conflict",
+  "source": "Day 6: Glute Hypertrophy + Weighted Abs. Begin with core activation (Dead Bug, Bird Dog). Progress to glute- focused supersets, emphasizing controlled tempo and full range of motion. Maintain rest periods as prescribed. Finish with a weighted ab circuit, moving briskly between exercises. Focus on progressive overload, muscle tension, and proper form throughout. Supersets: Complete both exercises in a group back-to-back before resting. Circuit: Complete all exercises in the group sequentially, rest, then repeat for prescribed sets.",
+  "issue": "Hướng dẫn ghi tập liền các bài trong nhóm rồi mới nghỉ, nhưng danh sách có giờ nghỉ sau từng bài; dùng giờ nghỉ trong danh sách"
+ },
+ {
+  "pdf": "06",
+  "workout": "GM-01 Buổi A — Squat + Push",
+  "row": 5,
+  "exercise": "DB Goblet Squat",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "3 sets x 8 reps; tempo: 3-1-1-0; rest:…"
+ },
+ {
+  "pdf": "06",
+  "workout": "GM-01 Buổi A — Squat + Push",
+  "row": 6,
+  "exercise": "DB Bench Press",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "3 sets x 8 reps; tempo: 2-0-1-0; rest:…"
+ },
+ {
+  "pdf": "06",
+  "workout": "GM-01 Buổi A — Squat + Push",
+  "row": 7,
+  "exercise": "Cable Seated Row",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "3 sets x 10 reps; tempo: 2-1-1-1; res…"
+ },
+ {
+  "pdf": "06",
+  "workout": "GM-01 Buổi A — Squat + Push",
+  "row": 8,
+  "exercise": "Dumbbell Romanian deadlift",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "2 sets x 10 reps; tempo: 3-1-1-0; res…"
+ },
+ {
+  "pdf": "06",
+  "workout": "GM-01 Buổi A — Squat + Push",
+  "row": 9,
+  "exercise": "Pallof Press",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: 2-2-…”; thiếu tempo, RPE",
+  "source": "2 sets x 8 reps per side; tempo: 2-2-…"
+ },
+ {
+  "pdf": "06",
+  "workout": "GM-01 Buổi A — Squat + Push",
+  "row": 13,
+  "exercise": "Crocodile Breathing",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "4 breaths; tempo: slow nasal breathing; rest: 0 sec; RPE: 1"
+ },
+ {
+  "pdf": "07",
+  "workout": "GM-01 Buổi B — Hinge + Pull",
+  "row": 5,
+  "exercise": "Trap Bar Deadlift",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "3 sets x 6 reps; tempo: 2-1-1-0; rest:…"
+ },
+ {
+  "pdf": "07",
+  "workout": "GM-01 Buổi B — Hinge + Pull",
+  "row": 6,
+  "exercise": "Lat Pull Down Pronated Grip",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "3 sets x 8 reps; tempo: 2-1-1-1; rest:…"
+ },
+ {
+  "pdf": "07",
+  "workout": "GM-01 Buổi B — Hinge + Pull",
+  "row": 7,
+  "exercise": "LEG PRESS",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "2 sets x 10 reps; tempo: 2-1-1-0; res…"
+ },
+ {
+  "pdf": "07",
+  "workout": "GM-01 Buổi B — Hinge + Pull",
+  "row": 8,
+  "exercise": "DB Incline Bench Press",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "2 sets x 10 reps; tempo: 2-0-1-0; res…"
+ },
+ {
+  "pdf": "07",
+  "workout": "GM-01 Buổi B — Hinge + Pull",
+  "row": 9,
+  "exercise": "Farmer Walk",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "3 sets x 30 m; tempo: controlled; res…"
+ },
+ {
+  "pdf": "07",
+  "workout": "GM-01 Buổi B — Hinge + Pull",
+  "row": 10,
+  "exercise": "Figure 4 Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest: 0 secon…”; thiếu RPE",
+  "source": "1 set x 30 sec, 30 seconds per side; tempo: controlled; rest: 0 secon…"
+ },
+ {
+  "pdf": "07",
+  "workout": "GM-01 Buổi B — Hinge + Pull",
+  "row": 11,
+  "exercise": "Lat Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest: 0 secon…”; thiếu RPE",
+  "source": "1 set x 30 sec, 30 seconds per side; tempo: controlled; rest: 0 secon…"
+ },
+ {
+  "pdf": "07",
+  "workout": "GM-01 Buổi B — Hinge + Pull",
+  "row": 12,
+  "exercise": "Lower Calf Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30 seconds per side; tempo: controlled; rest: 0 seconds; RPE…"
+ },
+ {
+  "pdf": "07",
+  "workout": "GM-01 Buổi B — Hinge + Pull",
+  "row": 12,
+  "exercise": "Lower Calf Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE…”; thiếu RPE",
+  "source": "30 sec, 30 seconds per side; tempo: controlled; rest: 0 seconds; RPE…"
+ },
+ {
+  "pdf": "08",
+  "workout": "GM-01 Cardio — Zone 2 + Bước đi",
+  "row": 2,
+  "exercise": "Walking",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “1 set x Mục tiêu bước đi mỗi ngày: 7.…”; thiếu phần cuối",
+  "source": "1 set x Mục tiêu bước đi mỗi ngày: 7.…"
+ },
+ {
+  "pdf": "09",
+  "workout": "GM-02 Bước đi — Mục tiêu 7.000–9.000 bước",
+  "row": 1,
+  "exercise": "Walking",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “1 set x Mục tiêu bước đi mỗi ngày: 7.000–9.000 bước, tăng dần từ …”; thiếu phần cuối",
+  "source": "1 set x Mục tiêu bước đi mỗi ngày: 7.000–9.000 bước, tăng dần từ …"
+ },
+ {
+  "pdf": "10",
+  "workout": "GM-02 Buổi A — Full-body tại nhà",
+  "row": 5,
+  "exercise": "DB Goblet Squat",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "3 sets x 10 reps; tempo: 3-1-1-0; res…"
+ },
+ {
+  "pdf": "10",
+  "workout": "GM-02 Buổi A — Full-body tại nhà",
+  "row": 6,
+  "exercise": "1 Arm DB Row",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: 2-1…”; thiếu tempo, RPE",
+  "source": "3 sets x 10 reps per side; tempo: 2-1…"
+ },
+ {
+  "pdf": "10",
+  "workout": "GM-02 Buổi A — Full-body tại nhà",
+  "row": 7,
+  "exercise": "Dumbbell Romanian deadlift",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "3 sets x 10 reps; tempo: 3-1-1-0; res…"
+ },
+ {
+  "pdf": "10",
+  "workout": "GM-02 Buổi A — Full-body tại nhà",
+  "row": 8,
+  "exercise": "Dumbbell Floor Press",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "2 sets x 10 reps; tempo: 2-0-1-0; res…"
+ },
+ {
+  "pdf": "10",
+  "workout": "GM-02 Buổi A — Full-body tại nhà",
+  "row": 9,
+  "exercise": "Bodyweight Deadbug",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: cont…”; thiếu tempo, RPE",
+  "source": "2 sets x 6 reps per side; tempo: cont…"
+ },
+ {
+  "pdf": "10",
+  "workout": "GM-02 Buổi A — Full-body tại nhà",
+  "row": 11,
+  "exercise": "Foam Roller Chest Opener Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “doorway version: …”; thiếu phần cuối",
+  "source": "1 set x 30 sec; tempo: relaxed; rest: 0 sec; RPE: 1; doorway version: …"
+ },
+ {
+  "pdf": "10",
+  "workout": "GM-02 Buổi A — Full-body tại nhà",
+  "row": 13,
+  "exercise": "Child's Pose",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "45 sec; tempo: relaxed; rest: 0 sec; RPE: 1"
+ },
+ {
+  "pdf": "11",
+  "workout": "GM-02 Buổi B — Full-body tại nhà",
+  "row": 2,
+  "exercise": "Body Weight Reverse Lunge",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “weak/l…”; thiếu phần cuối",
+  "source": "1 set x 6 reps per side; tempo: controlled; rest: 0 sec; RPE: 2; weak/l…"
+ },
+ {
+  "pdf": "11",
+  "workout": "GM-02 Buổi B — Full-body tại nhà",
+  "row": 4,
+  "exercise": "Dumbbell Split Squat",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: 2-1-…”; thiếu tempo, RPE",
+  "source": "3 sets x 8 reps per side; tempo: 2-1-…"
+ },
+ {
+  "pdf": "11",
+  "workout": "GM-02 Buổi B — Full-body tại nhà",
+  "row": 5,
+  "exercise": "Dumbbell Hip Thrust",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "3 sets x 10 reps; tempo: 2-1-1-1; res…"
+ },
+ {
+  "pdf": "11",
+  "workout": "GM-02 Buổi B — Full-body tại nhà",
+  "row": 6,
+  "exercise": "Half Kneeling SuperBand Single Arm Row",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: con…”; thiếu tempo, RPE",
+  "source": "3 sets x 10 reps per side; tempo: con…"
+ },
+ {
+  "pdf": "11",
+  "workout": "GM-02 Buổi B — Full-body tại nhà",
+  "row": 7,
+  "exercise": "Push Up",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "2 sets x 8 reps; tempo: 2-0-1-0; rest:…"
+ },
+ {
+  "pdf": "11",
+  "workout": "GM-02 Buổi B — Full-body tại nhà",
+  "row": 8,
+  "exercise": "Marching On The Spot",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “re…”; thiếu RPE",
+  "source": "3 sets x 30 sec; tempo: controlled; re…"
+ },
+ {
+  "pdf": "11",
+  "workout": "GM-02 Buổi B — Full-body tại nhà",
+  "row": 10,
+  "exercise": "Static Hip Flexor Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1"
+ },
+ {
+  "pdf": "12",
+  "workout": "GM-02 Buổi C — Conditioning 20 phút",
+  "row": 10,
+  "exercise": "Static Hip Flexor Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1"
+ },
+ {
+  "pdf": "12",
+  "workout": "GM-02 Buổi C — Conditioning 20 phút",
+  "row": 12,
+  "exercise": "Lower Calf Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1"
+ },
+ {
+  "pdf": "13",
+  "workout": "GM-03 Cardio — Zone 2 + Bước đi",
+  "row": 2,
+  "exercise": "Walking",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “1 set x Mục tiêu bước đi mỗi ngày: 7.…”; thiếu phần cuối",
+  "source": "1 set x Mục tiêu bước đi mỗi ngày: 7.…"
+ },
+ {
+  "pdf": "14",
+  "workout": "GM-03 Lower A",
+  "row": 3,
+  "exercise": "DB Goblet Squat",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE: easy. Light lo…”; thiếu phần cuối",
+  "source": "1 set x 6 reps; tempo: controlled; rest: 0 seconds; RPE: easy. Light lo…"
+ },
+ {
+  "pdf": "14",
+  "workout": "GM-03 Lower A",
+  "row": 5,
+  "exercise": "Barbell Back Squat",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "4 sets x 5 reps; tempo: 2-1-1-0; rest:…"
+ },
+ {
+  "pdf": "14",
+  "workout": "GM-03 Lower A",
+  "row": 6,
+  "exercise": "Barbell Romanian Deadlift",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "3 sets x 8 reps; tempo: 3-1-1-0; rest:…"
+ },
+ {
+  "pdf": "14",
+  "workout": "GM-03 Lower A",
+  "row": 7,
+  "exercise": "Walking Lunge",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: controlle…”; thiếu RPE",
+  "source": "2 sets x 8 reps/side; tempo: controlle…"
+ },
+ {
+  "pdf": "14",
+  "workout": "GM-03 Lower A",
+  "row": 8,
+  "exercise": "Machine Seated Calf Raise",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "3 sets x 10 reps; tempo: 2-2-1-1; res…"
+ },
+ {
+  "pdf": "14",
+  "workout": "GM-03 Lower A",
+  "row": 9,
+  "exercise": "Cable Kneeling Crunch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “r…”; thiếu RPE",
+  "source": "2 sets x 10 reps; tempo: controlled; r…"
+ },
+ {
+  "pdf": "14",
+  "workout": "GM-03 Lower A",
+  "row": 10,
+  "exercise": "Hip&Quad Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest: 0 seco…”; thiếu RPE",
+  "source": "1 set x 30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seco…"
+ },
+ {
+  "pdf": "14",
+  "workout": "GM-03 Lower A",
+  "row": 11,
+  "exercise": "Static Pigeon Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seconds; RP…"
+ },
+ {
+  "pdf": "14",
+  "workout": "GM-03 Lower A",
+  "row": 11,
+  "exercise": "Static Pigeon Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RP…”; thiếu RPE",
+  "source": "30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seconds; RP…"
+ },
+ {
+  "pdf": "14",
+  "workout": "GM-03 Lower A",
+  "row": 12,
+  "exercise": "Lower Calf Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seconds; RP…"
+ },
+ {
+  "pdf": "14",
+  "workout": "GM-03 Lower A",
+  "row": 12,
+  "exercise": "Lower Calf Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RP…”; thiếu RPE",
+  "source": "30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seconds; RP…"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 3,
+  "exercise": "Bodyweight Deadlift",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE: easy. Dowel …”; thiếu phần cuối",
+  "source": "1 set x 8 reps; tempo: controlled; rest: 0 seconds; RPE: easy. Dowel …"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 5,
+  "exercise": "Trap Bar Deadlift",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "4 sets x 5 reps; tempo: 2-1-1-0; rest:…"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 6,
+  "exercise": "LEG PRESS",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "3 sets x 10 reps; tempo: 2-1-1-0; res…"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 7,
+  "exercise": "Bulgarian Split Squat",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: controlle…”; thiếu RPE",
+  "source": "2 sets x 8 reps/side; tempo: controlle…"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 8,
+  "exercise": "Machine Lying Leg Curl",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "3 sets x 10 reps; tempo: 2-0-1-1; res…"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 9,
+  "exercise": "Standing Calf Raise",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “r…”; thiếu RPE",
+  "source": "3 sets x 12 reps; tempo: controlled; r…"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 10,
+  "exercise": "Pallof Press",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: controll…”; thiếu RPE",
+  "source": "2 sets x 10 reps/side; tempo: controll…"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 11,
+  "exercise": "Hip&Quad Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest: 0 seco…”; thiếu RPE",
+  "source": "1 set x 30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seco…"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 12,
+  "exercise": "Static Pigeon Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seconds; RP…"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 12,
+  "exercise": "Static Pigeon Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RP…”; thiếu RPE",
+  "source": "30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seconds; RP…"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 13,
+  "exercise": "Lower Calf Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seconds; RP…"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 13,
+  "exercise": "Lower Calf Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RP…”; thiếu RPE",
+  "source": "30 sec, 30–40 seconds per side; tempo: relaxed; rest: 0 seconds; RP…"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 14,
+  "exercise": "Glute Bridge",
+  "kind": "missing",
+  "issue": "PDF không ghi số reps",
+  "source": "3 sets"
+ },
+ {
+  "pdf": "15",
+  "workout": "GM-03 Lower B",
+  "row": 14,
+  "exercise": "Glute Bridge",
+  "kind": "info",
+  "issue": "Đứng sau phần giãn cơ trong PDF; giữ nguyên thứ tự",
+  "source": "3 sets"
+ },
+ {
+  "pdf": "16",
+  "workout": "GM-03 Upper A",
+  "row": 1,
+  "exercise": "Rowing Machine",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE: …”; thiếu RPE",
+  "source": "1 set x 3 min, 3 minutes, light; tempo: steady; rest: 0 seconds; RPE: …"
+ },
+ {
+  "pdf": "16",
+  "workout": "GM-03 Upper A",
+  "row": 4,
+  "exercise": "Barbell Bench Press",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "4 sets x 6 reps; tempo: 2-1-1-0; rest:…"
+ },
+ {
+  "pdf": "16",
+  "workout": "GM-03 Upper A",
+  "row": 5,
+  "exercise": "1 Arm DB Row",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "3 sets x 8 reps; tempo: 2-1-1-1; rest:…"
+ },
+ {
+  "pdf": "16",
+  "workout": "GM-03 Upper A",
+  "row": 6,
+  "exercise": "Barbell Overhead Press",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "3 sets x 8 reps; tempo: 2-0-1-0; rest:…"
+ },
+ {
+  "pdf": "16",
+  "workout": "GM-03 Upper A",
+  "row": 7,
+  "exercise": "NEUTRAL GRIP LAT PULLDOWN",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “r…”; thiếu RPE",
+  "source": "3 sets x 10 reps; tempo: controlled; r…"
+ },
+ {
+  "pdf": "16",
+  "workout": "GM-03 Upper A",
+  "row": 8,
+  "exercise": "Dumbbell Incline Bench Chest Fly",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE: 7…”; thiếu RPE",
+  "source": "12 reps; tempo: controlled; rest: 60 seconds after each pair; RPE: 7…"
+ },
+ {
+  "pdf": "16",
+  "workout": "GM-03 Upper A",
+  "row": 9,
+  "exercise": "Dumbbell Hammer Curl",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE: 7…”; thiếu RPE",
+  "source": "12 reps; tempo: controlled; rest: 60 seconds after each pair; RPE: 7…"
+ },
+ {
+  "pdf": "16",
+  "workout": "GM-03 Upper A",
+  "row": 10,
+  "exercise": "Suspension Chest Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30 seconds; tempo: relaxed; rest: 0 seconds; RPE: easy. Doo…"
+ },
+ {
+  "pdf": "16",
+  "workout": "GM-03 Upper A",
+  "row": 10,
+  "exercise": "Suspension Chest Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE: easy. Doo…”; thiếu phần cuối",
+  "source": "30 sec, 30 seconds; tempo: relaxed; rest: 0 seconds; RPE: easy. Doo…"
+ },
+ {
+  "pdf": "16",
+  "workout": "GM-03 Upper A",
+  "row": 11,
+  "exercise": "Static Rear Delt Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30 seconds per side; tempo: relaxed; rest: 0 seconds; RPE: e…"
+ },
+ {
+  "pdf": "16",
+  "workout": "GM-03 Upper A",
+  "row": 11,
+  "exercise": "Static Rear Delt Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE: e…”; thiếu RPE",
+  "source": "30 sec, 30 seconds per side; tempo: relaxed; rest: 0 seconds; RPE: e…"
+ },
+ {
+  "pdf": "16",
+  "workout": "GM-03 Upper A",
+  "row": 12,
+  "exercise": "Lat Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “…”; thiếu RPE",
+  "source": "1 set x 30 sec, 30 seconds per side; tempo: relaxed; rest: 0 seconds;…"
+ },
+ {
+  "pdf": "17",
+  "workout": "GM-03 Upper B",
+  "row": 1,
+  "exercise": "Rowing Machine",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE: …”; thiếu RPE",
+  "source": "1 set x 3 min, 3 minutes, light; tempo: steady; rest: 0 seconds; RPE: …"
+ },
+ {
+  "pdf": "17",
+  "workout": "GM-03 Upper B",
+  "row": 5,
+  "exercise": "Barbell Bench Press",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "4 sets x 5 reps; tempo: 2-1-1-0; rest:…"
+ },
+ {
+  "pdf": "17",
+  "workout": "GM-03 Upper B",
+  "row": 6,
+  "exercise": "Chest Supported Row",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "3 sets x 8 reps; tempo: 2-1-1-1; rest:…"
+ },
+ {
+  "pdf": "17",
+  "workout": "GM-03 Upper B",
+  "row": 7,
+  "exercise": "Dumbbell Seated Shoulder Press",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest:…”; thiếu RPE",
+  "source": "2 sets x 8 reps; tempo: 2-0-1-0; rest:…"
+ },
+ {
+  "pdf": "17",
+  "workout": "GM-03 Upper B",
+  "row": 8,
+  "exercise": "Lat Pull Down Pronated Grip",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “re…”; thiếu RPE",
+  "source": "3 sets x 8 reps; tempo: controlled; re…"
+ },
+ {
+  "pdf": "17",
+  "workout": "GM-03 Upper B",
+  "row": 9,
+  "exercise": "STANDING CABLE FLY",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE: 7…”; thiếu RPE",
+  "source": "12 reps; tempo: controlled; rest: 60 seconds after each pair; RPE: 7…"
+ },
+ {
+  "pdf": "17",
+  "workout": "GM-03 Upper B",
+  "row": 10,
+  "exercise": "Cable Straight Bar Tricep Pushdown",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE: 7…”; thiếu RPE",
+  "source": "12 reps; tempo: controlled; rest: 60 seconds after each pair; RPE: 7…"
+ },
+ {
+  "pdf": "17",
+  "workout": "GM-03 Upper B",
+  "row": 11,
+  "exercise": "Suspension Chest Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30 seconds; tempo: relaxed; rest: 0 seconds; RPE: easy. Doo…"
+ },
+ {
+  "pdf": "17",
+  "workout": "GM-03 Upper B",
+  "row": 11,
+  "exercise": "Suspension Chest Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE: easy. Doo…”; thiếu phần cuối",
+  "source": "30 sec, 30 seconds; tempo: relaxed; rest: 0 seconds; RPE: easy. Doo…"
+ },
+ {
+  "pdf": "17",
+  "workout": "GM-03 Upper B",
+  "row": 12,
+  "exercise": "Static Rear Delt Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30 seconds per side; tempo: relaxed; rest: 0 seconds; RPE: e…"
+ },
+ {
+  "pdf": "17",
+  "workout": "GM-03 Upper B",
+  "row": 12,
+  "exercise": "Static Rear Delt Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “RPE: e…”; thiếu RPE",
+  "source": "30 sec, 30 seconds per side; tempo: relaxed; rest: 0 seconds; RPE: e…"
+ },
+ {
+  "pdf": "17",
+  "workout": "GM-03 Upper B",
+  "row": 13,
+  "exercise": "Lat Stretch",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “…”; thiếu RPE",
+  "source": "1 set x 30 sec, 30 seconds per side; tempo: relaxed; rest: 0 seconds;…"
+ },
+ {
+  "pdf": "18",
+  "workout": "GM-04 Bước đi — Mục tiêu bước đi hằng ngày",
+  "row": 1,
+  "exercise": "Walking",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “1 set x Mục tiêu bước đi mỗi ngày: tăng dần tới 7.000–9.000 bước t…”; thiếu phần cuối",
+  "source": "1 set x Mục tiêu bước đi mỗi ngày: tăng dần tới 7.000–9.000 bước t…"
+ },
+ {
+  "pdf": "19",
+  "workout": "GM-04 Buổi Chính 1 — Full-body 45 phút",
+  "row": 4,
+  "exercise": "DB Goblet Squat",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "3 sets x 10 reps; tempo: 2-1-1-0; res…"
+ },
+ {
+  "pdf": "19",
+  "workout": "GM-04 Buổi Chính 1 — Full-body 45 phút",
+  "row": 5,
+  "exercise": "1 Arm DB Row",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: controll…”; thiếu RPE",
+  "source": "3 sets x 10 reps/side; tempo: controll…"
+ },
+ {
+  "pdf": "19",
+  "workout": "GM-04 Buổi Chính 1 — Full-body 45 phút",
+  "row": 6,
+  "exercise": "Barbell Hip Thrust",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "3 sets x 10 reps; tempo: 2-1-1-1; res…"
+ },
+ {
+  "pdf": "19",
+  "workout": "GM-04 Buổi Chính 1 — Full-body 45 phút",
+  "row": 7,
+  "exercise": "Incline Push Up",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “r…”; thiếu RPE",
+  "source": "2 sets x 10 reps; tempo: controlled; r…"
+ },
+ {
+  "pdf": "19",
+  "workout": "GM-04 Buổi Chính 1 — Full-body 45 phút",
+  "row": 8,
+  "exercise": "Pallof Press",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: controlle…”; thiếu RPE",
+  "source": "2 sets x 8 reps/side; tempo: controlle…"
+ },
+ {
+  "pdf": "19",
+  "workout": "GM-04 Buổi Chính 1 — Full-body 45 phút",
+  "row": 9,
+  "exercise": "Static Hip Flexor Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1"
+ },
+ {
+  "pdf": "20",
+  "workout": "GM-04 Buổi Chính 2 — Full-body 45 phút",
+  "row": 4,
+  "exercise": "Bodyweight Deadlift",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “note: Dowel Hip…”; thiếu phần cuối",
+  "source": "1 set x 8 reps; tempo: controlled; rest: 0 sec; RPE: 2; note: Dowel Hip…"
+ },
+ {
+  "pdf": "20",
+  "workout": "GM-04 Buổi Chính 2 — Full-body 45 phút",
+  "row": 5,
+  "exercise": "Dumbbell Romanian Deadlift",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "3 sets x 10 reps; tempo: 3-1-1-0; res…"
+ },
+ {
+  "pdf": "20",
+  "workout": "GM-04 Buổi Chính 2 — Full-body 45 phút",
+  "row": 6,
+  "exercise": "Lat Pull Down Pronated Grip",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “res…”; thiếu RPE",
+  "source": "3 sets x 10 reps; tempo: 2-1-1-1; res…"
+ },
+ {
+  "pdf": "20",
+  "workout": "GM-04 Buổi Chính 2 — Full-body 45 phút",
+  "row": 7,
+  "exercise": "Dumbbell Split Squat",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “…”; thiếu RPE",
+  "source": "2 sets x 8 reps/side; tempo: 2-1-1-0;…"
+ },
+ {
+  "pdf": "20",
+  "workout": "GM-04 Buổi Chính 2 — Full-body 45 phút",
+  "row": 8,
+  "exercise": "Glute Marches",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: controlle…”; thiếu RPE",
+  "source": "2 sets x 8 reps/side; tempo: controlle…"
+ },
+ {
+  "pdf": "20",
+  "workout": "GM-04 Buổi Chính 2 — Full-body 45 phút",
+  "row": 9,
+  "exercise": "Dumbbell Bicep Curl",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “note: superset with Tricep Ki…”; thiếu phần cuối",
+  "source": "12 reps; tempo: controlled; RPE: 6-7; note: superset with Tricep Ki…"
+ },
+ {
+  "pdf": "20",
+  "workout": "GM-04 Buổi Chính 2 — Full-body 45 phút",
+  "row": 11,
+  "exercise": "Bodyweight Deadbug",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: controlle…”; thiếu RPE",
+  "source": "2 sets x 6 reps/side; tempo: controlle…"
+ },
+ {
+  "pdf": "20",
+  "workout": "GM-04 Buổi Chính 2 — Full-body 45 phút",
+  "row": 12,
+  "exercise": "Static Hip Flexor Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30 sec per side; tempo: relaxed; rest: 0 sec; RPE: 1"
+ },
+ {
+  "pdf": "21",
+  "workout": "GM-04 Buổi Mini M — Tại nhà 20 phút",
+  "row": 1,
+  "exercise": "Marching On The Spot",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “rest: 0 …”; thiếu RPE",
+  "source": "1 set x 3 min total with Bodyweight Hip Hinge; tempo: easy; rest: 0 …"
+ },
+ {
+  "pdf": "21",
+  "workout": "GM-04 Buổi Mini M — Tại nhà 20 phút",
+  "row": 2,
+  "exercise": "Bodyweight Deadlift",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “note: within th…”; thiếu phần cuối",
+  "source": "1 set x 10 reps; tempo: controlled; rest: 0 sec; RPE: 2; note: within th…"
+ },
+ {
+  "pdf": "21",
+  "workout": "GM-04 Buổi Mini M — Tại nhà 20 phút",
+  "row": 3,
+  "exercise": "Band Bent Over Row",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “r…”; thiếu RPE",
+  "source": "2 sets x 15 reps; tempo: controlled; r…"
+ },
+ {
+  "pdf": "21",
+  "workout": "GM-04 Buổi Mini M — Tại nhà 20 phút",
+  "row": 4,
+  "exercise": "Glute Marches",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: controlle…”; thiếu RPE",
+  "source": "2 sets x 8 reps/side; tempo: controlle…"
+ },
+ {
+  "pdf": "21",
+  "workout": "GM-04 Buổi Mini M — Tại nhà 20 phút",
+  "row": 5,
+  "exercise": "Sit-to-Stand",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “r…”; thiếu RPE",
+  "source": "2 sets x 12 reps; tempo: controlled; r…"
+ },
+ {
+  "pdf": "21",
+  "workout": "GM-04 Buổi Mini M — Tại nhà 20 phút",
+  "row": 6,
+  "exercise": "Bodyweight Deadbug",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “tempo: controlle…”; thiếu RPE",
+  "source": "2 sets x 6 reps/side; tempo: controlle…"
+ },
+ {
+  "pdf": "21",
+  "workout": "GM-04 Buổi Mini M — Tại nhà 20 phút",
+  "row": 7,
+  "exercise": "Farmer Walk",
+  "kind": "cut",
+  "issue": "PDF cắt chữ ở “re…”; thiếu RPE",
+  "source": "2 sets x 40 sec; tempo: controlled; re…"
+ },
+ {
+  "pdf": "21",
+  "workout": "GM-04 Buổi Mini M — Tại nhà 20 phút",
+  "row": 9,
+  "exercise": "Static Hip Flexor Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30 sec each; tempo: relaxed; rest: 0 sec; RPE: 1"
+ },
+ {
+  "pdf": "21",
+  "workout": "GM-04 Buổi Mini M — Tại nhà 20 phút",
+  "row": 11,
+  "exercise": "Static Lateral Neck Stretch",
+  "kind": "info",
+  "issue": "Số hiệp không in trong PDF; dùng 1 hiệp",
+  "source": "30 sec, 30 sec each; tempo: relaxed; rest: 0 sec; RPE: 1"
+ }
+]
