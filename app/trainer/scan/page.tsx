@@ -17,6 +17,7 @@ import NutritionAlerts from "@/components/goals/NutritionAlerts";
 import SessionEvaluations from "@/components/checkin/SessionEvaluations";
 import StaffCode from "@/components/checkin/StaffCode";
 import { FollowTypePicker, SessionModePicker, SessionTypeBadge } from "@/components/checkin/SessionMode";
+import { createQrReader, startQrReader } from "@/lib/qrCamera";
 import { defaultMode, sessionTypeKey, type SessionMode } from "@/lib/sessionMode";
 import { checkinError, CLIENT_CODE, reopenCheckin, startCheckin, timeLeft, type Checkin, type DbError } from "@/lib/checkin";
 import { HOME_READY, playBadge, prepareCelebrations } from "@/lib/celebrate";
@@ -1297,10 +1298,7 @@ export default function TrainerScanPage() {
       ),
     );
 
-    const config = {
-      fps: 10,
-      qrbox: { width: qrSize, height: qrSize },
-    };
+    const qrbox = { width: qrSize, height: qrSize };
 
     const onScanSuccess = async (decodedText: string) => {
       if (scanningLockRef.current || cameraGeneration !== cameraGenerationRef.current) return;
@@ -1330,16 +1328,11 @@ export default function TrainerScanPage() {
       setScannerStarted(true);
       await waitForDomElement("qr-reader");
 
-      const scanner = new Html5Qrcode("qr-reader");
+      const scanner = await createQrReader("qr-reader");
       scannerRef.current = scanner;
 
       try {
-        await scanner.start(
-          { facingMode: "environment" },
-          config,
-          onScanSuccess,
-          () => {},
-        );
+        await startQrReader(scanner, qrbox, onScanSuccess);
         if(cameraGeneration !== cameraGenerationRef.current){if(scanner.isScanning)await scanner.stop();scanner.clear();return;}
         setCameraOpening(false);
       } catch (firstError) {
@@ -1359,12 +1352,7 @@ export default function TrainerScanPage() {
             /(back|rear|environment)/i.test(camera.label || ""),
           ) || cameras[cameras.length - 1];
 
-        await scanner.start(
-          preferredCamera.id,
-          config,
-          onScanSuccess,
-          () => {},
-        );
+        await startQrReader(scanner, qrbox, onScanSuccess, preferredCamera.id);
         if(cameraGeneration !== cameraGenerationRef.current){if(scanner.isScanning)await scanner.stop();scanner.clear();return;}
         setCameraOpening(false);
       }
@@ -1634,7 +1622,6 @@ export default function TrainerScanPage() {
 
         #qr-reader video {
           object-fit: cover;
-          transition: opacity 160ms ease-out;
           border-radius: 22px !important;
           object-fit: cover !important;
         }
@@ -2121,18 +2108,17 @@ export default function TrainerScanPage() {
                   <span className="absolute bottom-0 right-0 z-20 h-8 w-8 rounded-br-[24px] border-b-4 border-r-4 border-yellow-400" />
                   <div
                     id="qr-reader"
-                    className="aspect-[3/4] w-full overflow-hidden rounded-[22px] bg-[#080808] text-white"
+                    className="qr-camera aspect-[3/4] w-full overflow-hidden rounded-[22px] bg-[#080808] text-white"
                   />
 
-                  {cameraOpening ? (
-                    <div className="pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-[22px] bg-black/85">
+                  {/* Fades instead of vanishing, so the picture does not jump in. */}
+                  <div aria-hidden={!cameraOpening} className={`pointer-events-none absolute inset-2 z-10 flex items-center justify-center rounded-[22px] bg-[#080808] transition-opacity duration-300 motion-reduce:transition-none ${cameraOpening ? "opacity-100" : "opacity-0"}`}>
                       <div className="text-center">
-                        <div className="mx-auto h-10 w-10 animate-spin rounded-full border-2 border-yellow-400/20 border-t-yellow-400" />
+                        <div className={`mx-auto h-10 w-10 rounded-full border-2 border-yellow-400/20 border-t-yellow-400 ${cameraOpening ? "animate-spin" : ""}`} />
                         <p className="mt-4 text-sm font-bold text-white">Opening camera...</p>
                         <p className="mt-1 text-xs text-zinc-500">Allow camera access if your phone asks.</p>
                       </div>
-                    </div>
-                  ) : null}
+                  </div>
                 </div>
 
                 <button

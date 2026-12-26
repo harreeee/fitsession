@@ -1,4 +1,5 @@
--- Online and in-person (offline) training sessions, and nutrition follow-ups scanned by PTs.
+-- Online and in-person (offline) training sessions, nutrition follow-ups scanned by PTs, and an
+-- admin switch per coach: all clients (default) or only assigned and covered ones.
 --
 -- Additive; needs 20261225160000 (check-in). Run it before the app version that uses it.
 -- The charge is not touched: both kinds of training cost one session, a nutrition follow-up none.
@@ -75,8 +76,148 @@ begin
 end;
 $$;
 
--- PTs may record a nutrition follow-up for clients they are assigned to or cover.
-create or replace function fxa_private.require_nutrition_follow(p_client_id uuid)
+-- Owner decision 2026-12-26: PTs scan every client and see every client's workouts, unless an admin
+-- limits them. Editing a client's program still needs the assignment.
+alter table public.profiles add column if not exists all_clients_access boolean not null default true;
+
+create or replace function public.fxa_guard_profile_access_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  actor_role text;
+begin
+  -- Server/service-role maintenance has no authenticated end-user uid.
+  if auth.uid() is null then return new; end if;
+  if new.role is not distinct from old.role
+    and new.has_manager_access is not distinct from old.has_manager_access
+    and new.can_view_revenue is not distinct from old.can_view_revenue
+    and new.can_view_clients is not distinct from old.can_view_clients
+    and new.can_view_booked_calendar is not distinct from old.can_view_booked_calendar
+    and new.all_clients_access is not distinct from old.all_clients_access then
+    return new;
+  end if;
+  select p.role into actor_role from public.profiles p where p.id = auth.uid();
+  if actor_role is distinct from 'admin' then
+    raise exception 'Access fields can only be changed by an administrator.';
+  end if;
+  return new;
+end;
+$$;
+
+-- False only for a PT or nutrition coach an admin has limited.
+create or replace function public.fxa_sees_all_clients()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce((select p.role not in ('trainer', 'nutrition_coach') or p.all_clients_access from public.profiles p where p.id = auth.uid()), true);
+$$;
+
+-- As before for everyone else; a limited coach sees assigned clients and those covered now.
+create or replace function public.fxa_viewable_client_ids()
+returns setof uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select c.id from public.clients c
+  where public.current_user_role() in ('admin', 'manager')
+     or c.id in (select public.fxa_my_client_ids())
+     or (public.current_user_role() in ('trainer', 'nutrition_coach') and (
+       (public.fxa_sees_all_clients() and not exists (select 1 from public.profiles p where p.id = c.profile_id and p.role <> 'client'))
+       or exists (select 1 from public.session_access_grants g where g.client_id = c.id and g.user_id = auth.uid() and g.revoked_at is null
+         and now() >= g.starts_at and now() < g.ends_at)));
+$$;
+
+create or replace function public.fxa_can_scan_client(p_client_id uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select public.fxa_can_conduct_session(p_client_id)
+    or (public.current_user_role() in ('trainer', 'nutrition_coach') and public.fxa_sees_all_clients());
+$$;
+
+-- The older read policies on these tables let every coach read every row. These narrow them for
+-- limited coaches only; sessions they held themselves stay readable.
+drop policy if exists clients_coach_scope on public.clients;
+create policy clients_coach_scope on public.clients as restrictive for select to authenticated
+  using ((select public.fxa_sees_all_clients()) or profile_id = (select auth.uid()) or id in (select public.fxa_viewable_client_ids()));
+drop policy if exists session_packages_coach_scope on public.session_packages;
+create policy session_packages_coach_scope on public.session_packages as restrictive for select to authenticated
+  using ((select public.fxa_sees_all_clients()) or client_id in (select public.fxa_viewable_client_ids()));
+drop policy if exists client_purchases_coach_scope on public.client_purchases;
+create policy client_purchases_coach_scope on public.client_purchases as restrictive for select to authenticated
+  using ((select public.fxa_sees_all_clients()) or client_id in (select public.fxa_viewable_client_ids()));
+drop policy if exists session_history_coach_scope on public.session_history;
+create policy session_history_coach_scope on public.session_history as restrictive for select to authenticated
+  using ((select public.fxa_sees_all_clients()) or trainer_id = (select auth.uid()) or client_id in (select public.fxa_viewable_client_ids()));
+
+-- The coach's client list: 'other' is a client they may scan and record, but do not coach.
+create or replace function public.fxa_my_clients()
+returns table (id uuid, full_name text, relation text)
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_uid uuid := fxa_private.require_role(array['admin', 'manager', 'trainer', 'nutrition_coach']);
+  v_all boolean := public.current_user_role() in ('admin', 'manager');
+begin
+  return query
+    select c.id, c.full_name,
+      case when v_all or c.id in (select public.fxa_my_client_ids()) then 'assigned'
+        when public.fxa_can_conduct_session(c.id) then 'substitute' else 'other' end
+    from public.clients c
+    where c.status = 'active' and (v_all or c.id in (select public.fxa_viewable_client_ids()))
+    order by c.full_name;
+end;
+$$;
+
+-- Same rule as before, but PT workouts may be recorded for every client the coach may scan.
+create or replace function fxa_private.require_workout_recorder(p_workout public.client_workouts)
+returns uuid
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  v_role text := public.current_user_role();
+begin
+  if auth.uid() is null or v_role is null then
+    raise exception 'Sign in required.' using errcode = '42501';
+  end if;
+  if p_workout.id is null or p_workout.status <> 'active' then
+    raise exception 'Workout not found.';
+  end if;
+  if v_role = 'client' then
+    if not public.fxa_is_own_client(p_workout.client_id) then
+      raise exception 'Workout not found.';
+    end if;
+    if p_workout.mode <> 'self' then
+      raise exception 'This workout is recorded by your trainer.';
+    end if;
+  elsif v_role not in ('admin', 'trainer', 'nutrition_coach')
+     or not (public.fxa_can_coach_client(p_workout.client_id) or (p_workout.mode = 'pt' and public.fxa_can_scan_client(p_workout.client_id))) then
+    raise exception 'Access denied.' using errcode = '42501';
+  end if;
+  return auth.uid();
+end;
+$$;
+
+-- Who may scan this client. A check-in that was already open is never refused later, so a limit
+-- set in between cannot lose a session that took place.
+create or replace function fxa_private.require_scan(p_client_id uuid, p_type text)
 returns void
 language plpgsql
 stable
@@ -84,14 +225,13 @@ security definer
 set search_path = ''
 as $$
 begin
-  perform fxa_private.require_role(array['admin', 'trainer', 'nutrition_coach']);
-  if public.current_user_role() = 'trainer' and not public.fxa_can_conduct_session(p_client_id) then
-    raise exception 'Only the assigned or covering PT can record a nutrition follow-up for this client.' using hint = 'nutrition_not_assigned';
+  if nullif(current_setting('fxa.checkin', true), '') is null and not public.fxa_can_scan_client(p_client_id) then
+    raise exception 'Your account is limited to your own clients. Ask an admin to let you cover this client.' using hint = 'client_limited';
   end if;
 end;
 $$;
 
--- Same checks as before; only the nutrition rule and client_mode are new.
+-- Same checks as before; only the rule on who may scan and client_mode are new.
 create or replace function public.fxa_preview_session(p_qr_token text, p_session_type text default 'training', p_session_status text default 'success')
 returns jsonb
 language plpgsql
@@ -116,9 +256,7 @@ begin
     raise exception 'Invalid or inactive client QR code.';
   end if;
 
-  if p_session_type = 'nutrition_follow_up' then
-    perform fxa_private.require_nutrition_follow(c.id);
-  end if;
+  perform fxa_private.require_scan(c.id, p_session_type);
 
   select * into sp from public.session_packages
    where client_id = c.id
@@ -163,7 +301,7 @@ begin
   select c.qr_token, c.id into v_qr, v_client from fxa_private.client_codes k join public.clients c on c.id = k.client_id
     where k.token_hash = fxa_private.code_hash(p_token) and k.expires_at > now();
   if v_qr is null then raise exception 'This client code has expired. Ask the client to open the app again.' using hint = 'code_expired'; end if;
-  perform fxa_private.require_nutrition_follow(v_client);
+  perform fxa_private.require_scan(v_client, 'nutrition_follow_up');
   return v_qr;
 end;
 $$;
@@ -203,8 +341,8 @@ select pg_temp.patch_function('record_staff_session', 'v_role not in (''admin'',
 select pg_temp.patch_function('fxa_create_client', 'client_source_other,qr_token,status)', 'client_source_other,session_mode,qr_token,status)');
 select pg_temp.patch_function('fxa_create_client', 'nullif(p_client->>''client_source_other'',''''),gen_random_uuid()::text', 'nullif(p_client->>''client_source_other'',''''),nullif(p_client->>''session_mode'',''''),gen_random_uuid()::text');
 
-revoke all on function fxa_private.set_session_mode(), fxa_private.require_nutrition_follow(uuid), fxa_private.checkin_json(uuid, text) from public, anon, authenticated;
-revoke all on function public.set_checkin_mode(uuid, text), public.finalize_session(uuid, text, text, text, text, text, text, text, uuid, text) from public, anon;
-grant execute on function public.set_checkin_mode(uuid, text), public.finalize_session(uuid, text, text, text, text, text, text, text, uuid, text) to authenticated, service_role;
+revoke all on function fxa_private.set_session_mode(), fxa_private.require_scan(uuid, text), fxa_private.require_workout_recorder(public.client_workouts), fxa_private.checkin_json(uuid, text) from public, anon, authenticated;
+revoke all on function public.fxa_sees_all_clients(), public.fxa_can_scan_client(uuid), public.set_checkin_mode(uuid, text), public.finalize_session(uuid, text, text, text, text, text, text, text, uuid, text) from public, anon;
+grant execute on function public.fxa_sees_all_clients(), public.fxa_can_scan_client(uuid), public.set_checkin_mode(uuid, text), public.finalize_session(uuid, text, text, text, text, text, text, text, uuid, text) to authenticated, service_role;
 
 commit;

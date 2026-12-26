@@ -39,7 +39,7 @@ export default function ClientWorkoutsPage() {
   const params = useParams<{ clientId: string }>();
   const clientId = params.clientId;
   const [clientName, setClientName] = useState("");
-  const [relation, setRelation] = useState<"assigned" | "substitute" | "none">("none");
+  const [relation, setRelation] = useState<"assigned" | "substitute" | "other" | "none">("none");
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [templates, setTemplates] = useState<{ id: string; title: string }[]>([]);
@@ -204,6 +204,7 @@ export default function ClientWorkoutsPage() {
         {message ? <p role="status" className="mt-4 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}
 
         {relation === "substitute" ? <p className="mt-4 rounded-2xl border border-sky-300/20 bg-sky-300/[0.06] p-4 text-sm text-sky-100">{t("session.coveringHint")}</p> : null}
+        {relation === "other" ? <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-zinc-300">{t("session.otherHint")}</p> : null}
         {relation === "none" && !error ? <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-zinc-300">{t("session.notAssigned")}</p> : null}
 
         {logging ? (

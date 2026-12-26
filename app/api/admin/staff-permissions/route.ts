@@ -5,6 +5,7 @@ type UpdateBody = {
   canViewRevenue?: boolean;
   canViewClients?: boolean;
   canViewBookedCalendar?: boolean;
+  allClientsAccess?: boolean;
 };
 
 export async function GET(request: Request) {
@@ -13,7 +14,7 @@ export async function GET(request: Request) {
     const { data, error } = await admin
       .from("profiles")
       .select(
-        "id, full_name, email, role, can_view_revenue, can_view_clients, can_view_booked_calendar",
+        "id, full_name, email, role, can_view_revenue, can_view_clients, can_view_booked_calendar, all_clients_access",
       )
       .in("role", ["trainer", "nutrition_coach"])
       .order("full_name");
@@ -42,7 +43,8 @@ export async function PATCH(request: Request) {
     if (
       typeof body.canViewRevenue !== "boolean" ||
       typeof body.canViewClients !== "boolean" ||
-      typeof body.canViewBookedCalendar !== "boolean"
+      typeof body.canViewBookedCalendar !== "boolean" ||
+      typeof body.allClientsAccess !== "boolean"
     ) {
       return Response.json(
         { error: "All permission values are required." },
@@ -73,10 +75,11 @@ export async function PATCH(request: Request) {
         can_view_revenue: body.canViewRevenue,
         can_view_clients: body.canViewClients,
         can_view_booked_calendar: body.canViewBookedCalendar,
+        all_clients_access: body.allClientsAccess,
       })
       .eq("id", staffId)
       .select(
-        "id, full_name, email, role, can_view_revenue, can_view_clients, can_view_booked_calendar",
+        "id, full_name, email, role, can_view_revenue, can_view_clients, can_view_booked_calendar, all_clients_access",
       )
       .single();
 

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "@/lib/i18n";
+import { createQrReader, startQrReader } from "@/lib/qrCamera";
 
 /** Camera view that reports the first code starting with `prefix`; other codes only show a hint. */
 export default function QrScanner({ prefix, onCode }: { prefix: string; onCode: (code: string) => void }) {
@@ -20,9 +21,8 @@ export default function QrScanner({ prefix, onCode }: { prefix: string; onCode: 
     let stop = async () => {};
     void (async () => {
       try {
-        const { Html5Qrcode } = await import("html5-qrcode");
+        const scanner = await createQrReader("fxa-code-reader");
         if (!alive) return;
-        const scanner = new Html5Qrcode("fxa-code-reader");
         stop = async () => {
           try {
             if (scanner.isScanning) await scanner.stop();
@@ -31,16 +31,15 @@ export default function QrScanner({ prefix, onCode }: { prefix: string; onCode: 
             /* The page is already gone. */
           }
         };
-        await scanner.start(
-          { facingMode: "environment" },
-          { fps: 10, qrbox: (w, h) => ({ width: Math.floor(Math.min(w, h) * 0.8), height: Math.floor(Math.min(w, h) * 0.8) }) },
+        await startQrReader(
+          scanner,
+          (w, h) => ({ width: Math.floor(Math.min(w, h) * 0.8), height: Math.floor(Math.min(w, h) * 0.8) }),
           (text) => {
             if (done || !alive) return;
             if (!text.trim().startsWith(prefix)) return setHint(true);
             done = true;
             void stop().then(() => report.current(text.trim()));
           },
-          () => {},
         );
         if (!alive) await stop();
       } catch (error) {
@@ -65,7 +64,7 @@ export default function QrScanner({ prefix, onCode }: { prefix: string; onCode: 
   }
   return (
     <div>
-      <div id="fxa-code-reader" className="min-h-[280px] w-full overflow-hidden rounded-3xl bg-[#141414]" />
+      <div id="fxa-code-reader" className="qr-camera min-h-[280px] w-full overflow-hidden rounded-3xl bg-[#141414]" />
       {hint ? <p role="status" className="mt-3 text-center text-sm font-semibold text-yellow-300">{t("checkin.otherCode")}</p> : null}
     </div>
   );

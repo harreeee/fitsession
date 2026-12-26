@@ -59,7 +59,7 @@ const ERRORS: Record<string, MessageKey> = {
   record_late: "checkin.err.record_late",
   needs_checkin: "checkin.err.needs_checkin",
   not_assigned: "checkin.err.not_assigned",
-  nutrition_not_assigned: "checkin.err.nutrition_not_assigned",
+  client_limited: "checkin.err.client_limited",
   not_verified: "checkin.err.not_verified",
   dual_off: "checkin.err.dual_off",
   closed: "checkin.err.closed",

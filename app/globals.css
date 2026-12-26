@@ -82,3 +82,8 @@ body {
     text-transform: uppercase;
   }
 }
+
+/* Camera previews: own layer, and a short fade when the first picture arrives. */
+.qr-camera video { transform: translateZ(0); animation: qr-camera-in 300ms ease-out both; }
+@keyframes qr-camera-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .qr-camera video { animation: none; } }

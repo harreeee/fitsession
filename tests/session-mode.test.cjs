@@ -30,7 +30,9 @@ before(async () => {
   assert.ok(d.includes("r not in ('nutrition_coach','admin')"));
   await db.exec(d.replace("r not in ('nutrition_coach','admin')", "v_role not in ('admin', 'nutrition_coach')").replaceAll(/\br text;/g, 'r text;v_role text;').replace('if auth.uid() is null', 'v_role:=r; if auth.uid() is null'));
   await admin("insert into session_history(client_id,trainer_id,session_type,status) values($1,$2,'training','success')", [c.A, u.ptA]);
+  await db.exec('alter table profiles add column if not exists can_view_revenue boolean default false, add column if not exists can_view_clients boolean default false, add column if not exists can_view_booked_calendar boolean default false');
   await db.exec(read(FILE)); await db.exec(read(FILE));
+  await db.exec('create trigger profiles_guard_access_fields before update on profiles for each row execute function fxa_guard_profile_access_fields()');
   assert.equal((await last()).m, null, 'older sessions are not guessed');
 });
 after(() => db.close());
@@ -84,16 +86,62 @@ test('check-in: the choice is kept until the record, only by its own staff', asy
   await assert.rejects(call('set_checkin_mode($1,$2)', [s.id, 'online']));
 });
 
-test('PT records a nutrition follow for an own client only; no session is used', async () => {
-  await save('ptA', { type: 'nutrition_follow_up' });
-  assert.deepEqual(await last(), { t: 'nutrition_follow_up', m: null, s: 'success', r: 12 });
-  await admin('delete from session_history');
-  await assert.rejects(save('ptB', { type: 'nutrition_follow_up' }), (e) => e.hint === 'nutrition_not_assigned');
-  await save('ncB', { type: 'nutrition_follow_up' });
+test('a PT scans every client, for training and nutrition; a nutrition follow uses no session', async () => {
+  for (const who of ['ptA', 'ptB', 'ncB']) {
+    await admin('delete from session_history');
+    await save(who, { type: 'nutrition_follow_up' });
+    assert.deepEqual(await last(), { t: 'nutrition_follow_up', m: null, s: 'success', r: 12 });
+  }
+  await save('ptB');
   await admin("update app_policies set mode='all' where feature='dual_qr'");
   await as('clientA'); const { token } = await call('issue_client_code()');
-  await as('ptA'); assert.equal(await call('resolve_client_code($1)', [token]), 'qa');
-  await as('ptB'); await assert.rejects(call('resolve_client_code($1)', [token]), (e) => e.hint === 'nutrition_not_assigned');
+  await as('ptB'); assert.equal(await call('resolve_client_code($1)', [token]), 'qa');
+});
+
+const limit = (who, all) => admin('update profiles set all_clients_access=$2 where id=$1', [u[who], all]);
+const programme = async () => {
+  await admin('delete from client_workouts');
+  return (await admin("insert into client_workouts(client_id,title,mode,status) values($1,'Legs','pt','active') returning id", [c.A]))[0].id;
+};
+const seen = async (who) => { await as(who); return [await rows('select id from clients'), await rows('select id from client_workouts'), await rows('select id from session_packages'), await rows('select * from fxa_my_clients()')].map((r) => r.length); };
+
+test('a PT sees every programme and may record it, but not edit it', async () => {
+  const id = await programme();
+  assert.deepEqual(await seen('ptB'), [2, 1, 1, 2]);
+  assert.deepEqual((await rows('select relation from fxa_my_clients()')).map((r) => r.relation), ['other', 'other']);
+  await rows("update client_workouts set title='x' where id=$1", [id]);
+  assert.equal((await admin('select title from client_workouts'))[0].title, 'Legs');
+  await as('ptB');
+  assert.equal(await call('save_workout_draft($1,$2,0,$3)', [id, crypto.randomUUID(), { sets: [] }]), 1);
+});
+
+test('an admin limits a coach: no scan, no programme, no history of others; covering opens it', async () => {
+  const id = await programme();
+  await save('ptA');
+  await limit('ptB', false);
+  try {
+    assert.deepEqual(await seen('ptB'), [0, 0, 0, 0]);
+    assert.equal((await rows('select id from session_history')).length, 0);
+    for (const type of ['training', 'nutrition_follow_up']) await assert.rejects(save('ptB', { type }), (e) => e.hint === 'client_limited');
+    await assert.rejects(call('save_workout_draft($1,$2,0,$3)', [id, crypto.randomUUID(), {}]));
+    // Nobody lifts their own limit; other people are untouched by it.
+    await assert.rejects(rows('update profiles set all_clients_access=true where id=$1', [u.ptB]), /administrator/);
+    assert.deepEqual(await seen('ptA'), [2, 1, 1, 2]);
+    assert.deepEqual(await seen('admin'), [2, 1, 1, 2]);
+    await as('clientA'); assert.equal((await rows('select id from clients')).length, 1);
+    await as('admin'); await call("fxa_grant_session_access($1,$2,now()-interval '1 minute',now()+interval '1 hour')", [c.A, u.ptB]);
+    assert.deepEqual(await seen('ptB'), [1, 1, 1, 1]);
+    await admin('delete from session_history');
+    await save('ptB');
+  } finally { await limit('ptB', true); await admin('delete from session_access_grants'); }
+});
+
+test('a limit set after the check-in does not lose the session', async () => {
+  await admin("update app_policies set mode='all' where feature='dual_qr'");
+  const s = await checkIn('ptB');
+  await limit('ptB', false);
+  try { await finish('ptB', s.id); } finally { await limit('ptB', true); }
+  assert.equal((await last()).r, 11);
 });
 
 test('only management sets the client mode, also when adding a client', async () => {
@@ -107,10 +155,12 @@ test('only management sets the client mode, also when adding a client', async ()
   }
 });
 
-test('rollback takes nutrition follows from PTs and leaves training working', async () => {
+test('rollback takes nutrition follows from PTs, ends limits and leaves training working', async () => {
+  await limit('ptB', false);
   await db.exec(read('supabase/rollback/20261226200000_session_mode_down.sql'));
   const old = (who, type) => as(who).then(() => call('fxa_finalize_session($1,$2,$3,$4,$5,$6)', [crypto.randomUUID(), 'qa', type, 'success', 'a', 'b']));
   await assert.rejects(old('ptA', 'nutrition_follow_up'));
   await old('ncA', 'nutrition_follow_up');
-  await old('ptA', 'training');
+  await old('ptB', 'training');
+  assert.equal((await seen('ptB'))[0], (await admin('select id from clients')).length);
 });
