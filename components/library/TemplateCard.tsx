@@ -10,7 +10,7 @@ const button = "min-h-11 rounded-xl border border-white/20 px-4 text-sm font-sem
 const field = "mt-1 min-h-12 w-full rounded-xl border border-white/15 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
 
 /** One library workout: what it is for, its exercises, and giving it to a client. `clients` is null for readers. */
-export default function TemplateCard({ template, exercises, clients, onEdit, onDuplicate, onAssigned }: { template: Template; exercises: Map<string, Exercise>; clients: Client[] | null; onEdit: () => void; onDuplicate: () => void; onAssigned: (client: Client) => void }) {
+export default function TemplateCard({ template, program, exercises, clients, onEdit, onDuplicate, onAssigned }: { template: Template; program?: string; exercises: Map<string, Exercise>; clients: Client[] | null; onEdit: () => void; onDuplicate: () => void; onAssigned: (client: Client) => void }) {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const [assigning, setAssigning] = useState(false);
@@ -58,6 +58,7 @@ export default function TemplateCard({ template, exercises, clients, onEdit, onD
 
   return (
     <li className="rounded-3xl border border-white/10 bg-[#111] p-4">
+      {program ? <p className="text-sm font-semibold text-yellow-300">{program}</p> : null}
       <h3 className="text-lg font-semibold leading-6">{title}</h3>
       {goal ? <p className="mt-1 text-sm text-zinc-200">{goal}</p> : null}
       <p className="mt-1 text-sm text-zinc-400">{[t("workout.itemsCount", { count: items.length }), template.minutes ? t("lib.minutesShort", { count: template.minutes }) : "", template.level ? t(`workout.level.${template.level}` as MessageKey) : ""].filter(Boolean).join(" · ")}</p>

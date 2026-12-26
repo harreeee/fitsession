@@ -47,6 +47,7 @@ export default function ClientWorkoutsPage() {
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [templates, setTemplates] = useState<AssignOption[]>([]);
+  const [programNames, setProgramNames] = useState<{ name: string; title: string; title_en: string | null }[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [staffNames, setStaffNames] = useState<Map<string, string>>(new Map());
   const [assign, setAssign] = useState<{ templateId: string; mode: WorkoutMode; title: string }>({ templateId: "", mode: "pt", title: "" });
@@ -57,12 +58,13 @@ export default function ClientWorkoutsPage() {
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
-    const [clientRes, workoutRes, sessionRes, templateRes, exerciseRes] = await Promise.all([
+    const [clientRes, workoutRes, sessionRes, templateRes, exerciseRes, programRes] = await Promise.all([
       Promise.all([fetchMyClients(), fetchClientNames([clientId])]),
       loadClientWorkouts(clientId),
       loadWorkoutSessions(clientId, 30),
       supabase.from("workout_templates").select("*").eq("is_active", true).order("title"),
       supabase.from("workout_exercises").select("id, name, name_en, category, equipment, video_url, is_active").order("name"),
+      supabase.from("workout_programs").select("name, title, title_en"),
     ]);
     const failure = workoutRes.error || sessionRes.error || templateRes.error;
     if (failure) {
@@ -83,6 +85,8 @@ export default function ClientWorkoutsPage() {
     }
     const sessionRows = (sessionRes.data || []) as WorkoutSession[];
     setSessions(sessionRows);
+    // Without the programs table the list falls back to their codes.
+    setProgramNames(programRes.data || []);
     setTemplates((templateRes.data || []) as AssignOption[]);
     setExercises((exerciseRes.data || []) as Exercise[]);
     const staffIds = [...new Set(sessionRows.map((s) => s.logged_by).filter((id): id is string => Boolean(id)))];
@@ -272,7 +276,8 @@ export default function ClientWorkoutsPage() {
                   <option value="">{t("workout.assignFrom")}…</option>
                   {byProgram(templates).map(([program, group]) => {
                     const options = group.map((template) => <option key={template.id} value={template.id}>{[inLanguage(lang, template.title, template.title_en), inLanguage(lang, template.goal, template.goal_en)].filter(Boolean).join(" – ")}</option>);
-                    return program ? <optgroup key={program} label={program}>{options}</optgroup> : options;
+                    const info = programNames.find((p) => p.name === program);
+                    return program ? <optgroup key={program} label={inLanguage(lang, info?.title, info?.title_en) || program}>{options}</optgroup> : options;
                   })}
                 </select>
                 <input aria-label={t("workout.assignTitle")} placeholder={t("workout.assignTitle")} value={assign.title} onChange={(e) => setAssign({ ...assign, title: e.target.value.slice(0, 120) })} className={input} />

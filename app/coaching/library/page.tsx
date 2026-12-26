@@ -7,10 +7,12 @@ import TrainerNav from "@/components/TrainerNav";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { fetchMyClients } from "@/lib/staffNames";
+import { NO_FILTER, type Program, type ProgramFilter } from "@/lib/programs";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
+import ProgramFinder, { useProgramFacts } from "@/components/library/ProgramFinder";
 import ProgramForm from "@/components/library/ProgramForm";
 import TemplateCard from "@/components/library/TemplateCard";
-import { byProgram, inLanguage, isMissingWorkoutSchema, isWorkoutChanged, libraryName, sortItems, type Exercise, type Program, type Template, type TemplateItem, type WorkoutLevel } from "@/lib/workouts";
+import { byProgram, inLanguage, isMissingWorkoutSchema, isWorkoutChanged, libraryName, sortItems, type Exercise, type Template, type TemplateItem, type WorkoutLevel } from "@/lib/workouts";
 
 type Draft = { id: string | null; updatedAt: string | null; title: string; titleEn: string; program: string; goal: string; goalEn: string; minutes: string; description: string; level: WorkoutLevel | ""; items: TemplateItem[] };
 
@@ -27,6 +29,8 @@ export default function WorkoutLibraryPage() {
   const [programs, setPrograms] = useState<Program[]>([]);
   // null = the list of programs; "" = workouts without one.
   const [openProgram, setOpenProgram] = useState<string | null>(null);
+  const [filter, setFilter] = useState<ProgramFilter>(NO_FILTER);
+  const programFacts = useProgramFacts();
   const [editingProgram, setEditingProgram] = useState(false);
   const [assignedTo, setAssignedTo] = useState<{ id: string; name: string; title: string } | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -42,7 +46,7 @@ export default function WorkoutLibraryPage() {
       supabase.from("workout_templates").select("*, workout_template_items(id, position, exercise_id, sets, reps, rest_seconds, notes)").eq("is_active", true).order("title"),
       supabase.from("workout_exercises").select("id, name, name_en, category, equipment, video_url, is_active").order("name"),
       fetchMyClients(),
-      supabase.from("workout_programs").select("name, title, title_en, goal, goal_en, how_to, how_to_en, position").order("position").order("name"),
+      supabase.from("workout_programs").select("*").order("position").order("name"),
     ]);
     setClients(clientRes.data.filter((client) => client.relation === "assigned"));
     // Missing before migration 20261228110000: programs then show only their code.
@@ -184,8 +188,10 @@ export default function WorkoutLibraryPage() {
   }
 
   const isAdminSide = access.role === "admin" || access.role === "manager";
+  const programTitle = (name: string | null) => { const info = programs.find((p) => p.name === name); return inLanguage(lang, info?.title, info?.title_en) || name || ""; };
   const card = (template: Template) => (
     <TemplateCard
+      program={openProgram === null || query ? programTitle(template.program) : ""}
       key={template.id}
       template={template}
       exercises={exerciseById}
@@ -241,7 +247,7 @@ export default function WorkoutLibraryPage() {
               <label className="text-sm text-zinc-300">{t("lib.program")}
                 <select value={draft.program} onChange={(e) => setDraft({ ...draft, program: e.target.value })} className={`${input} mt-1`}>
                   <option value="">{t("lib.noProgram")}</option>
-                  {[...new Set([...programs.map((p) => p.name), ...templates.map((tpl) => tpl.program).filter((name): name is string => Boolean(name))])].map((name) => <option key={name} value={name}>{name}</option>)}
+                  {[...new Set([...programs.map((p) => p.name), ...templates.map((tpl) => tpl.program).filter((name): name is string => Boolean(name))])].map((name) => <option key={name} value={name}>{programTitle(name)}</option>)}
                 </select>
               </label>
               <label className="text-sm text-zinc-300">{t("lib.goal")}<input value={draft.goal} maxLength={60} onChange={(e) => setDraft({ ...draft, goal: e.target.value })} className={`${input} mt-1`} /></label>
@@ -314,21 +320,7 @@ export default function WorkoutLibraryPage() {
                       <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">{t("lib.how")}</summary>
                       <ol className="list-decimal space-y-1 pb-3 pl-5 text-sm leading-6 text-zinc-300"><li>{t("lib.how1")}</li><li>{t("lib.how2")}</li><li>{t("lib.how3")}</li></ol>
                     </details>
-                    {groups.length === 0 ? <p className="text-sm text-zinc-400">{t("workout.noTemplates")}</p> : null}
-                    <ul className="grid gap-3 md:grid-cols-2">
-                      {groups.map(([name, group]) => {
-                        const info = programs.find((p) => p.name === name);
-                        return (
-                          <li key={name || "other"}>
-                            <button type="button" onClick={() => { setOpenProgram(name || ""); setEditingProgram(false); setMessage(""); }} className="flex h-full w-full flex-col rounded-3xl border border-white/10 bg-[#111] p-4 text-left hover:border-yellow-400/60">
-                              <span className="text-lg font-semibold">{name ? inLanguage(lang, info?.title, info?.title_en) || name : t("lib.others")}</span>
-                              <span className="mt-1 text-sm leading-6 text-zinc-300">{name ? inLanguage(lang, info?.goal, info?.goal_en) : t("lib.othersGoal")}</span>
-                              <span className="mt-auto pt-3 text-sm font-semibold text-yellow-300">{info && name ? `${name} · ` : ""}{t("lib.workoutsCount", { count: group.length })} →</span>
-                            </button>
-                          </li>
-                        );
-                      })}
-                    </ul>
+                    <ProgramFinder programs={programs} counts={new Map(groups.map(([name, group]) => [name || "", group.length]))} filter={filter} onFilter={setFilter} onOpen={(name) => { setOpenProgram(name); setEditingProgram(false); setMessage(""); window.scrollTo({ top: 0 }); }} />
                     <button type="button" onClick={() => { setMessage(""); setDraft(emptyDraft()); }} className="mt-4 min-h-11 rounded-xl border border-yellow-400/60 px-4 text-sm font-bold text-yellow-300">{t("workout.newTemplate")}</button>
                   </>
                 ) : (
@@ -338,6 +330,8 @@ export default function WorkoutLibraryPage() {
                     {program ? (
                       <>
                         <p className="mt-1 text-base text-zinc-200">{inLanguage(lang, program.goal, program.goal_en)}</p>
+                        {programFacts(program) ? <p className="mt-1 text-sm text-zinc-300">{programFacts(program)}</p> : null}
+                        {program.best_for ? <p className="mt-2 text-sm leading-6 text-zinc-300"><b>{t("lib.bestFor")}:</b> {inLanguage(lang, program.best_for, program.best_for_en)}</p> : null}
                         <p className="mt-2 text-sm leading-6 text-zinc-300"><b>{t("lib.howProgram")}:</b> {inLanguage(lang, program.how_to, program.how_to_en)}</p>
                         <button type="button" aria-expanded={editingProgram} onClick={() => setEditingProgram(!editingProgram)} className="min-h-11 text-sm text-zinc-300 underline">{t("lib.editProgram")}</button>
                         {editingProgram ? <ProgramForm key={program.name} program={program} onSaved={() => { setEditingProgram(false); setMessage(t("workout.saved")); void load(); }} onCancel={() => setEditingProgram(false)} /> : null}

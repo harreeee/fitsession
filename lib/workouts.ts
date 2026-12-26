@@ -42,18 +42,6 @@ export type Template = {
   workout_template_items: (TemplateItem & { position: number })[];
 };
 
-/** What a program is for and how to train it. `name` is the code kept on its workouts. */
-export type Program = {
-  name: string;
-  title: string;
-  title_en: string | null;
-  goal: string | null;
-  goal_en: string | null;
-  how_to: string | null;
-  how_to_en: string | null;
-  position: number;
-};
-
 export type ClientWorkoutItem = {
   id: string;
   position: number;
