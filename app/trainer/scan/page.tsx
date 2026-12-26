@@ -11,6 +11,11 @@ import { supabase } from "../../../lib/supabaseClient";
 import { fetchClientNames } from "@/lib/staffNames";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
+import AbsencePicker from "@/components/checkin/AbsencePicker";
+import OpenCheckins from "@/components/checkin/OpenCheckins";
+import SessionEvaluations from "@/components/checkin/SessionEvaluations";
+import StaffCode from "@/components/checkin/StaffCode";
+import { checkinError, CLIENT_CODE, reopenCheckin, startCheckin, timeLeft, type Checkin, type DbError } from "@/lib/checkin";
 import { HOME_READY, playBadge, prepareCelebrations } from "@/lib/celebrate";
 import StaffBottomNav from "@/components/StaffBottomNav";
 
@@ -332,7 +337,7 @@ function getLeadSourceLabel(source: string | null, detail: string | null) {
 }
 
 export default function TrainerScanPage() {
-  const { t } = useI18n();
+  const { t, time } = useI18n();
   // Nutrition coaches also train clients online: they pick the session type first.
   const [scanType, setScanType] = useState<SessionType>("training");
   const router = useRouter();
@@ -341,7 +346,12 @@ export default function TrainerScanPage() {
   const cameraStartRef = useRef(false);
   const cameraGenerationRef = useRef(0);
   const saveLockRef = useRef(false);
-  const pendingScanRef = useRef<{qr:string;requestId:string;photoPath:string|null;bookingId:string|null}|null>(null);
+  const pendingScanRef = useRef<{qr:string;requestId:string;photoPath:string|null;bookingId:string|null;checkinId?:string}|null>(null);
+  // Two-way check-in: waiting for the client to scan, or writing the record of a verified one.
+  const [waiting, setWaiting] = useState<Checkin | null>(null);
+  const [recordDue, setRecordDue] = useState<{ id: string; at: string } | null>(null);
+  const [laterMessage, setLaterMessage] = useState("");
+  const [checkinTick, setCheckinTick] = useState(0);
 
   const [result, setResult] = useState<ScanResult>({ type: "", message: "" });
   const [scannerStarted, setScannerStarted] = useState(false);
@@ -1128,13 +1138,15 @@ export default function TrainerScanPage() {
         pending.photoPath=await uploadSessionPhoto(pending.requestId);
         try { const key=`fxa-session-draft:${trainerId}`;const stored=JSON.parse(window.sessionStorage.getItem(key)||"{}");window.sessionStorage.setItem(key,JSON.stringify({...stored,pending})); } catch { /* The current in-memory draft is retained. */ }
       }
-      const {data,error}=await supabase.rpc("fxa_finalize_session",{
+      // A checked-in session goes through its check-in; the server then calls the same function.
+      const {data,error}=pending.checkinId?await supabase.rpc("finalize_checkin",{p_id:pending.checkinId,p_topic:cleanTopic,p_content:cleanContent,p_note:trainerNote.trim()||null,p_photo_path:pending.photoPath}):await supabase.rpc("fxa_finalize_session",{
         p_request_id:pending.requestId,p_qr_token:pending.qr,p_session_type:lastScannedType,
         p_session_status:lastScannedStatus,p_topic:cleanTopic,p_content:cleanContent,
         p_note:trainerNote.trim()||null,p_photo_path:pending.photoPath,p_booking_id:pending.bookingId
       });
       if(error)throw error;
-      if(!isValidUuid(data?.history_id)||data.session_topic!==cleanTopic||data.session_content!==cleanContent)throw new Error("Could not verify the saved session. Retry this form; do not scan again.");
+      // Saved earlier but the answer was lost: the server returns that session, maybe with older words.
+      if(!isValidUuid(data?.history_id)||(!pending.checkinId&&(data.session_topic!==cleanTopic||data.session_content!==cleanContent)))throw new Error("Could not verify the saved session. Retry this form; do not scan again.");
       setLastScannedRemaining(data.remaining_after ?? null);
       setResult({type:"success",message:`SESSION COMPLETE - ${lastScannedClientName}. Content saved; session balance verified.`});
       // The new number comes from the saved result, the old one from the scan before it.
@@ -1142,11 +1154,66 @@ export default function TrainerScanPage() {
       void prepareCelebrations().then(()=>playBadge({value:t("celebrate.sessionSaved"),label:left===null?lastScannedClientName:t("celebrate.sessionLeft",{name:lastScannedClientName,count:left}),roll:left!==null&&lastScannedRemaining!==null&&lastScannedRemaining!==left?{from:lastScannedRemaining,to:left}:null}));
       pendingScanRef.current=null;
       window.sessionStorage.removeItem(`fxa-session-draft:${trainerId}`);
-      setShowNoteBox(false);setSessionTopic("");setSessionContent("");setTrainerNote("");clearSessionPhoto();setLastScannedHistoryId(null);
+      closeRecord();
       if(isValidUuid(trainerId))await fetchTrainerStats(trainerId);
       if(selectedNoteClientId)await fetchClientLessonHistory(selectedNoteClientId);
-    } catch(error){setNoteMessage(`${getErrorMessage(error)} Your form is retained. Retry Save & Finish with the same details.`);}
+    } catch(error){
+      const hint=(error as DbError)?.hint;
+      if(pending.checkinId&&(hint==="record_late"||hint==="closed")){
+        // Too late, or no longer open: nothing was charged and there is nothing left to retry.
+        closeRecord();setLastScannedClientName("");setResult({type:"error",message:checkinError(error as DbError,t)});toScanTop();
+      }else setNoteMessage(pending.checkinId?`${getErrorMessage(error)} ${t("checkin.retryKept")}`:`${getErrorMessage(error)} Your form is retained. Retry Save & Finish with the same details.`);
+    }
     finally{saveLockRef.current=false;setSavingNote(false);}
+  }
+
+  function closeRecord(){
+    pendingScanRef.current=null;
+    window.sessionStorage.removeItem(`fxa-session-draft:${trainerId}`);
+    setShowNoteBox(false);setSessionTopic("");setSessionContent("");setTrainerNote("");clearSessionPhoto();setLastScannedHistoryId(null);setNoteMessage("");
+    setRecordDue(null);setCheckinTick((n)=>n+1);
+  }
+
+  // The next step replaces a long form: bring its start into view.
+  const toScanTop=()=>window.setTimeout(()=>document.getElementById("scan")?.scrollIntoView({block:"start"}),80);
+
+  /** Verified: opens the session record, with what was typed before or the workout recorded today. */
+  function openRecord(checkin:Checkin){
+    setWaiting(null);setActiveMobileTab("scan");setResult({type:"",message:""});setNoteMessage("");
+    pendingScanRef.current={qr:"",requestId:checkin.id,photoPath:null,bookingId:null,checkinId:checkin.id};
+    setLastScannedHistoryId(checkin.id);setLastScannedType("training");setLastScannedStatus("success");
+    setLastScannedClientId(checkin.client_id);setLastScannedClientName(checkin.client_name);setLastScannedRemaining(checkin.remaining);setLastScannedAt(checkin.verified_at);
+    setSessionTopic(checkin.draft?.topic||"");setSessionContent(checkin.draft?.content||"");setTrainerNote(checkin.draft?.note||"");
+    setRecordDue(checkin.record_due_at?{id:checkin.id,at:checkin.record_due_at}:null);setShowNoteBox(true);toScanTop();
+    if(!checkin.draft?.content)void todaysWorkoutRecord(checkin.client_id).then((prefill)=>{
+      if(!prefill||pendingScanRef.current?.checkinId!==checkin.id)return;
+      setSessionTopic((current)=>current||prefill.topic);setSessionContent((current)=>current||prefill.content);
+    });
+  }
+
+  async function showCheckin(id:string){
+    if(pendingScanRef.current)return;
+    const {data,error}=await reopenCheckin(id);
+    setCheckinTick((n)=>n+1);
+    if(error)return setResult({type:"error",message:checkinError(error,t)});
+    const checkin=data as Checkin;
+    setActiveMobileTab("scan");
+    if(checkin.status==="verified")openRecord(checkin);
+    else{setResult({type:"",message:""});setWaiting(checkin);toScanTop();}
+  }
+
+  async function finishLater(){
+    const id=pendingScanRef.current?.checkinId;
+    if(!id||savingNote)return;
+    setSavingNote(true);
+    const {data,error}=await supabase.rpc("save_checkin_draft",{p_id:id,p_topic:sessionTopic,p_content:sessionContent,p_note:trainerNote});
+    setSavingNote(false);
+    if(error&&(error as DbError).hint!=="record_late")return setNoteMessage(checkinError(error,t));
+    const name=lastScannedClientName;
+    closeRecord();setLastScannedClientName("");
+    setResult(error?{type:"error",message:checkinError(error,t)}:{type:"",message:""});
+    if(!error)setLaterMessage(t("checkin.savedForLater",{name,time:time(data as string)}));
+    toScanTop();
   }
 
   async function startScanner(
@@ -1185,6 +1252,8 @@ export default function TrainerScanPage() {
     setScanMode(nextMode);
     setActiveScanStatus(nextStatus);
     setResult({ type: "", message: "" });
+    setWaiting(null);
+    setLaterMessage("");
     setNoteMessage("");
     setShowNoteBox(false);
     setSessionTopic("");
@@ -1326,9 +1395,29 @@ export default function TrainerScanPage() {
   async function markSession(qrToken:string,sessionType:SessionType,sessionStatus:SessionStatus) {
     if(pendingScanRef.current)return;
     try {
+      if(qrToken.startsWith(CLIENT_CODE)){
+        if(sessionType==="training"){
+          if(sessionStatus!=="success")throw new Error(t("checkin.absentHint"));
+          const {data,error}=await startCheckin(qrToken,new URLSearchParams(window.location.search).get("bookingId"));
+          if(error)throw new Error(checkinError(error,t));
+          const checkin=data as Checkin;
+          setCheckinTick((n)=>n+1);
+          if(checkin.status==="verified")openRecord(checkin);else{setWaiting(checkin);toScanTop();}
+          return;
+        }
+        // Nutrition follow-ups keep their own flow, with the code it expects.
+        const {data,error}=await supabase.rpc("resolve_client_code",{p_token:qrToken});
+        if(error)throw new Error(checkinError(error,t));
+        qrToken=String(data);
+      }
       const {data,error}=await supabase.rpc("fxa_preview_session",{p_qr_token:qrToken.trim(),p_session_type:sessionType,p_session_status:sessionType==="nutrition_follow_up"?"success":sessionStatus});
       if(error)throw error;
       if(!isValidUuid(data?.client_id))throw new Error("Invalid scan response.");
+      if(sessionType==="training"&&sessionStatus==="success"){
+        // An old code of a client who now checks in with the app: say so before anything is typed.
+        const {data:required}=await supabase.rpc("checkin_required",{p_client_id:data.client_id});
+        if(required===true)throw new Error(t("checkin.err.needs_checkin"));
+      }
       const id=crypto.randomUUID();
       const bookingId=new URLSearchParams(window.location.search).get("bookingId");
       pendingScanRef.current={qr:qrToken.trim(),requestId:id,photoPath:null,bookingId};
@@ -1348,14 +1437,25 @@ export default function TrainerScanPage() {
     if(!trainerId || pendingScanRef.current)return;
     let alive=true;Promise.resolve().then(()=>{if(!alive)return;try{const raw=window.sessionStorage.getItem(`fxa-session-draft:${trainerId}`);if(!raw)return;const d=JSON.parse(raw);
       if(!isValidUuid(d.pending?.requestId)||!isValidUuid(d.clientId))return;
-      pendingScanRef.current=d.pending;setLastScannedHistoryId(d.pending.requestId);setLastScannedClientId(d.clientId);setLastScannedClientName(d.name);setLastScannedType(d.type);setLastScannedStatus(d.status);setSessionTopic(d.topic||"");setSessionContent(d.content||"");setTrainerNote(d.note||"");setLastScannedRemaining(d.remaining);setShowNoteBox(true);setActiveMobileTab("scan");
+      pendingScanRef.current=d.pending;setLastScannedHistoryId(d.pending.requestId);setLastScannedClientId(d.clientId);setLastScannedClientName(d.name);setLastScannedType(d.type);setLastScannedStatus(d.status);setSessionTopic(d.topic||"");setSessionContent(d.content||"");setTrainerNote(d.note||"");setLastScannedRemaining(d.remaining);setLastScannedAt(d.at||null);if(d.pending.checkinId&&d.due)setRecordDue({id:d.pending.checkinId,at:d.due});setShowNoteBox(true);setActiveMobileTab("scan");
     }catch{window.sessionStorage.removeItem(`fxa-session-draft:${trainerId}`);}});return()=>{alive=false;};
   },[trainerId]);
   useEffect(()=>{
     if(!trainerId||!pendingScanRef.current||!showNoteBox)return;
-    const draft={pending:pendingScanRef.current,clientId:lastScannedClientId,name:lastScannedClientName,type:lastScannedType,status:lastScannedStatus,topic:sessionTopic,content:sessionContent,note:trainerNote,remaining:lastScannedRemaining};
+    const draft={pending:pendingScanRef.current,clientId:lastScannedClientId,name:lastScannedClientName,type:lastScannedType,status:lastScannedStatus,topic:sessionTopic,content:sessionContent,note:trainerNote,remaining:lastScannedRemaining,at:lastScannedAt,due:recordDue?.at||null};
     try { window.sessionStorage.setItem(`fxa-session-draft:${trainerId}`,JSON.stringify(draft)); } catch { /* Restricted storage must not crash the scanner. */ }
-  },[trainerId,showNoteBox,lastScannedClientId,lastScannedClientName,lastScannedType,lastScannedStatus,sessionTopic,sessionContent,trainerNote,lastScannedRemaining]);
+  },[trainerId,showNoteBox,lastScannedClientId,lastScannedClientName,lastScannedType,lastScannedStatus,sessionTopic,sessionContent,trainerNote,lastScannedRemaining,lastScannedAt,recordDue]);
+  // Opened from the list of open check-ins on another screen.
+  const openFromLink=useRef(showCheckin);
+  useEffect(()=>{openFromLink.current=showCheckin;});
+  useEffect(()=>{
+    if(!trainerId)return;
+    const id=new URLSearchParams(window.location.search).get("checkin");
+    if(!id||!isValidUuid(id))return;
+    window.history.replaceState(null,"","/trainer/scan?tab=scan");
+    const timer=window.setTimeout(()=>void openFromLink.current(id),0);
+    return()=>window.clearTimeout(timer);
+  },[trainerId]);
 
 
   useEffect(() => {
@@ -1814,10 +1914,22 @@ export default function TrainerScanPage() {
 
         <section
           id="scan"
-          className={`${activeMobileTab === "scan" ? "block" : "hidden"} scroll-mt-4 pt-2 md:block md:border-t md:border-white/10 md:pt-10`}
+          className={`${activeMobileTab === "scan" ? "block" : "hidden"} scroll-mt-4 pt-12 md:block md:border-t md:border-white/10 md:pt-10`}
         >
           <div className="mx-auto max-w-2xl">
-            {!scannerStarted && !showNoteBox ? (
+            {result.type === "error" && !showNoteBox && !waiting && !scannerStarted ? <p role="alert" className={`mb-4 rounded-2xl border p-4 text-sm leading-6 ${getResultClass("error")}`}>{result.message}</p> : null}
+            {laterMessage && !showNoteBox && !waiting && !scannerStarted ? <p role="status" className="mb-4 rounded-2xl border border-yellow-400/40 bg-yellow-400/10 p-4 text-sm text-yellow-100">{laterMessage}</p> : null}
+            {trainerId && !scannerStarted && !showNoteBox ? <OpenCheckins userId={trainerId} refresh={checkinTick} hideId={waiting?.id} onOpen={showCheckin} /> : null}
+            {waiting && !scannerStarted ? (
+              <StaffCode
+                key={waiting.token}
+                checkin={waiting}
+                onVerified={() => void showCheckin(waiting.id)}
+                onClose={() => { setWaiting(null); setCheckinTick((n) => n + 1); }}
+                onCancel={() => void supabase.rpc("cancel_checkin", { p_id: waiting.id }).then(() => { setWaiting(null); setCheckinTick((n) => n + 1); })}
+              />
+            ) : null}
+            {!scannerStarted && !showNoteBox && !waiting ? (
               <div>
                 <div className="text-center">
                   <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl border border-yellow-400/15 bg-yellow-400/[0.05] text-5xl text-yellow-400">
@@ -1966,6 +2078,7 @@ export default function TrainerScanPage() {
                     <span className="text-xl">⌗</span>
                     {t("scan.start")}
                   </button>
+                  {selectedSessionStatus !== "success" ? <AbsencePicker onPick={(qr) => void markSession(qr, "training", selectedSessionStatus)} /> : null}
                 </div>
                 )}
               </div>
@@ -2028,7 +2141,7 @@ export default function TrainerScanPage() {
               </div>
             ) : null}
 
-            {!scannerStarted && result.message ? (
+            {!scannerStarted && result.message && result.type !== "error" ? (
               <div className="mt-7">
                 <div
                   className={`rounded-2xl border p-4 text-sm leading-6 ${getResultClass(
@@ -2130,8 +2243,16 @@ export default function TrainerScanPage() {
               </section>
             ) : null}
 
+            {!scannerStarted && !showNoteBox && !waiting && trainerId ? <SessionEvaluations refresh={checkinTick} /> : null}
+
             {showNoteBox ? (
               <section className="mt-6">
+                {recordDue ? (
+                  <div className="mb-5 rounded-2xl border border-white/15 bg-[#141414] p-4">
+                    <p className="text-lg font-semibold text-white">{lastScannedClientName}</p>
+                    <p className="mt-0.5 text-sm text-emerald-200">{t("checkin.done")}{lastScannedAt ? ` · ${time(lastScannedAt)}` : ""}</p>
+                  </div>
+                ) : null}
                 <div className="mb-3 flex items-center justify-between gap-3">
                   <div>
                     <p className="text-[11px] font-black uppercase tracking-[0.12em] text-yellow-400">
@@ -2252,6 +2373,12 @@ export default function TrainerScanPage() {
                 >
                   {savingNote ? "Saving..." : "Save & Finish"}
                 </button>
+                {recordDue ? (
+                  <>
+                    <button type="button" onClick={finishLater} disabled={savingNote} className="mt-3 min-h-14 w-full rounded-2xl border border-white/20 text-sm font-bold text-white disabled:opacity-40">{t("checkin.finishLater")}</button>
+                    <p className="mt-3 flex gap-2 text-sm leading-6 text-amber-200"><span aria-hidden="true">⚠</span>{t("checkin.warning", { time: time(recordDue.at), left: timeLeft(recordDue.at, t) })}</p>
+                  </>
+                ) : null}
               </section>
             ) : null}
 
