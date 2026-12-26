@@ -307,6 +307,7 @@ export default function WorkoutLogger({
                   <p className="font-semibold text-white">{recordedName(item, lang)}</p>
                   <p className="text-xs text-zinc-400">
                     {item.sets} × {item.reps}
+                    {item.rest_seconds ? ` · ${t("workout.restShort", { seconds: item.rest_seconds })}` : ""}
                     {item.target_kg !== null ? ` · ${item.target_kg} ${t("workout.kg")}` : ""}
                     {item.notes ? ` · ${item.notes}` : ""}
                   </p>

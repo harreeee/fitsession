@@ -28,6 +28,7 @@ export type TemplateItem = {
 export type Template = {
   id: string;
   title: string;
+  program: string | null;
   description: string | null;
   level: WorkoutLevel | null;
   is_active: boolean;
@@ -99,6 +100,14 @@ export const recordedName = (row: { exercise_name: string; exercise_name_en: str
 
 /** Someone else saved this workout after it was opened. */
 export const isWorkoutChanged = (error: { message?: string } | null | undefined) => /WORKOUT_CHANGED/.test(error?.message || "");
+
+/** Library workouts by program, in program order; workouts without one come last. */
+export function byProgram<T extends { title: string; program: string | null }>(templates: T[]) {
+  const groups = new Map<string | null, T[]>();
+  const order = (a: T, b: T) => (a.program === null ? 1 : 0) - (b.program === null ? 1 : 0) || (a.program || "").localeCompare(b.program || "") || a.title.localeCompare(b.title, "vi", { numeric: true });
+  for (const template of [...templates].sort(order)) groups.set(template.program, [...(groups.get(template.program) || []), template]);
+  return [...groups.entries()];
+}
 
 export const sortItems = <T extends { position: number }>(items: T[]) => [...items].sort((a, b) => a.position - b.position);
 

@@ -13,6 +13,7 @@ import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import { addDays, businessDate, torontoInstant } from "@/lib/businessTime";
 import { loadOpenDraftIds } from "@/lib/workoutDraft";
 import {
+  byProgram,
   isMissingWorkoutSchema,
   lastSetsByItem,
   loadClientWorkouts,
@@ -40,7 +41,7 @@ export default function StartSessionPage() {
   const [client, setClient] = useState<ClientRow | null>(null);
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
-  const [templates, setTemplates] = useState<{ id: string; title: string }[]>([]);
+  const [templates, setTemplates] = useState<{ id: string; title: string; program: string | null }[]>([]);
   const [templateId, setTemplateId] = useState("");
   const [workout, setWorkout] = useState<ClientWorkout | null>(null);
   const [error, setError] = useState("");
@@ -79,12 +80,12 @@ export default function StartSessionPage() {
         .gte("starts_at", torontoInstant(today)!)
         .lt("starts_at", torontoInstant(addDays(today, 1))!)
         .order("starts_at"),
-      supabase.from("workout_templates").select("id, title").eq("is_active", true).order("title"),
+      supabase.from("workout_templates").select("id, title, program").eq("is_active", true).order("title"),
     ]).then(([clientRes, bookingRes, templateRes]) => {
       if (templateRes.error && isMissingWorkoutSchema(templateRes.error)) setError(t("workout.migrationMissing"));
       setClients((clientRes.data || []) as ClientRow[]);
       setBooked((bookingRes.data || []) as { client_id: string; starts_at: string }[]);
-      setTemplates((templateRes.data || []) as { id: string; title: string }[]);
+      setTemplates((templateRes.data || []) as { id: string; title: string; program: string | null }[]);
       // Opened from another screen with ?client=<id>: skip to the workout step.
       const preset = new URLSearchParams(window.location.search).get("client");
       const found = ((clientRes.data || []) as ClientRow[]).find((c) => c.id === preset);
@@ -230,9 +231,10 @@ export default function StartSessionPage() {
               <p className="text-sm text-zinc-300">{t(workouts.length ? "session.otherTemplate" : "session.noWorkout")}</p>
               <select aria-label={t("workout.assignFrom")} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${input} mt-3`}>
                 <option value="">{t("workout.assignFrom")}…</option>
-                {templates.map((tpl) => (
-                  <option key={tpl.id} value={tpl.id}>{tpl.title}</option>
-                ))}
+                {byProgram(templates).map(([program, group]) => {
+                  const options = group.map((tpl) => <option key={tpl.id} value={tpl.id}>{tpl.title}</option>);
+                  return program ? <optgroup key={program} label={program}>{options}</optgroup> : options;
+                })}
               </select>
               <button type="button" onClick={assignAndStart} disabled={!templateId || busy} className="mt-3 min-h-12 w-full rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-40">
                 {t("session.assignAndStart")}
