@@ -1,6 +1,13 @@
 "use client";
 
-import FXABrandLogo from "@/components/FXABrandLogo";
+import NutritionTabs from "@/components/goals/NutritionTabs";
+import StaffBottomNav from "@/components/StaffBottomNav";
+import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
+import { isMissingGoalSchema } from "@/lib/goals";
+import { useI18n, type MessageKey } from "@/lib/i18n";
+import { matchesFilter, NUTRITION_FILTERS, nutritionOf, type GoalRow, type MealRow, type NutritionFilter } from "@/lib/nutritionOverview";
+import { fetchAllPages } from "@/lib/paginate";
+import { supabase } from "@/lib/supabaseClient";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -10,7 +17,6 @@ import {
   FOLLOW_OUTCOME_LABELS,
   FOLLOW_REASON_OPTIONS,
   FOLLOW_REQUIREMENT_LABELS,
-  PRIORITY_LABELS,
   WORKFLOW_STATUS_LABELS,
   type FollowRequirement,
   type NutritionFollowMethod,
@@ -104,7 +110,6 @@ type NutritionPayload = {
   nutritionSessions: NutritionSession[];
 };
 
-type ViewKey = "action" | "all" | "followed" | "no_follow";
 type FourRKey = "renew" | "refer" | "result" | "review";
 
 type FourRConfig = {
@@ -161,13 +166,6 @@ const FOUR_R: FourRConfig[] = [
   },
 ];
 
-function formatDate(value: string | null | undefined) {
-  if (!value) return "—";
-  const date = new Date(`${value.slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return "—";
-  return date.toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" });
-}
-
 function formatDateTime(value: string | null | undefined) {
   if (!value) return "—";
   const date = new Date(value);
@@ -200,31 +198,6 @@ function formatMonthLabel(month: string) {
   return date.toLocaleDateString("en-CA", { month: "long", year: "numeric", timeZone: "America/Toronto" });
 }
 
-function isOverdue(value: string | null | undefined, status: NutritionWorkflowStatus) {
-  if (!value || status === "followed") return false;
-  const due = new Date(`${value.slice(0, 10)}T00:00:00`).getTime();
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  return Number.isFinite(due) && due < today.getTime();
-}
-
-function requirementClass(value: FollowRequirement) {
-  if (value === "need_follow") return "border-rose-400/30 bg-rose-400/10 text-rose-300";
-  if (value === "no_follow") return "border-emerald-400/30 bg-emerald-400/10 text-emerald-300";
-  if (value === "monitor") return "border-amber-400/30 bg-amber-400/10 text-amber-300";
-  if (value === "paused") return "border-zinc-400/25 bg-zinc-400/10 text-zinc-300";
-  return "border-sky-400/30 bg-sky-400/10 text-sky-300";
-}
-
-function statusClass(value: NutritionWorkflowStatus) {
-  if (value === "followed") return "text-emerald-300";
-  if (value === "escalate") return "text-rose-300";
-  if (value === "in_progress") return "text-sky-300";
-  if (value === "waiting_client" || value === "waiting_pt") return "text-violet-300";
-  if (value === "follow_again") return "text-orange-300";
-  return "text-zinc-300";
-}
-
 function fourRFlags(logs: FollowLog[], month: string) {
   const current = logs.filter((log) => torontoMonth(log.follow_date) === month);
   return {
@@ -237,15 +210,17 @@ function fourRFlags(logs: FollowLog[], month: string) {
 
 export default function NutritionPage() {
   const router = useRouter();
+  const { t, date } = useI18n();
   const [data, setData] = useState<NutritionPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
-  const [view, setView] = useState<ViewKey>("action");
-  const [coachFilter, setCoachFilter] = useState("all");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [requirementFilter, setRequirementFilter] = useState("all");
-  const [priorityFilter, setPriorityFilter] = useState("all");
+  const [filter, setFilter] = useState<NutritionFilter>("all");
+  // "" = everyone; a nutrition coach starts with their own clients.
+  const [coachFilter, setCoachFilter] = useState<string | null>(null);
+  const [goals, setGoals] = useState<GoalRow[] | null>(null);
+  const [meals, setMeals] = useState<MealRow[] | null>(null);
+  const [partial, setPartial] = useState("");
   const [reportMonth, setReportMonth] = useState(torontoMonth(new Date()));
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [showFollowForm, setShowFollowForm] = useState(false);
@@ -268,8 +243,25 @@ export default function NutritionPage() {
   }
 
   useEffect(() => {
-    void load();
+    void Promise.resolve().then(load);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Goals and meals come straight from the client's own nutrition records.
+  useEffect(() => {
+    async function loadRecords() {
+      const since = new Date(Date.now() - 30 * 86400000).toISOString();
+      const goalRes = await supabase.from("client_nutrition_goals").select("client_id, kcal, starts_on, ended_on").order("starts_on", { ascending: false }).limit(1000);
+      if (goalRes.error) setPartial(isMissingGoalSchema(goalRes.error) ? t("nut.partial") : goalRes.error.message);
+      else setGoals((goalRes.data || []) as GoalRow[]);
+      try {
+        setMeals(await fetchAllPages<MealRow>((from, to) => supabase.from("meals").select("id, client_id, eaten_at, review_status").gte("eaten_at", since).order("eaten_at", { ascending: false }).order("id").range(from, to)));
+      } catch (failure) {
+        setPartial(t("nut.partialMeals", { message: failure instanceof Error ? failure.message : String(failure) }));
+      }
+    }
+    void loadRecords();
+  }, [t]);
 
   const profilesById = useMemo(() => {
     const map = new Map<string, ProfileRow>();
@@ -322,92 +314,38 @@ export default function NutritionPage() {
     return Array.from(months).filter(Boolean).sort((a, b) => b.localeCompare(a));
   }, [data]);
 
-  const rows = useMemo(() => {
+  const coachChoice = coachFilter ?? (data?.viewer.role === "nutrition_coach" ? data.viewer.id : "");
+  const people = useMemo(() => {
     if (!data) return [];
-    const q = search.trim().toLowerCase();
-    const effectiveCoachFilter = coachFilter === "mine" ? data.viewer.id : coachFilter;
-
-    return data.clients
-      .map((client) => {
-        const saved = statusesByClient.get(client.id);
-        const logs = logsByClient.get(client.id) || [];
-        const sessions = sessionsByClient.get(client.id) || [];
-        const monthLogs = logs.filter((log) => torontoMonth(log.follow_date) === reportMonth);
-        const monthSessions = sessions.filter((session) => session.created_at && torontoMonth(session.created_at) === reportMonth);
-        const requirement = saved?.follow_requirement || "unreviewed";
-        const workflowStatus = saved?.workflow_status || "not_started";
-        const priority = saved?.priority || null;
-        const coachId = saved?.nutrition_coach_id || client.assigned_nutrition_coach_id || null;
-        const coach = coachId ? profilesById.get(coachId) : null;
-        const trainer = client.assigned_trainer_id ? profilesById.get(client.assigned_trainer_id) : null;
-        return {
-          client,
-          saved,
-          logs,
-          sessions,
-          monthLogs,
-          monthSessions,
-          requirement,
-          workflowStatus,
-          priority,
-          coachId,
-          coachName: coach?.full_name || coach?.email || "Chưa phân công",
-          trainerName: trainer?.full_name || trainer?.email || "—",
-          latestLog: monthLogs[0] || null,
-          latestScan: monthSessions[0] || null,
-          overdue: isOverdue(saved?.next_follow_at, workflowStatus),
-          fourR: fourRFlags(logs, reportMonth),
-        };
-      })
-      .filter((row) => {
-        if (q) {
-          const text = `${row.client.client_code || ""} ${row.client.full_name} ${row.coachName} ${row.trainerName}`.toLowerCase();
-          if (!text.includes(q)) return false;
-        }
-        if (effectiveCoachFilter !== "all" && (row.coachId || "unassigned") !== effectiveCoachFilter) return false;
-        if (statusFilter !== "all" && row.workflowStatus !== statusFilter) return false;
-        if (requirementFilter !== "all" && row.requirement !== requirementFilter) return false;
-        if (priorityFilter !== "all" && (row.priority || "none") !== priorityFilter) return false;
-        if (view === "action") return row.requirement === "need_follow" && row.workflowStatus !== "followed";
-        if (view === "followed") return row.workflowStatus === "followed";
-        if (view === "no_follow") return row.requirement === "no_follow";
-        return true;
-      })
-      .sort((a, b) => {
-        if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
-        const rank = { p1: 0, p2: 1, p3: 2, none: 3 } as const;
-        const aRank = rank[(a.priority || "none") as keyof typeof rank];
-        const bRank = rank[(b.priority || "none") as keyof typeof rank];
-        if (aRank !== bRank) return aRank - bRank;
-        return a.client.full_name.localeCompare(b.client.full_name);
-      });
-  }, [data, search, coachFilter, statusFilter, requirementFilter, priorityFilter, view, reportMonth, statusesByClient, logsByClient, sessionsByClient, profilesById]);
-
-  const summary = useMemo(() => {
-    if (!data) return { need: 0, overdue: 0, progress: 0, waiting: 0, followed: 0, unreviewed: 0 };
-    return data.clients.reduce(
-      (acc, client) => {
-        const status = statusesByClient.get(client.id);
-        const requirement = status?.follow_requirement || "unreviewed";
-        const workflow = status?.workflow_status || "not_started";
-        if (requirement === "need_follow") acc.need += 1;
-        if (requirement === "unreviewed") acc.unreviewed += 1;
-        if (workflow === "in_progress") acc.progress += 1;
-        if (workflow === "waiting_client" || workflow === "waiting_pt") acc.waiting += 1;
-        if (workflow === "followed") acc.followed += 1;
-        if (requirement === "need_follow" && isOverdue(status?.next_follow_at, workflow)) acc.overdue += 1;
-        return acc;
-      },
-      { need: 0, overdue: 0, progress: 0, waiting: 0, followed: 0, unreviewed: 0 },
-    );
-  }, [data, statusesByClient]);
+    return data.clients.map((client) => {
+      const saved = statusesByClient.get(client.id);
+      // The client's own assignment decides who works with them; the follow-up record can be older.
+      const coachId = client.assigned_nutrition_coach_id;
+      const lastLog = logsByClient.get(client.id)?.[0]?.follow_date || null;
+      const lastScan = sessionsByClient.get(client.id)?.[0]?.created_at || null;
+      return {
+        client,
+        saved,
+        coachId,
+        coachName: coachId ? profilesById.get(coachId)?.full_name || "—" : null,
+        oldCoach: !coachId && saved?.nutrition_coach_id ? profilesById.get(saved.nutrition_coach_id)?.full_name || null : null,
+        lastFollow: [lastLog, lastScan].filter((v): v is string => Boolean(v)).sort((a, b) => Date.parse(b) - Date.parse(a))[0] || null,
+        ...nutritionOf(client.id, coachId, saved, goals, meals),
+      };
+    });
+  }, [data, statusesByClient, logsByClient, sessionsByClient, profilesById, goals, meals]);
+  const scoped = people.filter((row) => !coachChoice || row.coachId === coachChoice || (coachChoice === "unassigned" && !row.coachId));
+  const query = search.trim().toLowerCase();
+  const rows = scoped
+    .filter((row) => matchesFilter(row, filter) && (!query || `${row.client.client_code || ""} ${row.client.full_name}`.toLowerCase().includes(query)))
+    .sort((a, b) => b.waiting - a.waiting || Number(b.followDue) - Number(a.followDue) || a.client.full_name.localeCompare(b.client.full_name));
 
   const fourRMetrics = useMemo(() => {
     if (!data) return { renew: 0, refer: 0, result: 0, review: 0, reports: 0, clients: 0, scans: 0, label: "Nutrition Team" };
     let scoped = data.logs.filter((log) => torontoMonth(log.follow_date) === reportMonth);
     let scans = data.nutritionSessions.filter((session) => session.created_at && torontoMonth(session.created_at) === reportMonth);
     let label = "Nutrition Team";
-    const effectiveCoachFilter = coachFilter === "mine" ? data.viewer.id : coachFilter;
+    const effectiveCoachFilter = coachChoice || "all";
 
     if (effectiveCoachFilter === "unassigned") {
       scoped = [];
@@ -437,7 +375,7 @@ export default function NutritionPage() {
       scans: scans.length,
       label,
     };
-  }, [data, reportMonth, coachFilter, profilesById]);
+  }, [data, reportMonth, coachChoice, profilesById]);
 
   const selected = data?.clients.find((client) => client.id === selectedClientId) || null;
   const selectedStatus = selected ? statusesByClient.get(selected.id) : undefined;
@@ -446,7 +384,7 @@ export default function NutritionPage() {
   const selectedLogs = selectedAllLogs.filter((log) => torontoMonth(log.follow_date) === reportMonth);
   const selectedSessions = selectedAllSessions.filter((session) => session.created_at && torontoMonth(session.created_at) === reportMonth);
   const selectedCoachId = selected
-    ? selectedStatus?.nutrition_coach_id || selected.assigned_nutrition_coach_id || ""
+    ? selected.assigned_nutrition_coach_id || ""
     : "";
   const selectedFourR = fourRFlags(selectedAllLogs, reportMonth);
 
@@ -526,137 +464,84 @@ export default function NutritionPage() {
     }
   }
 
-  function resetFilters() {
-    setSearch("");
-    setView("all");
-    setCoachFilter("all");
-    setStatusFilter("all");
-    setRequirementFilter("all");
-    setPriorityFilter("all");
-  }
-
+  const adminSide = data?.viewer.role === "admin" || data?.viewer.role === "manager";
+  const small = "inline-flex min-h-11 items-center rounded-xl border border-white/20 px-3 text-sm font-semibold hover:border-yellow-400";
   return (
-    <main className="min-h-screen bg-[#080808] text-white">
-      <div className="mx-auto max-w-[1500px] p-4 md:p-6">
-        <header className="mb-5 flex flex-col gap-4 rounded-3xl border border-yellow-400/20 bg-[radial-gradient(circle_at_top_left,_rgba(252,180,38,0.11),_transparent_32%),#0e0e0e] p-5 md:flex-row md:items-end md:justify-between">
-          <div>
-            <FXABrandLogo className="mb-4 h-7" />
-            <h1 className="mt-1 text-3xl font-black md:text-5xl">Nutrition Management</h1>
-            <p className="mt-2 max-w-2xl text-sm text-zinc-400">Follow workflow, nutrition scan history và 4R trong cùng một nơi.</p>
-            {data ? <p className="mt-3 text-xs text-zinc-500">{data.viewer.fullName} · {data.viewer.role}</p> : null}
-          </div>
-          <div className="flex gap-2">
-            <Link href="/staff" className="rounded-xl border border-white/10 px-4 py-2 text-xs font-bold text-zinc-300">Staff Tools</Link>
-            {(data?.viewer.role === "admin" || data?.viewer.role === "manager") ? <Link href="/admin" className="rounded-xl bg-yellow-400 px-4 py-2 text-xs font-black text-black">Admin</Link> : null}
-          </div>
-        </header>
+    <main className="min-h-screen bg-black text-white">
+      <div className="mx-auto max-w-5xl px-3 pb-28 pt-5 md:p-6">
+        <Link href={adminSide ? "/admin" : "/staff"} className="mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300">← {adminSide ? "Admin" : t("nav.staffTools")}</Link>
+        <PageTitle title={t("nut.title")} subtitle={t("nut.subtitle")} />
+        {data ? <NutritionTabs active="clients" role={data.viewer.role} /> : null}
+        {error ? <p role="alert" className="mb-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
+        {partial ? <p role="status" className="mb-4 rounded-2xl border border-amber-300/30 bg-amber-300/10 p-3 text-sm text-amber-100">{partial}</p> : null}
 
-        {error ? <div className="mb-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</div> : null}
-
-        <section className="mb-5 rounded-3xl border border-white/[0.08] bg-white/[0.035] p-4 md:p-5">
-          <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-yellow-400">Nutrition Report Month</p>
-              <h2 className="mt-1 text-2xl font-black">{formatMonthLabel(reportMonth)}</h2>
-              <p className="mt-1 text-xs text-zinc-500">Đổi tháng để xem report, scan và 4R đúng theo kỳ báo cáo.</p>
+        {!data ? (loading ? <PageSkeleton /> : null) : (
+          <>
+            <div className="grid gap-2 sm:grid-cols-[1fr_260px]">
+              <input type="search" aria-label={t("nut.search")} placeholder={t("nut.search")} value={search} onChange={(e) => setSearch(e.target.value)} className="min-h-12 rounded-xl border border-white/15 bg-black px-3 text-base outline-none focus:border-yellow-400" />
+              <select aria-label={t("nut.coach")} value={coachChoice} onChange={(e) => setCoachFilter(e.target.value)} className="min-h-12 rounded-xl border border-white/15 bg-black px-3 text-base outline-none focus:border-yellow-400">
+                <option value="">{t("nut.allCoaches")}</option>
+                {data.viewer.role === "nutrition_coach" ? <option value={data.viewer.id}>{t("nut.mine")}</option> : null}
+                {nutritionCoaches.filter((coach) => coach.id !== data.viewer.id).map((coach) => <option key={coach.id} value={coach.id}>{coach.full_name || coach.email}</option>)}
+                <option value="unassigned">{t("nut.noCoach")}</option>
+              </select>
             </div>
-            <select value={reportMonth} onChange={(e) => setReportMonth(e.target.value)} className="min-w-[210px] rounded-xl border border-yellow-400/25 bg-black px-4 py-3 text-sm font-black text-yellow-300 outline-none focus:border-yellow-400">
-              {availableMonths.map((month) => <option key={month} value={month}>{formatMonthLabel(month)}</option>)}
-            </select>
-          </div>
-        </section>
-
-        <section className="mb-5 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-          {[
-            ["Cần Follow", summary.need, "text-rose-300"],
-            ["Overdue", summary.overdue, "text-orange-300"],
-            ["Đang xử lý", summary.progress, "text-sky-300"],
-            ["Đang chờ", summary.waiting, "text-violet-300"],
-            ["Đã Follow", summary.followed, "text-emerald-300"],
-            ["Chưa phân loại", summary.unreviewed, "text-yellow-300"],
-          ].map(([label, value, color]) => (
-            <div key={String(label)} className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-4">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">{label}</p>
-              <p className={`mt-1 text-3xl font-black ${color}`}>{value}</p>
+            <div role="group" aria-label={t("nut.work")} className="-mx-3 mt-3 flex gap-2 overflow-x-auto px-3 pb-1">
+              {NUTRITION_FILTERS.map((key) => (
+                <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)} className={`min-h-11 shrink-0 rounded-full px-4 text-sm font-semibold ${filter === key ? "bg-white text-black" : "border border-white/20 text-zinc-200"}`}>
+                  {t(`nut.${key}` as MessageKey)} <span className="tabular-nums opacity-70">{scoped.filter((row) => matchesFilter(row, key)).length}</span>
+                </button>
+              ))}
             </div>
-          ))}
-        </section>
 
-        <section className="mb-5 rounded-3xl border border-yellow-400/20 bg-yellow-400/[0.045] p-4 md:p-5">
-          <div className="mb-4 flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.28em] text-yellow-400">Monthly KPI</p>
-              <h2 className="mt-1 text-2xl font-black">4R · {formatMonthLabel(reportMonth)}</h2>
-              <p className="mt-1 text-xs text-zinc-400">{fourRMetrics.label} · tính theo khách unique</p>
-            </div>
-            <div className="text-xs text-zinc-500 md:text-right"><p>{fourRMetrics.reports} follow reports · {fourRMetrics.scans} scans</p><p>{fourRMetrics.clients} khách có ít nhất 1R</p></div>
-          </div>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {FOUR_R.map((item) => (
-              <div key={item.key} className="rounded-2xl border border-white/[0.08] bg-black/35 p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div><p className={`text-sm font-black ${item.color}`}>{item.label}</p><p className="mt-1 text-[11px] leading-4 text-zinc-500">{item.help}</p></div>
-                  <p className="text-4xl font-black">{fourRMetrics[item.key]}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-          <p className="mt-3 text-[11px] text-zinc-500">Mỗi 4R được tick phải có nội dung cụ thể. Có thể mở Follow Report History để sửa lại 4R sau.</p>
-        </section>
+            {rows.length ? (
+              <ul className="mt-4 divide-y divide-white/10 rounded-3xl border border-white/10 bg-[#121212] px-4">
+                {rows.map((row) => (
+                  <li key={row.client.id} className="py-4 md:grid md:grid-cols-[1.3fr_2fr] md:gap-4">
+                    <div>
+                      <h2 className="text-base font-semibold">{row.client.full_name}</h2>
+                      {data.permissions.canManageAssignments && !row.coachId ? (
+                        <label className="mt-1 block text-sm text-amber-200">{row.oldCoach ? t("nut.oldCoach", { name: row.oldCoach }) : t("nut.noCoach")}
+                          <select value="" disabled={saving} onChange={(e) => e.target.value && void patchClient(row.client.id, { nutritionCoachId: e.target.value })} className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-black px-3 text-base text-white">
+                            <option value="">{t("nut.coach")}…</option>
+                            {nutritionCoaches.map((coach) => <option key={coach.id} value={coach.id}>{coach.full_name || coach.email}</option>)}
+                          </select>
+                        </label>
+                      ) : <p className={`text-sm ${row.coachName ? "text-zinc-400" : "text-amber-200"}`}>{row.coachName || t("nut.noCoach")}</p>}
+                    </div>
+                    <div>
+                      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4 md:mt-0">
+                        <div><dt className="text-zinc-400">{t("nut.goal")}</dt><dd className="font-semibold">{row.kcal !== null ? t("nut.perDay", { kcal: row.kcal.toLocaleString() }) : goals ? t("nut.never") : "–"}</dd></div>
+                        <div><dt className="text-zinc-400">{t("nut.logged")}</dt><dd className="font-semibold">{meals ? row.week : "–"}{row.waiting ? <span className="text-yellow-300"> · {t("nut.waiting", { count: row.waiting })}</span> : null}</dd></div>
+                        <div><dt className="text-zinc-400">{t("nut.lastFollow")}</dt><dd className="font-semibold">{row.lastFollow ? date(row.lastFollow, { day: "numeric", month: "short" }) : t("nut.never")}</dd></div>
+                        <div><dt className="text-zinc-400">{t("nut.nextFollow")}</dt><dd className={`font-semibold ${row.followDue ? "text-rose-300" : ""}`}>{row.saved?.next_follow_at ? date(row.saved.next_follow_at.slice(0, 10), { day: "numeric", month: "short" }) : "–"}</dd></div>
+                      </dl>
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Link href={`/coaching/meals?client=${row.client.id}`} className={small}>{t("nut.openMeals")}</Link>
+                        <Link href={`/coaching/clients/${row.client.id}/goals`} className={small}>{t("nut.goals")}</Link>
+                        <Link href={`/coaching/clients/${row.client.id}/progress`} className={small}>{t("nut.progress")}</Link>
+                        <button type="button" onClick={() => { setSelectedClientId(row.client.id); setShowFollowForm(false); setEditing4RLogId(null); }} className={small}>{t("nut.followPanel")}</button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mt-4 rounded-3xl border border-white/10 p-8 text-center text-sm text-zinc-300">{t("nut.none")}</p>}
 
-        <section className="mb-4 rounded-3xl border border-white/[0.08] bg-white/[0.035] p-4">
-          <div className="mb-4 flex flex-wrap gap-2">
-            {([[
-              "action", "Đang cần Follow"], ["all", "Tất cả khách"], ["followed", "Đã Follow"], ["no_follow", "Không cần Follow"]] as const).map(([key, label]) => (
-              <button key={key} onClick={() => setView(key)} className={`rounded-xl px-3 py-2 text-xs font-bold ${view === key ? "bg-yellow-400 text-black" : "border border-white/10 bg-black/30 text-zinc-400"}`}>{label}</button>
-            ))}
-          </div>
-          <div className="grid gap-2 md:grid-cols-2 xl:grid-cols-6">
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm tên / mã khách..." className="rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm outline-none focus:border-yellow-400" />
-            <select value={requirementFilter} onChange={(e) => setRequirementFilter(e.target.value)} className="rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm"><option value="all">Need Follow: Tất cả</option>{Object.entries(FOLLOW_REQUIREMENT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-            <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm"><option value="all">Workflow: Tất cả</option>{Object.entries(WORKFLOW_STATUS_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select>
-            <select value={coachFilter} onChange={(e) => setCoachFilter(e.target.value)} className="rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm">
-              <option value="all">Nutrition Coach: Tất cả</option>
-              {data?.viewer.role === "nutrition_coach" ? <option value="mine">★ Khách của tôi</option> : null}
-              <option value="unassigned">Chưa phân công</option>
-              {nutritionCoaches.map((coach) => <option key={coach.id} value={coach.id}>{coach.full_name || coach.email}</option>)}
-            </select>
-            <select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)} className="rounded-xl border border-white/10 bg-black/50 px-3 py-2.5 text-sm"><option value="all">Priority: Tất cả</option><option value="p1">P1</option><option value="p2">P2</option><option value="p3">P3</option><option value="none">No priority</option></select>
-            <button type="button" onClick={resetFilters} className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 text-xs font-bold text-zinc-400 hover:border-yellow-400/30 hover:text-yellow-300">Reset Filters</button>
-          </div>
-        </section>
-
-        {loading ? <div className="rounded-3xl border border-white/10 p-10 text-center text-yellow-300">Loading Nutrition...</div> : (
-          <section className="overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0d0d0d]">
-            <div className="border-b border-white/[0.07] px-4 py-3 text-xs text-zinc-500">Showing {rows.length} clients · Report month: {formatMonthLabel(reportMonth)} · Overdue + Priority được đưa lên đầu</div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[1340px] text-left text-sm">
-                <thead className="bg-yellow-400 text-black"><tr><th className="px-4 py-3">Khách hàng</th><th className="px-3 py-3">Need Follow</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Priority</th><th className="px-3 py-3">Nutrition Coach</th><th className="px-3 py-3">4R tháng</th><th className="px-3 py-3">Reports tháng</th><th className="px-3 py-3">Scans tháng</th><th className="px-3 py-3">Last Report</th><th className="px-3 py-3">Next Follow</th><th className="px-3 py-3">PT</th><th className="px-4 py-3 text-right">Action</th></tr></thead>
-                <tbody>
-                  {rows.map((row) => {
-                    const achieved = FOUR_R.filter((item) => row.fourR[item.key]);
-                    return <tr key={row.client.id} className={`border-b border-white/[0.06] hover:bg-white/[0.04] ${row.overdue ? "bg-rose-500/[0.045]" : ""}`}>
-                      <td className="px-4 py-3"><p className="font-bold">{row.client.full_name}</p><p className="text-xs text-zinc-600">{row.client.client_code || "—"}</p></td>
-                      <td className="px-3 py-3"><span className={`rounded-full border px-2 py-1 text-[11px] font-bold ${requirementClass(row.requirement)}`}>{FOLLOW_REQUIREMENT_LABELS[row.requirement]}</span></td>
-                      <td className={`px-3 py-3 font-semibold ${statusClass(row.workflowStatus)}`}>{WORKFLOW_STATUS_LABELS[row.workflowStatus]}</td>
-                      <td className="px-3 py-3 font-black">{row.priority ? PRIORITY_LABELS[row.priority] : "—"}</td>
-                      <td className="px-3 py-3">{row.coachName}</td>
-                      <td className="px-3 py-3">{achieved.length ? <div className="flex flex-wrap gap-1">{achieved.map((item) => <span key={item.key} className="rounded-md border border-white/10 bg-white/[0.05] px-1.5 py-0.5 text-[10px] font-bold">{item.label}</span>)}</div> : <span className="text-zinc-700">—</span>}</td>
-                      <td className="px-3 py-3"><p className="text-lg font-black text-yellow-300">{row.monthLogs.length}</p></td>
-                      <td className="px-3 py-3"><p className="text-lg font-black text-cyan-300">{row.monthSessions.length}</p><p className="text-[10px] text-zinc-600">{row.latestScan ? formatDateTime(row.latestScan.created_at) : "No scan"}</p></td>
-                      <td className="px-3 py-3">{row.latestLog ? formatDateTime(row.latestLog.follow_date) : "—"}</td>
-                      <td className={`px-3 py-3 ${row.overdue ? "font-black text-rose-300" : ""}`}>{row.overdue ? "⚠ " : ""}{formatDate(row.saved?.next_follow_at)}</td>
-                      <td className="px-3 py-3 text-zinc-400">{row.trainerName}</td>
-                      <td className="px-4 py-3 text-right"><button onClick={() => { setSelectedClientId(row.client.id); setShowFollowForm(false); setEditing4RLogId(null); }} className="rounded-xl bg-yellow-400 px-3 py-2 text-xs font-black text-black">Open</button></td>
-                    </tr>;
-                  })}
-                </tbody>
-              </table>
-            </div>
-            {!rows.length ? <p className="p-8 text-center text-sm text-zinc-500">Không có khách phù hợp với bộ lọc hiện tại.</p> : null}
-          </section>
+            <details className="mt-6 rounded-3xl border border-white/10 bg-[#121212] p-4">
+              <summary className="flex min-h-11 cursor-pointer items-center text-base font-semibold">{t("nut.monthly")}</summary>
+              <select aria-label={t("report.month")} value={reportMonth} onChange={(e) => setReportMonth(e.target.value)} className="mt-2 min-h-11 rounded-xl border border-white/15 bg-black px-3 text-base">
+                {availableMonths.map((month) => <option key={month} value={month}>{date(`${month}-15`, { month: "long", year: "numeric" })}</option>)}
+              </select>
+              <p className="mt-2 text-sm text-zinc-400">{fourRMetrics.label} · {fourRMetrics.reports} follow reports · {fourRMetrics.scans} scans</p>
+              <dl className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+                {FOUR_R.map((item) => <div key={item.key} className="flex flex-col-reverse"><dt className="text-sm text-zinc-300">{item.label}</dt><dd className="text-2xl font-semibold tabular-nums">{fourRMetrics[item.key]}</dd></div>)}
+              </dl>
+            </details>
+          </>
         )}
       </div>
+      {data?.viewer.role === "nutrition_coach" ? <StaffBottomNav /> : null}
 
       {selected ? <div className="fixed inset-0 z-50 flex justify-end bg-black/70" onMouseDown={() => setSelectedClientId(null)}>
         <aside className="h-full w-full max-w-3xl overflow-y-auto border-l border-yellow-400/20 bg-[#0b0b0b] p-5 shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>

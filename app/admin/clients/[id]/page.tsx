@@ -994,7 +994,7 @@ function AdminClientDetailPageContent() {
 
       if (!canAccessAdminClientPage) {
         if (role === "marketing_manager") {
-          router.push("/admin/marketing");
+          router.push("/admin/leads");
           return;
         }
 

@@ -2,28 +2,33 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import StaffLibraryTabs from "@/components/library/StaffLibraryTabs";
 import TrainerNav from "@/components/TrainerNav";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { fetchMyClients } from "@/lib/staffNames";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
-import { byProgram, isMissingWorkoutSchema, isWorkoutChanged, libraryName, sortItems, type Exercise, type Template, type TemplateItem, type WorkoutLevel } from "@/lib/workouts";
+import ProgramForm from "@/components/library/ProgramForm";
+import TemplateCard from "@/components/library/TemplateCard";
+import { byProgram, inLanguage, isMissingWorkoutSchema, isWorkoutChanged, libraryName, sortItems, type Exercise, type Program, type Template, type TemplateItem, type WorkoutLevel } from "@/lib/workouts";
 
-type Draft = { id: string | null; updatedAt: string | null; title: string; description: string; level: WorkoutLevel | ""; items: TemplateItem[] };
+type Draft = { id: string | null; updatedAt: string | null; title: string; titleEn: string; program: string; goal: string; goalEn: string; minutes: string; description: string; level: WorkoutLevel | ""; items: TemplateItem[] };
 
 const LEVELS: WorkoutLevel[] = ["beginner", "intermediate", "advanced"];
-const emptyDraft = (): Draft => ({ id: null, updatedAt: null, title: "", description: "", level: "", items: [] });
+const emptyDraft = (): Draft => ({ id: null, updatedAt: null, title: "", titleEn: "", program: "", goal: "", goalEn: "", minutes: "", description: "", level: "", items: [] });
 const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
 
 export default function WorkoutLibraryPage() {
   const access = useCoachingAccess();
   const { t, lang } = useI18n();
-  const router = useRouter();
   const [clients, setClients] = useState<{ id: string; full_name: string }[]>([]);
   const [view, setView] = useState<"templates" | "exercises">("templates");
   const [templates, setTemplates] = useState<Template[]>([]);
+  const [programs, setPrograms] = useState<Program[]>([]);
+  // null = the list of programs; "" = workouts without one.
+  const [openProgram, setOpenProgram] = useState<string | null>(null);
+  const [editingProgram, setEditingProgram] = useState(false);
+  const [assignedTo, setAssignedTo] = useState<{ id: string; name: string; title: string } | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -33,12 +38,15 @@ export default function WorkoutLibraryPage() {
   const [newExercise, setNewExercise] = useState({ id: null as string | null, name: "", name_en: "", category: "", equipment: "", video_url: "" });
 
   const load = useCallback(async () => {
-    const [templateRes, exerciseRes, clientRes] = await Promise.all([
-      supabase.from("workout_templates").select("id, title, program, description, level, is_active, updated_at, workout_template_items(id, position, exercise_id, sets, reps, rest_seconds, notes)").eq("is_active", true).order("title"),
+    const [templateRes, exerciseRes, clientRes, programRes] = await Promise.all([
+      supabase.from("workout_templates").select("*, workout_template_items(id, position, exercise_id, sets, reps, rest_seconds, notes)").eq("is_active", true).order("title"),
       supabase.from("workout_exercises").select("id, name, name_en, category, equipment, video_url, is_active").order("name"),
       fetchMyClients(),
+      supabase.from("workout_programs").select("name, title, title_en, goal, goal_en, how_to, how_to_en, position").order("position").order("name"),
     ]);
     setClients(clientRes.data.filter((client) => client.relation === "assigned"));
+    // Missing before migration 20261228110000: programs then show only their code.
+    setPrograms((programRes.data || []) as Program[]);
     const failure = templateRes.error || exerciseRes.error;
     if (failure) {
       setError(isMissingWorkoutSchema(failure) ? t("workout.migrationMissing") : failure.message);
@@ -53,9 +61,12 @@ export default function WorkoutLibraryPage() {
     void Promise.resolve().then(load);
   }, [access.ready, load]);
 
-  const exerciseName = useMemo(() => new Map(exercises.map((e) => [e.id, libraryName(e, lang)])), [exercises, lang]);
+  const exerciseById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
   const query = search.trim().toLowerCase();
-  const shownTemplates = templates.filter((tpl) => !query || `${tpl.program || ""} ${tpl.title}`.toLowerCase().includes(query));
+  const shownTemplates = templates.filter((tpl) => !query || `${tpl.program || ""} ${tpl.title} ${tpl.title_en || ""} ${tpl.goal || ""} ${tpl.goal_en || ""} ${tpl.workout_template_items.map((i) => { const e = exerciseById.get(i.exercise_id); return e ? `${e.name} ${e.name_en || ""}` : ""; }).join(" ")}`.toLowerCase().includes(query));
+  const order = (name: string | null) => (name === null ? 1e6 : programs.find((p) => p.name === name)?.position ?? 1e5);
+  const groups = byProgram(shownTemplates).sort((a, b) => order(a[0]) - order(b[0]));
+  const program = programs.find((p) => p.name === openProgram);
   const shownExercises = exercises.filter((e) => !query || `${e.name} ${e.name_en || ""} ${e.category || ""}`.toLowerCase().includes(query));
 
   function editTemplate(template: Template) {
@@ -64,6 +75,11 @@ export default function WorkoutLibraryPage() {
       id: template.id,
       updatedAt: template.updated_at,
       title: template.title,
+      titleEn: template.title_en || "",
+      program: template.program || "",
+      goal: template.goal || "",
+      goalEn: template.goal_en || "",
+      minutes: template.minutes ? String(template.minutes) : "",
       description: template.description || "",
       level: template.level || "",
       items: sortItems(template.workout_template_items).map(({ exercise_id, sets, reps, rest_seconds, notes }) => ({ exercise_id, sets, reps, rest_seconds, notes })),
@@ -96,7 +112,7 @@ export default function WorkoutLibraryPage() {
     const { error: saveError } = await supabase.rpc("save_workout_template", {
       p_template_id: draft.id,
       p_expected_updated_at: draft.updatedAt,
-      p_template: { title: draft.title.trim(), description: draft.description.trim() || null, level: draft.level || null },
+      p_template: { title: draft.title.trim(), description: draft.description.trim() || null, level: draft.level || null, title_en: draft.titleEn.trim() || null, program: draft.program || null, goal: draft.goal.trim() || null, goal_en: draft.goalEn.trim() || null, minutes: draft.minutes ? Math.min(300, Math.max(1, Number(draft.minutes))) : null },
       p_items: draft.items.map((item) => ({
         exercise_id: item.exercise_id,
         sets: Math.min(20, Math.max(1, Number(item.sets) || 1)),
@@ -154,7 +170,7 @@ export default function WorkoutLibraryPage() {
   // Starts a new template from an existing one; the original stays unchanged.
   function duplicateTemplate(template: Template) {
     editTemplate(template);
-    setDraft((current) => current && { ...current, id: null, updatedAt: null, title: `${template.title} (${t("workout.copySuffix")})`.slice(0, 120) });
+    setDraft((current) => current && { ...current, id: null, updatedAt: null, title: `${template.title} (${t("workout.copySuffix")})`.slice(0, 120), titleEn: "" });
   }
 
   async function toggleExercise(exercise: Exercise) {
@@ -168,6 +184,18 @@ export default function WorkoutLibraryPage() {
   }
 
   const isAdminSide = access.role === "admin" || access.role === "manager";
+  const card = (template: Template) => (
+    <TemplateCard
+      key={template.id}
+      template={template}
+      exercises={exerciseById}
+      // Managers read the library; assigning is for coaches and admins.
+      clients={access.role === "manager" ? null : clients}
+      onEdit={() => editTemplate(template)}
+      onDuplicate={() => duplicateTemplate(template)}
+      onAssigned={(client) => { setMessage(""); setAssignedTo({ id: client.id, name: client.full_name, title: inLanguage(lang, template.title, template.title_en) }); window.scrollTo({ top: 0, behavior: "smooth" }); }}
+    />
+  );
 
   return (
     <main className="min-h-screen bg-black p-3 pb-28 text-white md:p-5">
@@ -181,22 +209,15 @@ export default function WorkoutLibraryPage() {
         <h1 className="text-3xl font-semibold">{t("workout.library")}</h1>
         <p className="mt-1 text-sm text-zinc-400">{t("workout.libraryHint")}</p>
 
-        <label className="mt-4 block rounded-2xl border border-yellow-400/30 bg-yellow-400/[0.06] p-3 text-sm font-semibold text-yellow-200">
-          {t("workout.pickClient")}
-          <select
-            value=""
-            onChange={(e) => e.target.value && router.push(`/coaching/clients/${e.target.value}`)}
-            className={`${input} mt-2`}
-          >
-            <option value="">{t("workout.openClient")}…</option>
-            {clients.map((client) => (
-              <option key={client.id} value={client.id}>{client.full_name}</option>
-            ))}
-          </select>
-        </label>
-
         {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
         {message ? <p role="status" className="mt-4 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}
+
+        {assignedTo ? (
+          <p role="status" className="mt-4 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-100">
+            {t("lib.assigned", { title: assignedTo.title, name: assignedTo.name })}{" "}
+            <Link href={`/coaching/clients/${assignedTo.id}`} className="font-semibold underline">{t("lib.openClient", { name: assignedTo.name })}</Link>
+          </p>
+        ) : null}
 
         {draft ? (
           <section className="mt-5 rounded-3xl border border-yellow-400/30 bg-[#111] p-4">
@@ -214,6 +235,18 @@ export default function WorkoutLibraryPage() {
                   ))}
                 </select>
               </label>
+            </div>
+            <div className="mt-3 grid gap-3 md:grid-cols-2">
+              <label className="text-sm text-zinc-300">{t("lib.titleEn")}<input value={draft.titleEn} maxLength={120} onChange={(e) => setDraft({ ...draft, titleEn: e.target.value })} className={`${input} mt-1`} /></label>
+              <label className="text-sm text-zinc-300">{t("lib.program")}
+                <select value={draft.program} onChange={(e) => setDraft({ ...draft, program: e.target.value })} className={`${input} mt-1`}>
+                  <option value="">{t("lib.noProgram")}</option>
+                  {[...new Set([...programs.map((p) => p.name), ...templates.map((tpl) => tpl.program).filter((name): name is string => Boolean(name))])].map((name) => <option key={name} value={name}>{name}</option>)}
+                </select>
+              </label>
+              <label className="text-sm text-zinc-300">{t("lib.goal")}<input value={draft.goal} maxLength={60} onChange={(e) => setDraft({ ...draft, goal: e.target.value })} className={`${input} mt-1`} /></label>
+              <label className="text-sm text-zinc-300">{t("lib.goalEn")}<input value={draft.goalEn} maxLength={60} onChange={(e) => setDraft({ ...draft, goalEn: e.target.value })} className={`${input} mt-1`} /></label>
+              <label className="text-sm text-zinc-300">{t("lib.minutes")}<input inputMode="numeric" value={draft.minutes} onChange={(e) => setDraft({ ...draft, minutes: e.target.value.replace(/\D/g, "").slice(0, 3) })} className={`${input} mt-1`} /></label>
             </div>
             <label className="mt-3 block text-sm text-zinc-300">
               {t("workout.description")}
@@ -270,37 +303,49 @@ export default function WorkoutLibraryPage() {
 
             {view === "templates" ? (
               <section className="mt-4">
-                <button type="button" onClick={() => { setMessage(""); setDraft(emptyDraft()); }} className="min-h-11 rounded-xl bg-yellow-400 px-4 text-sm font-bold text-black">{t("workout.newTemplate")}</button>
-                {shownTemplates.length === 0 ? (
-                  <p className="mt-4 text-sm text-zinc-400">{t("workout.noTemplates")}</p>
+                {query ? (
+                  <>
+                    <p className="text-sm text-zinc-300">{t("lib.found", { count: shownTemplates.length })}</p>
+                    <ul className="mt-3 space-y-3">{groups.flatMap(([, group]) => group).map(card)}</ul>
+                  </>
+                ) : openProgram === null ? (
+                  <>
+                    <details className="mb-4 rounded-2xl border border-white/10 bg-[#111] px-4 py-1">
+                      <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">{t("lib.how")}</summary>
+                      <ol className="list-decimal space-y-1 pb-3 pl-5 text-sm leading-6 text-zinc-300"><li>{t("lib.how1")}</li><li>{t("lib.how2")}</li><li>{t("lib.how3")}</li></ol>
+                    </details>
+                    {groups.length === 0 ? <p className="text-sm text-zinc-400">{t("workout.noTemplates")}</p> : null}
+                    <ul className="grid gap-3 md:grid-cols-2">
+                      {groups.map(([name, group]) => {
+                        const info = programs.find((p) => p.name === name);
+                        return (
+                          <li key={name || "other"}>
+                            <button type="button" onClick={() => { setOpenProgram(name || ""); setEditingProgram(false); setMessage(""); }} className="flex h-full w-full flex-col rounded-3xl border border-white/10 bg-[#111] p-4 text-left hover:border-yellow-400/60">
+                              <span className="text-lg font-semibold">{name ? inLanguage(lang, info?.title, info?.title_en) || name : t("lib.others")}</span>
+                              <span className="mt-1 text-sm leading-6 text-zinc-300">{name ? inLanguage(lang, info?.goal, info?.goal_en) : t("lib.othersGoal")}</span>
+                              <span className="mt-auto pt-3 text-sm font-semibold text-yellow-300">{info && name ? `${name} · ` : ""}{t("lib.workoutsCount", { count: group.length })} →</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <button type="button" onClick={() => { setMessage(""); setDraft(emptyDraft()); }} className="mt-4 min-h-11 rounded-xl border border-yellow-400/60 px-4 text-sm font-bold text-yellow-300">{t("workout.newTemplate")}</button>
+                  </>
                 ) : (
-                  byProgram(shownTemplates).map(([program, group]) => (
-                  <div key={program || "other"}>
-                  {templates.some((tpl) => tpl.program) ? <h2 className="mt-5 text-lg font-semibold">{program || t("workout.otherTemplates")} <span className="text-sm font-normal text-zinc-400">({group.length})</span></h2> : null}
-                  <ul className="mt-3 grid gap-2 md:grid-cols-2">
-                    {group.map((template) => (
-                      <li key={template.id} className="rounded-2xl border border-white/[0.08] bg-[#111] p-4">
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="min-w-0">
-                            <p className="font-semibold">{template.title}</p>
-                            <p className="text-xs text-zinc-400">
-                              {t("workout.itemsCount", { count: template.workout_template_items.length })}
-                              {template.level ? ` · ${t(`workout.level.${template.level}` as MessageKey)}` : ""}
-                            </p>
-                          </div>
-                          <div className="flex shrink-0 gap-3 text-sm font-semibold">
-                            <button type="button" onClick={() => duplicateTemplate(template)} className="min-h-11 text-zinc-300">{t("workout.duplicate")}</button>
-                            <button type="button" onClick={() => editTemplate(template)} className="min-h-11 text-yellow-300">{t("workout.edit")}</button>
-                          </div>
-                        </div>
-                        <p className="mt-2 line-clamp-2 text-xs text-zinc-400">
-                          {sortItems(template.workout_template_items).map((item) => exerciseName.get(item.exercise_id) || "?").join(" · ")}
-                        </p>
-                      </li>
-                    ))}
-                  </ul>
-                  </div>
-                  ))
+                  <>
+                    <button type="button" onClick={() => setOpenProgram(null)} className="min-h-11 text-sm font-semibold text-yellow-300">{t("lib.allPrograms")}</button>
+                    <h2 className="mt-1 text-2xl font-semibold">{openProgram ? inLanguage(lang, program?.title, program?.title_en) || openProgram : t("lib.others")}</h2>
+                    {program ? (
+                      <>
+                        <p className="mt-1 text-base text-zinc-200">{inLanguage(lang, program.goal, program.goal_en)}</p>
+                        <p className="mt-2 text-sm leading-6 text-zinc-300"><b>{t("lib.howProgram")}:</b> {inLanguage(lang, program.how_to, program.how_to_en)}</p>
+                        <button type="button" aria-expanded={editingProgram} onClick={() => setEditingProgram(!editingProgram)} className="min-h-11 text-sm text-zinc-300 underline">{t("lib.editProgram")}</button>
+                        {editingProgram ? <ProgramForm key={program.name} program={program} onSaved={() => { setEditingProgram(false); setMessage(t("workout.saved")); void load(); }} onCancel={() => setEditingProgram(false)} /> : null}
+                      </>
+                    ) : null}
+                    <ul className="mt-4 space-y-3">{(groups.find(([name]) => (name || "") === openProgram)?.[1] || []).map(card)}</ul>
+                    <button type="button" onClick={() => { setMessage(""); setDraft({ ...emptyDraft(), program: openProgram }); }} className="mt-4 min-h-11 rounded-xl border border-yellow-400/60 px-4 text-sm font-bold text-yellow-300">{t("workout.newTemplate")}</button>
+                  </>
                 )}
               </section>
             ) : (

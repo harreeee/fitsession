@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/admin/nutrition", destination: "/nutrition", permanent: false },
+      { source: "/admin/check-in", destination: "/admin/surveys?tab=checkin", permanent: false },
+      { source: "/admin/marketing", destination: "/admin/leads", permanent: false },
+      { source: "/admin/import-clients", destination: "/admin/clients", permanent: false },
     ];
   },
 };

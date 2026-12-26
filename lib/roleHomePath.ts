@@ -9,7 +9,7 @@ export function getHomePathForRole(
       return "/admin";
 
     case "marketing_manager":
-      return "/admin/marketing";
+      return "/admin/leads";
 
     case "trainer":
     case "nutrition_coach":

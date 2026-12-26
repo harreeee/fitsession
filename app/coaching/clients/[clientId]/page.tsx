@@ -14,6 +14,7 @@ import { useI18n } from "@/lib/i18n";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import {
   byProgram,
+  inLanguage,
   isMissingWorkoutSchema,
   isWorkoutChanged,
   lastSetsByItem,
@@ -25,10 +26,12 @@ import {
   type ClientWorkout,
   type ClientWorkoutItem,
   type Exercise,
+  type Template,
   type WorkoutMode,
   type WorkoutSession,
 } from "@/lib/workouts";
 
+type AssignOption = Pick<Template, "id" | "title" | "title_en" | "program" | "goal" | "goal_en">;
 type EditItem = Omit<ClientWorkoutItem, "id" | "position"> & { id?: string };
 const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
 
@@ -43,7 +46,7 @@ export default function ClientWorkoutsPage() {
   const [relation, setRelation] = useState<"assigned" | "substitute" | "other" | "none">("none");
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
-  const [templates, setTemplates] = useState<{ id: string; title: string; program: string | null }[]>([]);
+  const [templates, setTemplates] = useState<AssignOption[]>([]);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [staffNames, setStaffNames] = useState<Map<string, string>>(new Map());
   const [assign, setAssign] = useState<{ templateId: string; mode: WorkoutMode; title: string }>({ templateId: "", mode: "pt", title: "" });
@@ -58,7 +61,7 @@ export default function ClientWorkoutsPage() {
       Promise.all([fetchMyClients(), fetchClientNames([clientId])]),
       loadClientWorkouts(clientId),
       loadWorkoutSessions(clientId, 30),
-      supabase.from("workout_templates").select("id, title, program").eq("is_active", true).order("title"),
+      supabase.from("workout_templates").select("*").eq("is_active", true).order("title"),
       supabase.from("workout_exercises").select("id, name, name_en, category, equipment, video_url, is_active").order("name"),
     ]);
     const failure = workoutRes.error || sessionRes.error || templateRes.error;
@@ -80,7 +83,7 @@ export default function ClientWorkoutsPage() {
     }
     const sessionRows = (sessionRes.data || []) as WorkoutSession[];
     setSessions(sessionRows);
-    setTemplates((templateRes.data || []) as { id: string; title: string; program: string | null }[]);
+    setTemplates((templateRes.data || []) as AssignOption[]);
     setExercises((exerciseRes.data || []) as Exercise[]);
     const staffIds = [...new Set(sessionRows.map((s) => s.logged_by).filter((id): id is string => Boolean(id)))];
     if (staffIds.length) {
@@ -268,7 +271,7 @@ export default function ClientWorkoutsPage() {
                 <select aria-label={t("workout.assignFrom")} value={assign.templateId} onChange={(e) => setAssign({ ...assign, templateId: e.target.value })} className={input}>
                   <option value="">{t("workout.assignFrom")}…</option>
                   {byProgram(templates).map(([program, group]) => {
-                    const options = group.map((template) => <option key={template.id} value={template.id}>{template.title}</option>);
+                    const options = group.map((template) => <option key={template.id} value={template.id}>{[inLanguage(lang, template.title, template.title_en), inLanguage(lang, template.goal, template.goal_en)].filter(Boolean).join(" – ")}</option>);
                     return program ? <optgroup key={program} label={program}>{options}</optgroup> : options;
                   })}
                 </select>

@@ -31,9 +31,27 @@ export type Template = {
   program: string | null;
   description: string | null;
   level: WorkoutLevel | null;
+  /** Missing until migration 20261228110000 has run. */
+  title_en?: string | null;
+  goal?: string | null;
+  goal_en?: string | null;
+  minutes?: number | null;
+  source?: { original_title?: string } | null;
   is_active: boolean;
   updated_at: string;
   workout_template_items: (TemplateItem & { position: number })[];
+};
+
+/** What a program is for and how to train it. `name` is the code kept on its workouts. */
+export type Program = {
+  name: string;
+  title: string;
+  title_en: string | null;
+  goal: string | null;
+  goal_en: string | null;
+  how_to: string | null;
+  how_to_en: string | null;
+  position: number;
 };
 
 export type ClientWorkoutItem = {
@@ -93,6 +111,12 @@ export function isMissingWorkoutSchema(error: { message?: string; code?: string 
 
 /** Library name in the reader's language; falls back to the other one. */
 export const libraryName = (exercise: Pick<Exercise, "name" | "name_en">, lang: Language) => (lang === "en" ? exercise.name_en || exercise.name : exercise.name);
+
+/** Vietnamese is the base text; English falls back to it. */
+export const inLanguage = (lang: Language, vi: string | null | undefined, en: string | null | undefined) => (lang === "en" ? en || vi : vi) || "";
+
+/** Warm-up, stretching and walking, as opposed to the main lifts. */
+export const isSupportWork = (exercise: Pick<Exercise, "category"> | undefined) => ["mobility", "cardio"].includes((exercise?.category || "").trim().toLowerCase());
 
 /** Name kept with a client's workout or log, in the reader's language. */
 export const recordedName = (row: { exercise_name: string; exercise_name_en: string | null }, lang: Language) =>

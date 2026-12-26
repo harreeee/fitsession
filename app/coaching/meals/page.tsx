@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import TrainerNav from "@/components/TrainerNav";
 import ClientTabs from "@/components/goals/ClientTabs";
+import NutritionTabs from "@/components/goals/NutritionTabs";
 import MealCard from "@/components/meals/MealCard";
 import { PageSkeleton } from "@/components/ui/PageTitle";
 import { fetchMyClients } from "@/lib/staffNames";
@@ -105,7 +106,7 @@ function MealReview() {
     <main className="min-h-screen bg-black p-3 pb-28 text-white md:p-5">
       <div className="mx-auto max-w-3xl">
         {adminSide ? <Link href="/admin" className="mb-4 inline-block text-sm font-semibold text-yellow-300">← Admin</Link> : <TrainerNav active="Meals" />}
-        {clientFilter ? <ClientTabs clientId={clientFilter} active="nutrition" adminSide={adminSide} /> : null}
+        {clientFilter ? <ClientTabs clientId={clientFilter} active="nutrition" adminSide={adminSide} /> : access.role === "trainer" ? null : <NutritionTabs active="meals" role={access.role} />}
         <h1 className="text-3xl font-black">{t("meal.reviewTitle")}</h1>
         <p className="mt-1 text-sm text-zinc-400">{t(readOnly ? "meal.readOnlyHint" : "meal.reviewHint")}</p>
         <Link href="/coaching/foods" className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-yellow-300">{t("food.title")} →</Link>

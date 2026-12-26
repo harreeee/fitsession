@@ -3,6 +3,7 @@
 import { sessionTypeKey } from "@/lib/sessionMode";
 import { splitSessionText } from "@/lib/sessionRecord";
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
@@ -188,7 +189,10 @@ export default function ClientHistoryPage() {
         </div>
       ) : (
         <>
-          <p className="mb-3 text-xs text-zinc-500">{t("history.total", { count: records.length })}</p>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <p className="text-xs text-zinc-500">{t("history.total", { count: records.length })}</p>
+            <Link href="/client/survey" className="inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300">{t("fb.rate")} →</Link>
+          </div>
           <ul className="space-y-3">
             {records.map((record) => {
               const parts = splitSessionText(record);

@@ -513,7 +513,7 @@ export default function AdminTrainersPage() {
         }
 
         if (currentRole === "marketing_manager") {
-          router.push("/admin/marketing");
+          router.push("/admin/leads");
           return;
         }
 

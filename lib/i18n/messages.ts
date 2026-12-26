@@ -2,7 +2,10 @@
 // Vietnamese is the source of truth: every key must exist in `en` too, and
 // TypeScript fails the build if one is missing. Use {name} for values.
 
+import { adminRefreshEn, adminRefreshVi } from "./adminRefresh";
+
 const vi = {
+  ...adminRefreshVi,
   // Sign-in screens
   "auth.title": "Đăng nhập",
   "auth.email": "Email",
@@ -77,9 +80,6 @@ const vi = {
   "client.ofTotal": "/ {total}",
   "client.expires": "Hết hạn {date}",
   "client.book": "Đặt buổi",
-  "client.checkinTitle": "2 tuần qua tập luyện thế nào?",
-  "client.checkinBody": "Khoảng 90 giây · +1 điểm FxA · có thể bỏ qua",
-  "client.checkinStart": "Đánh giá",
   "client.points": "Điểm FxA",
   "client.segUpcoming": "Sắp tới",
   "client.segHistory": "Lịch sử",
@@ -176,11 +176,9 @@ const vi = {
   "trainer.note": "Ghi chú",
 
   "feedback.title": "Phản hồi của khách",
-  "feedback.period": "{days} ngày gần nhất · đánh giá 2 tuần/lần",
+  "feedback.period": "{days} ngày gần nhất · khách tự gửi sau buổi tập",
   "feedback.session": "Buổi tập",
-  "feedback.professionalism": "Chuyên nghiệp",
   "feedback.count": "Lượt đánh giá",
-  "feedback.nutrition": "Hỗ trợ dinh dưỡng",
 
   // Workouts
   "workout.library": "Thư viện giáo án",
@@ -1012,13 +1010,13 @@ const vi = {
   "admin.dashboardOf": "Bảng điều khiển {role}",
   "admin.roleAdmin": "Admin",
   "admin.roleManager": "Quản lý",
-  "admin.managerMode": "Chế độ quản lý: chỉ xem tài chính, import và nhân sự. Được sửa thông tin cơ bản của khách.",
+  "admin.managerMode": "Chế độ quản lý: chỉ xem tài chính và nhân sự. Được sửa thông tin cơ bản của khách.",
   "admin.findClient": "Tìm khách",
   "admin.alerts": "Cảnh báo",
   "admin.noAlerts": "Không có việc gấp. Mọi thứ đang ổn.",
   "admin.alertOverdue": "{count} khoản nợ quá hạn · {amount}",
   "admin.alertDueToday": "{count} khoản đến hạn hôm nay",
-  "admin.alertRedFlags": "{count} ca khảo sát cần xử lý",
+  "admin.alertRedFlags": "{count} phản hồi của khách cần xử lý",
   "admin.alertNotCheckedIn": "{count} nhân viên chưa check-in",
   "admin.alertTasksLate": "{count} việc trễ hạn",
   "admin.cardSessions": "Buổi tập hôm nay",
@@ -1058,7 +1056,7 @@ const vi = {
   "admin.cardNutritionLink": "Dinh dưỡng",
   "admin.tracked": "khách đang theo dõi",
   "admin.followDue": "Follow-up đến hạn",
-  "admin.surveyScore": "Điểm khảo sát 90 ngày",
+  "admin.surveyScore": "Điểm feedback 90 ngày",
   "admin.openCases": "Ca đang mở",
   "admin.followDone": "{count} follow-up đã làm tháng này",
   "admin.collect": "Thu công nợ",
@@ -1079,15 +1077,13 @@ const vi = {
   "admin.navNutrition": "Dinh dưỡng",
   "admin.navExpiry": "Gói sắp hết hạn",
   "admin.navLeads": "Lead & demo",
-  "admin.navMarketing": "Marketing",
   "admin.navRevenue": "Doanh thu",
   "admin.navReports": "Báo cáo",
-  "admin.navSurveys": "Khảo sát khách",
+  "admin.navSurveys": "Feedback và khảo sát",
   "admin.navInactive": "Khách ngưng tập",
   "admin.navHistory": "Lịch sử",
   "admin.navWork": "Công việc hằng ngày",
   "admin.navMembership": "Gói tập",
-  "admin.navImport": "Import",
   "admin.navStaff": "Nhân sự",
 
   // Goals
@@ -1171,6 +1167,7 @@ const vi = {
 export type MessageKey = keyof typeof vi;
 
 const en: Record<MessageKey, string> = {
+  ...adminRefreshEn,
   // Sign-in screens
   "auth.title": "Sign in",
   "auth.email": "Email",
@@ -1241,9 +1238,6 @@ const en: Record<MessageKey, string> = {
   "client.ofTotal": "of {total}",
   "client.expires": "Expires {date}",
   "client.book": "Book",
-  "client.checkinTitle": "How were the last 2 weeks?",
-  "client.checkinBody": "About 90 seconds · +1 FxA point · you can skip",
-  "client.checkinStart": "Check in",
   "client.points": "FxA points",
   "client.segUpcoming": "Upcoming",
   "client.segHistory": "History",
@@ -1339,11 +1333,9 @@ const en: Record<MessageKey, string> = {
   "trainer.note": "Note",
 
   "feedback.title": "Client feedback",
-  "feedback.period": "Last {days} days · 2-week check-ins",
+  "feedback.period": "Last {days} days · sent by clients after sessions",
   "feedback.session": "Session",
-  "feedback.professionalism": "Professionalism",
   "feedback.count": "Check-ins",
-  "feedback.nutrition": "Nutrition support",
 
   "workout.library": "Workout library",
   "workout.libraryHint": "Shared by PTs and coaches. Assigning creates a copy you can tailor to each client.",
@@ -2169,13 +2161,13 @@ const en: Record<MessageKey, string> = {
   "admin.dashboardOf": "{role} dashboard",
   "admin.roleAdmin": "Admin",
   "admin.roleManager": "Manager",
-  "admin.managerMode": "Manager mode: view-only for financials, imports and staff. Basic client edits are allowed.",
+  "admin.managerMode": "Manager mode: view-only for financials and staff. Basic client edits are allowed.",
   "admin.findClient": "Find client",
   "admin.alerts": "Alerts",
   "admin.noAlerts": "Nothing urgent. Everything is on track.",
   "admin.alertOverdue": "{count} overdue payment(s) · {amount}",
   "admin.alertDueToday": "{count} payment(s) due today",
-  "admin.alertRedFlags": "{count} survey case(s) to handle",
+  "admin.alertRedFlags": "{count} client feedback item(s) to handle",
   "admin.alertNotCheckedIn": "{count} staff not checked in",
   "admin.alertTasksLate": "{count} task(s) past due",
   "admin.cardSessions": "Sessions today",
@@ -2215,7 +2207,7 @@ const en: Record<MessageKey, string> = {
   "admin.cardNutritionLink": "Nutrition",
   "admin.tracked": "clients tracked",
   "admin.followDue": "Follow-up due",
-  "admin.surveyScore": "Survey score, 90 days",
+  "admin.surveyScore": "Feedback score, 90 days",
   "admin.openCases": "Open cases",
   "admin.followDone": "{count} follow-ups done this month",
   "admin.collect": "Collect payments",
@@ -2236,15 +2228,13 @@ const en: Record<MessageKey, string> = {
   "admin.navNutrition": "Nutrition",
   "admin.navExpiry": "Package expiry",
   "admin.navLeads": "Leads & demos",
-  "admin.navMarketing": "Marketing",
   "admin.navRevenue": "Revenue",
   "admin.navReports": "Reports",
-  "admin.navSurveys": "Client surveys",
+  "admin.navSurveys": "Feedback and surveys",
   "admin.navInactive": "Inactive clients",
   "admin.navHistory": "History",
   "admin.navWork": "Daily work",
   "admin.navMembership": "Membership",
-  "admin.navImport": "Import",
   "admin.navStaff": "Staff",
 
   // Goals
