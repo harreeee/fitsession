@@ -74,7 +74,9 @@ export function SessionHistoryFilterBar({
           <span className={labelClass}>Type</span>
           <select className={fieldClass} value={filters.sessionType} onChange={(event) => onChange({ sessionType: event.target.value as SessionHistoryFilters["sessionType"] })}>
             <option value="all">All</option>
-            <option value="training">Training</option>
+            <option value="training">Training (all)</option>
+            <option value="training_offline">Training – offline</option>
+            <option value="training_online">Training – online</option>
             <option value="nutrition">Nutrition</option>
           </select>
         </label>

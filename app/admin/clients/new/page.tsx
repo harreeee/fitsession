@@ -4,6 +4,7 @@ import FXABrandLogo from "@/components/FXABrandLogo";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import { useI18n } from "@/lib/i18n";
 import { supabase } from "../../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../../lib/checkUserRole";
 import {
@@ -45,6 +46,7 @@ function createClientCode() {
 
 export default function AdminNewClientPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const createRequest=useRef("");
   const createLock=useRef(false);
 
@@ -61,6 +63,8 @@ export default function AdminNewClientPage() {
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [clientSource, setClientSource] = useState("");
   const [clientSourceOther, setClientSourceOther] = useState("");
+
+  const [sessionMode, setSessionMode] = useState("");
 
   const [packageName, setPackageName] = useState("");
   const [totalSessions, setTotalSessions] = useState("");
@@ -123,7 +127,7 @@ export default function AdminNewClientPage() {
     if(count>0&&paid>0&&!accountId){alert("Select which account receives this payment.");return;}
     createLock.current=true;setSaving(true);createRequest.current ||= crypto.randomUUID();
     try{
-      const {data,error}=await supabase.rpc("fxa_create_client",{p_request_id:createRequest.current,p_client:{client_code:clientCode.trim()||createClientCode(),full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),gender,date_of_birth:dateOfBirth,client_source:clientSource,client_source_other:clientSource==="other"?clientSourceOther:""},p_package:{name:packageName,sessions:count,value,paid,starts_at:startDate,expires_at:expireDate,purchase_type:purchaseType,account_id:count>0&&paid>0?accountId:""}});
+      const {data,error}=await supabase.rpc("fxa_create_client",{p_request_id:createRequest.current,p_client:{client_code:clientCode.trim()||createClientCode(),full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),gender,date_of_birth:dateOfBirth,client_source:clientSource,client_source_other:clientSource==="other"?clientSourceOther:"",session_mode:sessionMode},p_package:{name:packageName,sessions:count,value,paid,starts_at:startDate,expires_at:expireDate,purchase_type:purchaseType,account_id:count>0&&paid>0?accountId:""}});
       if(error)throw error;if(typeof data!=="string")throw new Error("Could not verify the saved client. Retry the same form.");
       createRequest.current="";alert("Client added successfully.");router.push(`/admin/clients/${data}`);
     }catch(error){alert(error instanceof Error?error.message:(error as {message?:string}).message||"Client could not be saved.");}
@@ -264,6 +268,21 @@ export default function AdminNewClientPage() {
                         {option.label}
                       </option>
                     ))}
+                  </select>
+                </label>
+
+                <label>
+                  <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">
+                    {t("mode.clientTitle")}
+                  </span>
+                  <select
+                    value={sessionMode}
+                    onChange={(event) => setSessionMode(event.target.value)}
+                    className="w-full rounded-2xl border border-yellow-500/30 bg-white px-4 py-3 text-sm text-black outline-none focus:border-yellow-400"
+                  >
+                    <option value="">{t("mode.unset")}</option>
+                    <option value="offline">{t("mode.offline")}</option>
+                    <option value="online">{t("mode.online")}</option>
                   </select>
                 </label>
 

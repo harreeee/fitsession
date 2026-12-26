@@ -1,4 +1,5 @@
 "use client";
+import { SessionTypeBadge } from "@/components/checkin/SessionMode";
 import FXABrandLogo from "@/components/FXABrandLogo";
 import { sessionText } from "@/lib/dataIntegrity";
 
@@ -16,6 +17,8 @@ type HistoryLog = {
   client_id: string | null;
   trainer_id: string | null;
   package_id: string | null;
+  session_type?: string | null;
+  session_mode?: string | null;
   status: string | null;
   message: string | null;
   trainer_note: string | null;
@@ -230,7 +233,7 @@ export default function HistoryPage() {
       let historyQuery = supabase
         .from("session_history")
         .select(
-          "id, client_id, trainer_id, package_id, status, message, session_topic, session_content, trainer_note, photo_path, remaining_after, created_at"
+          "id, client_id, trainer_id, package_id, session_type, session_mode, status, message, session_topic, session_content, trainer_note, photo_path, remaining_after, created_at"
         );
       if (startIso) historyQuery = historyQuery.gte("created_at", startIso);
       if (endIso) historyQuery = historyQuery.lt("created_at", endIso);
@@ -708,6 +711,7 @@ export default function HistoryPage() {
                             >
                               {log.status || "-"}
                             </span>
+                            <span className="ml-2"><SessionTypeBadge type={log.session_type} mode={log.session_mode} /></span>
                           </td>
 
                           <td className="px-4 py-4 align-top text-sm font-semibold text-cyan-300">

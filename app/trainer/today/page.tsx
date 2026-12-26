@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionTypeKey } from "@/lib/sessionMode";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -19,6 +20,7 @@ type AttentionRow = { clientId: string; name: string; state: PackageState; unres
 type PickerClient = { id: string; name: string; bookingId: string | null; startsAt: string | null; done: boolean };
 type LastSession = {
   session_type: string | null;
+  session_mode: string | null;
   status: string;
   session_topic: string | null;
   session_content: string | null;
@@ -129,7 +131,7 @@ export default function TrainerTodayPage() {
     void Promise.all([
       supabase
         .from("session_history")
-        .select("session_type, status, session_topic, session_content, trainer_note, created_at")
+        .select("session_type, session_mode, status, session_topic, session_content, trainer_note, created_at")
         .eq("client_id", selectedId)
         .order("created_at", { ascending: false })
         .limit(1)
@@ -242,7 +244,7 @@ export default function TrainerTodayPage() {
                 <div className="mt-1 space-y-1 text-sm">
                   <p className="text-gray-300">
                     {formatDay(shownDetail.last.created_at, { weekday: "short", day: "numeric", month: "short" })} ·{" "}
-                    {shownDetail.last.session_type === "nutrition_follow_up" ? t("trainer.sessionNutrition") : t("trainer.sessionTraining")}
+                    {t(sessionTypeKey(shownDetail.last.session_type, shownDetail.last.session_mode))}
                   </p>
                   {shownDetail.last.session_topic ? <p className="font-semibold text-white">{shownDetail.last.session_topic}</p> : null}
                   {shownDetail.last.session_content ? <p className="whitespace-pre-line text-gray-300">{shownDetail.last.session_content}</p> : null}

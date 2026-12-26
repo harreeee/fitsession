@@ -16,6 +16,8 @@ import OpenCheckins from "@/components/checkin/OpenCheckins";
 import NutritionAlerts from "@/components/goals/NutritionAlerts";
 import SessionEvaluations from "@/components/checkin/SessionEvaluations";
 import StaffCode from "@/components/checkin/StaffCode";
+import { FollowTypePicker, SessionModePicker, SessionTypeBadge } from "@/components/checkin/SessionMode";
+import { defaultMode, sessionTypeKey, type SessionMode } from "@/lib/sessionMode";
 import { checkinError, CLIENT_CODE, reopenCheckin, startCheckin, timeLeft, type Checkin, type DbError } from "@/lib/checkin";
 import { HOME_READY, playBadge, prepareCelebrations } from "@/lib/celebrate";
 import StaffBottomNav from "@/components/StaffBottomNav";
@@ -58,6 +60,7 @@ type TrainerHistoryLog = {
   id: string;
   client_id: string;
   session_type: SessionType | null;
+  session_mode: SessionMode | null;
   status: string;
   message: string | null;
   session_topic: string | null;
@@ -339,8 +342,11 @@ function getLeadSourceLabel(source: string | null, detail: string | null) {
 
 export default function TrainerScanPage() {
   const { t, time } = useI18n();
-  // Nutrition coaches also train clients online: they pick the session type first.
+  // Staff may pick the follow type first. Untouched, the client's setting decides, then the role.
   const [scanType, setScanType] = useState<SessionType>("training");
+  const [pickedMode, setPickedMode] = useState<SessionMode | null>(null);
+  const [recordMode, setRecordMode] = useState<SessionMode>("offline");
+  const [clientMode, setClientMode] = useState<SessionMode | null>(null);
   const router = useRouter();
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scanningLockRef = useRef(false);
@@ -877,7 +883,7 @@ export default function TrainerScanPage() {
     const { data, error } = await supabase
       .from("session_history")
       .select(
-        "id, client_id, session_type, status, message, session_topic, session_content, trainer_note, photo_path, remaining_after, created_at",
+        "id, client_id, session_type, session_mode, status, message, session_topic, session_content, trainer_note, photo_path, remaining_after, created_at",
       )
       .in("client_id", clientKeys)
       .order("created_at", { ascending: false })
@@ -954,7 +960,7 @@ export default function TrainerScanPage() {
     const { data: recentLogs, error: recentLogsError } = await supabase
       .from("session_history")
       .select(
-        "id, client_id, session_type, status, message, session_topic, session_content, trainer_note, photo_path, remaining_after, created_at"
+        "id, client_id, session_type, session_mode, status, message, session_topic, session_content, trainer_note, photo_path, remaining_after, created_at"
       )
       .eq("trainer_id", userId)
       .order("created_at", { ascending: false })
@@ -1140,10 +1146,15 @@ export default function TrainerScanPage() {
         try { const key=`fxa-session-draft:${trainerId}`;const stored=JSON.parse(window.sessionStorage.getItem(key)||"{}");window.sessionStorage.setItem(key,JSON.stringify({...stored,pending})); } catch { /* The current in-memory draft is retained. */ }
       }
       // A checked-in session goes through its check-in; the server then calls the same function.
-      const {data,error}=pending.checkinId?await supabase.rpc("finalize_checkin",{p_id:pending.checkinId,p_topic:cleanTopic,p_content:cleanContent,p_note:trainerNote.trim()||null,p_photo_path:pending.photoPath}):await supabase.rpc("fxa_finalize_session",{
+      if(pending.checkinId){
+        const {error:modeError}=await supabase.rpc("set_checkin_mode",{p_id:pending.checkinId,p_mode:recordMode});
+        if(modeError)throw modeError;
+      }
+      const {data,error}=pending.checkinId?await supabase.rpc("finalize_checkin",{p_id:pending.checkinId,p_topic:cleanTopic,p_content:cleanContent,p_note:trainerNote.trim()||null,p_photo_path:pending.photoPath}):await supabase.rpc("finalize_session",{
         p_request_id:pending.requestId,p_qr_token:pending.qr,p_session_type:lastScannedType,
         p_session_status:lastScannedStatus,p_topic:cleanTopic,p_content:cleanContent,
-        p_note:trainerNote.trim()||null,p_photo_path:pending.photoPath,p_booking_id:pending.bookingId
+        p_note:trainerNote.trim()||null,p_photo_path:pending.photoPath,p_booking_id:pending.bookingId,
+        p_session_mode:lastScannedType==="training"?recordMode:null
       });
       if(error)throw error;
       // Saved earlier but the answer was lost: the server returns that session, maybe with older words.
@@ -1173,15 +1184,22 @@ export default function TrainerScanPage() {
     window.sessionStorage.removeItem(`fxa-session-draft:${trainerId}`);
     setShowNoteBox(false);setSessionTopic("");setSessionContent("");setTrainerNote("");clearSessionPhoto();setLastScannedHistoryId(null);setNoteMessage("");
     setRecordDue(null);setCheckinTick((n)=>n+1);
+    setPickedMode(null);setScanType("training");
   }
 
   // The next step replaces a long form: bring its start into view.
   const toScanTop=()=>window.setTimeout(()=>document.getElementById("scan")?.scrollIntoView({block:"start"}),80);
 
+  /** The staff choice, then the client's setting, then the role. Staff can still switch in the form. */
+  function showMode(picked:SessionMode|null|undefined,ofClient:SessionMode|null|undefined){
+    setClientMode(ofClient??null);setRecordMode(picked??ofClient??defaultMode(trainerRole));
+  }
+
   /** Verified: opens the session record, with what was typed before or the workout recorded today. */
   function openRecord(checkin:Checkin){
     setWaiting(null);setActiveMobileTab("scan");setResult({type:"",message:""});setNoteMessage("");
     pendingScanRef.current={qr:"",requestId:checkin.id,photoPath:null,bookingId:null,checkinId:checkin.id};
+    showMode(checkin.session_mode,checkin.client_mode);
     setLastScannedHistoryId(checkin.id);setLastScannedType("training");setLastScannedStatus("success");
     setLastScannedClientId(checkin.client_id);setLastScannedClientName(checkin.client_name);setLastScannedRemaining(checkin.remaining);setLastScannedAt(checkin.verified_at);
     setSessionTopic(checkin.draft?.topic||"");setSessionContent(checkin.draft?.content||"");setTrainerNote(checkin.draft?.note||"");
@@ -1207,6 +1225,8 @@ export default function TrainerScanPage() {
     const id=pendingScanRef.current?.checkinId;
     if(!id||savingNote)return;
     setSavingNote(true);
+    const {error:modeError}=await supabase.rpc("set_checkin_mode",{p_id:id,p_mode:recordMode});
+    if(modeError){setSavingNote(false);return setNoteMessage(checkinError(modeError,t));}
     const {data,error}=await supabase.rpc("save_checkin_draft",{p_id:id,p_topic:sessionTopic,p_content:sessionContent,p_note:trainerNote});
     setSavingNote(false);
     if(error&&(error as DbError).hint!=="record_late")return setNoteMessage(checkinError(error,t));
@@ -1240,11 +1260,7 @@ export default function TrainerScanPage() {
       return;
     }
 
-    const nextMode: SessionType =
-      requestedMode === "nutrition_follow_up" &&
-      (trainerRole === "nutrition_coach" || trainerRole === "admin")
-        ? "nutrition_follow_up"
-        : "training";
+    const nextMode: SessionType = requestedMode;
 
     const nextStatus: SessionStatus =
       nextMode === "nutrition_follow_up" ? "success" : requestedStatus;
@@ -1402,6 +1418,13 @@ export default function TrainerScanPage() {
           const {data,error}=await startCheckin(qrToken,new URLSearchParams(window.location.search).get("bookingId"));
           if(error)throw new Error(checkinError(error,t));
           const checkin=data as Checkin;
+          if(pickedMode){
+            const {error:modeError}=await supabase.rpc("set_checkin_mode",{p_id:checkin.id,p_mode:pickedMode});
+            if(modeError)throw modeError;
+            checkin.session_mode=pickedMode;
+            // Kept with the check-in now; the next client starts from the default again.
+            setPickedMode(null);
+          }
           setCheckinTick((n)=>n+1);
           if(checkin.status==="verified")openRecord(checkin);else{setWaiting(checkin);toScanTop();}
           return;
@@ -1412,13 +1435,14 @@ export default function TrainerScanPage() {
         qrToken=String(data);
       }
       const {data,error}=await supabase.rpc("fxa_preview_session",{p_qr_token:qrToken.trim(),p_session_type:sessionType,p_session_status:sessionType==="nutrition_follow_up"?"success":sessionStatus});
-      if(error)throw error;
+      if(error)throw new Error(checkinError(error,t));
       if(!isValidUuid(data?.client_id))throw new Error("Invalid scan response.");
       if(sessionType==="training"&&sessionStatus==="success"){
         // An old code of a client who now checks in with the app: say so before anything is typed.
         const {data:required}=await supabase.rpc("checkin_required",{p_client_id:data.client_id});
         if(required===true)throw new Error(t("checkin.err.needs_checkin"));
       }
+      showMode(pickedMode,data.client_mode);
       const id=crypto.randomUUID();
       const bookingId=new URLSearchParams(window.location.search).get("bookingId");
       pendingScanRef.current={qr:qrToken.trim(),requestId:id,photoPath:null,bookingId};
@@ -1438,14 +1462,14 @@ export default function TrainerScanPage() {
     if(!trainerId || pendingScanRef.current)return;
     let alive=true;Promise.resolve().then(()=>{if(!alive)return;try{const raw=window.sessionStorage.getItem(`fxa-session-draft:${trainerId}`);if(!raw)return;const d=JSON.parse(raw);
       if(!isValidUuid(d.pending?.requestId)||!isValidUuid(d.clientId))return;
-      pendingScanRef.current=d.pending;setLastScannedHistoryId(d.pending.requestId);setLastScannedClientId(d.clientId);setLastScannedClientName(d.name);setLastScannedType(d.type);setLastScannedStatus(d.status);setSessionTopic(d.topic||"");setSessionContent(d.content||"");setTrainerNote(d.note||"");setLastScannedRemaining(d.remaining);setLastScannedAt(d.at||null);if(d.pending.checkinId&&d.due)setRecordDue({id:d.pending.checkinId,at:d.due});setShowNoteBox(true);setActiveMobileTab("scan");
+      pendingScanRef.current=d.pending;setLastScannedHistoryId(d.pending.requestId);setLastScannedClientId(d.clientId);setLastScannedClientName(d.name);setLastScannedType(d.type);setLastScannedStatus(d.status);if(d.mode)setRecordMode(d.mode);setClientMode(d.clientMode||null);setSessionTopic(d.topic||"");setSessionContent(d.content||"");setTrainerNote(d.note||"");setLastScannedRemaining(d.remaining);setLastScannedAt(d.at||null);if(d.pending.checkinId&&d.due)setRecordDue({id:d.pending.checkinId,at:d.due});setShowNoteBox(true);setActiveMobileTab("scan");
     }catch{window.sessionStorage.removeItem(`fxa-session-draft:${trainerId}`);}});return()=>{alive=false;};
   },[trainerId]);
   useEffect(()=>{
     if(!trainerId||!pendingScanRef.current||!showNoteBox)return;
-    const draft={pending:pendingScanRef.current,clientId:lastScannedClientId,name:lastScannedClientName,type:lastScannedType,status:lastScannedStatus,topic:sessionTopic,content:sessionContent,note:trainerNote,remaining:lastScannedRemaining,at:lastScannedAt,due:recordDue?.at||null};
+    const draft={pending:pendingScanRef.current,clientId:lastScannedClientId,name:lastScannedClientName,type:lastScannedType,status:lastScannedStatus,mode:recordMode,clientMode,topic:sessionTopic,content:sessionContent,note:trainerNote,remaining:lastScannedRemaining,at:lastScannedAt,due:recordDue?.at||null};
     try { window.sessionStorage.setItem(`fxa-session-draft:${trainerId}`,JSON.stringify(draft)); } catch { /* Restricted storage must not crash the scanner. */ }
-  },[trainerId,showNoteBox,lastScannedClientId,lastScannedClientName,lastScannedType,lastScannedStatus,sessionTopic,sessionContent,trainerNote,lastScannedRemaining,lastScannedAt,recordDue]);
+  },[trainerId,showNoteBox,lastScannedClientId,lastScannedClientName,lastScannedType,lastScannedStatus,recordMode,clientMode,sessionTopic,sessionContent,trainerNote,lastScannedRemaining,lastScannedAt,recordDue]);
   // Opened from the list of open check-ins on another screen.
   const openFromLink=useRef(showCheckin);
   useEffect(()=>{openFromLink.current=showCheckin;});
@@ -1590,9 +1614,6 @@ export default function TrainerScanPage() {
       </main>
     );
   }
-
-  const canUseNutrition =
-    trainerRole === "nutrition_coach" || trainerRole === "admin";
 
 
   return (
@@ -1942,39 +1963,20 @@ export default function TrainerScanPage() {
                   </h2>
                 </div>
 
-                {canUseNutrition ? (
-                  <div className="mt-6">
-                    <p className="mb-2 text-xs font-black uppercase tracking-[0.13em] text-zinc-400">
-                      {t("scan.typeLabel")}
-                    </p>
-                    <div role="radiogroup" aria-label={t("scan.typeLabel")} className="grid grid-cols-2 gap-1 rounded-2xl border border-white/10 bg-white/[0.04] p-1">
-                      {(["training", "nutrition_follow_up"] as const).map((type) => (
-                        <button
-                          key={type}
-                          type="button"
-                          role="radio"
-                          aria-checked={scanType === type}
-                          onClick={() => setScanType(type)}
-                          className={`min-h-12 rounded-xl text-sm font-black transition ${
-                            scanType === type
-                              ? type === "training"
-                                ? "bg-yellow-400 text-black"
-                                : "bg-emerald-400 text-black"
-                              : "text-zinc-300"
-                          }`}
-                        >
-                          {type === "training" ? t("scan.typeTraining") : t("scan.typeNutrition")}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ) : null}
+                <FollowTypePicker
+                  value={scanType === "nutrition_follow_up" ? "nutrition" : pickedMode ?? defaultMode(trainerRole)}
+                  auto={scanType === "training" && !pickedMode}
+                  onChange={(next) => {
+                    setScanType(next === "nutrition" ? "nutrition_follow_up" : "training");
+                    setPickedMode(next === "nutrition" ? null : next);
+                  }}
+                />
 
                 <p className="mx-auto mt-4 max-w-md text-center text-sm leading-6 text-zinc-400">
-                  {scanType === "nutrition_follow_up" && canUseNutrition ? t("scan.nutritionBody") : t("scan.trainingBody")}
+                  {scanType === "nutrition_follow_up" ? t("scan.nutritionBody") : t("scan.trainingBody")}
                 </p>
 
-                {scanType === "nutrition_follow_up" && canUseNutrition ? (
+                {scanType === "nutrition_follow_up" ? (
                   <button
                     type="button"
                     onClick={() => startScanner("nutrition_follow_up", "success")}
@@ -2209,6 +2211,10 @@ export default function TrainerScanPage() {
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-4">
+                      <span className="text-zinc-500">{t("scan.typeLabel")}</span>
+                      <span className="font-semibold text-white">{t(sessionTypeKey(lastScannedType, recordMode))}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
                       <span className="text-zinc-500">Deducted</span>
                       <span className="font-semibold text-white">
                         {lastScannedType === "nutrition_follow_up"
@@ -2266,6 +2272,12 @@ export default function TrainerScanPage() {
                     Incomplete
                   </span>
                 </div>
+
+                {lastScannedType === "training" ? (
+                  <SessionModePicker value={recordMode} clientMode={clientMode} disabled={savingNote} onChange={setRecordMode} />
+                ) : (
+                  <p className="mb-4"><SessionTypeBadge type="nutrition_follow_up" /></p>
+                )}
 
                 <div className="space-y-4">
                   <div>
@@ -2486,11 +2498,7 @@ export default function TrainerScanPage() {
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className={`rounded-full px-2 py-1 text-[9px] font-black uppercase ${log.session_type === "nutrition_follow_up" ? "bg-emerald-400/10 text-emerald-300" : "bg-yellow-400/10 text-yellow-400"}`}>
-                          {log.session_type === "nutrition_follow_up"
-                            ? "Nutrition"
-                            : "Training"}
-                        </span>
+                        <SessionTypeBadge type={log.session_type} mode={log.session_mode} />
                         <span className={`rounded-full border px-2 py-1 text-[9px] font-black uppercase ${getSessionStatusClass(log.status)}`}>
                           {getSessionStatusLabel(log.status)}
                         </span>
@@ -2581,11 +2589,7 @@ export default function TrainerScanPage() {
                           <p className="truncate text-sm font-black text-white">
                             {getSessionStatusLabel(log.status)}
                           </p>
-                          {log.session_type === "nutrition_follow_up" ? (
-                            <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[8px] font-black uppercase text-emerald-300">
-                              Nutrition
-                            </span>
-                          ) : null}
+                          <SessionTypeBadge type={log.session_type} mode={log.session_mode} />
                         </div>
                         <p className="mt-1 truncate text-xs text-zinc-400">
                           {client?.full_name || "Unknown Client"}

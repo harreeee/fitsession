@@ -15,6 +15,7 @@ type AllowedClientUpdate = {
   client_source?: string | null;
   client_source_other?: string | null;
   status?: string | null;
+  session_mode?: string | null;
 };
 
 const allowedFields = new Set<keyof AllowedClientUpdate>([
@@ -31,6 +32,7 @@ const allowedFields = new Set<keyof AllowedClientUpdate>([
   "client_source",
   "client_source_other",
   "status",
+  "session_mode",
 ]);
 
 function getSupabaseAdmin() {
@@ -160,6 +162,10 @@ export async function PATCH(
     }
 
     if(profile.role!=="admin" && Object.hasOwn(updatePayload,"client_code"))return NextResponse.json({error:"Only admins may edit client codes."},{status:403});
+    if(Object.hasOwn(updatePayload,"session_mode")){
+      if(profile.role!=="admin"&&profile.role!=="manager")return NextResponse.json({error:"Only admins and managers may set online or offline."},{status:403});
+      if(updatePayload.session_mode!==null&&!["offline","online"].includes(updatePayload.session_mode||""))return NextResponse.json({error:"Choose online or offline."},{status:400});
+    }
     if(updatePayload.full_name!==undefined && !updatePayload.full_name?.trim())return NextResponse.json({error:"Client name is required."},{status:400});
     for(const [key,roles] of [["assigned_trainer_id",["trainer"]],["assigned_nutrition_coach_id",["nutrition_coach"]],["sales_person_id",["trainer","nutrition_coach","admin"]]] as const){
       const value=updatePayload[key];if(value){const result=await supabaseAdmin.from("profiles").select("id").eq("id",value).in("role",[...roles]).single();if(result.error)return NextResponse.json({error:"Selected staff member is invalid."},{status:400});}
