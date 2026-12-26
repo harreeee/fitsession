@@ -4,6 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import TrainerNav from "@/components/TrainerNav";
+import ClientTabs from "@/components/goals/ClientTabs";
 import MealCard from "@/components/meals/MealCard";
 import { PageSkeleton } from "@/components/ui/PageTitle";
 import { fetchMyClients } from "@/lib/staffNames";
@@ -30,7 +31,11 @@ export default function MealReviewPage() {
 function MealReview() {
   const access = useCoachingAccess();
   const { t, date } = useI18n();
-  const clientFilter = useSearchParams().get("client");
+  const params = useSearchParams();
+  const clientFilter = params.get("client");
+  // One day of one client, whatever the review status: opened from a notice.
+  const dayParam = params.get("day");
+  const dayFilter = clientFilter && dayParam && /^\d{4}-\d{2}-\d{2}$/.test(dayParam) && !Number.isNaN(Date.parse(dayParam)) ? dayParam : null;
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("pending");
   const [rows, setRows] = useState<Row[]>([]);
   const [photos, setPhotos] = useState<Map<string, string>>(new Map());
@@ -44,10 +49,10 @@ function MealReview() {
     let query = supabase
       .from("meals")
       .select(`${MEAL_SELECT}, clients(full_name)`)
-      .eq("review_status", filter)
-      .gte("eaten_at", dayRange(addDays(today(), -30)).from)
-      .order("eaten_at", { ascending: filter !== "reviewed" })
+      .gte("eaten_at", dayRange(dayFilter ?? addDays(today(), -30)).from)
+      .order("eaten_at", { ascending: Boolean(dayFilter) || filter !== "reviewed" })
       .limit(60);
+    query = dayFilter ? query.lt("eaten_at", dayRange(dayFilter).to) : query.eq("review_status", filter);
     const isCoach = access.role === "trainer" || access.role === "nutrition_coach";
     const assigned = isCoach ? (await fetchMyClients()).data.filter((c) => c.relation === "assigned").map((c) => c.id) : [];
     setMine(assigned);
@@ -64,7 +69,7 @@ function MealReview() {
     setFeedback(Object.fromEntries(list.map((m) => [m.id, m.coach_feedback || ""])));
     setPhotos(await signedPhotoUrls(list.flatMap((m) => (m.photo_path ? [m.photo_path] : []))));
     return list.length;
-  }, [filter, clientFilter, t, access.role]);
+  }, [filter, clientFilter, dayFilter, t, access.role]);
 
   useEffect(() => {
     if (!access.ready) return;
@@ -100,6 +105,7 @@ function MealReview() {
     <main className="min-h-screen bg-black p-3 pb-28 text-white md:p-5">
       <div className="mx-auto max-w-3xl">
         {adminSide ? <Link href="/admin" className="mb-4 inline-block text-sm font-semibold text-yellow-300">← Admin</Link> : <TrainerNav active="Meals" />}
+        {clientFilter ? <ClientTabs clientId={clientFilter} active="nutrition" adminSide={adminSide} /> : null}
         <h1 className="text-3xl font-black">{t("meal.reviewTitle")}</h1>
         <p className="mt-1 text-sm text-zinc-400">{t(readOnly ? "meal.readOnlyHint" : "meal.reviewHint")}</p>
         <Link href="/coaching/foods" className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-yellow-300">{t("food.title")} →</Link>
@@ -109,13 +115,17 @@ function MealReview() {
           </p>
         ) : null}
 
-        <div role="tablist" className="mt-4 grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.05] p-1">
+        {dayFilter ? (
+          <p className="mt-4 text-lg font-semibold">
+            {date(dayFilter + "T12:00:00", { weekday: "long", day: "numeric", month: "long" })} · <Link href={`/coaching/meals?client=${clientFilter}`} className="text-sm font-bold text-yellow-300 underline">{t("goal.allDays")}</Link>
+          </p>
+        ) : <div role="tablist" className="mt-4 grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.05] p-1">
           {FILTERS.map((f) => (
             <button key={f} type="button" role="tab" aria-selected={filter === f} onClick={() => setFilter(f)} className={`min-h-11 rounded-xl text-sm font-bold ${filter === f ? "bg-yellow-400 text-black" : "text-zinc-300"}`}>
               {t(`meal.status.${f}` as MessageKey)}
             </button>
           ))}
-        </div>
+        </div>}
 
         {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
         {message ? <p role="status" className="mt-4 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}

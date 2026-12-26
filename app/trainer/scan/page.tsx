@@ -13,6 +13,7 @@ import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
 import AbsencePicker from "@/components/checkin/AbsencePicker";
 import OpenCheckins from "@/components/checkin/OpenCheckins";
+import NutritionAlerts from "@/components/goals/NutritionAlerts";
 import SessionEvaluations from "@/components/checkin/SessionEvaluations";
 import StaffCode from "@/components/checkin/StaffCode";
 import { checkinError, CLIENT_CODE, reopenCheckin, startCheckin, timeLeft, type Checkin, type DbError } from "@/lib/checkin";
@@ -1671,6 +1672,7 @@ export default function TrainerScanPage() {
             </div>
           </div>
 
+          <div className="mt-5"><NutritionAlerts compact /></div>
           <div className="mt-7 grid gap-5 lg:grid-cols-[1fr_230px] lg:items-end">
             <div>
               <p className="text-xl font-medium text-zinc-400 md:text-2xl">

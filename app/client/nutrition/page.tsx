@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import MealCard from "@/components/meals/MealCard";
+import DayGoal from "@/components/goals/DayGoal";
 import MealForm from "@/components/meals/MealForm";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
 import { supabase } from "@/lib/supabaseClient";
@@ -11,6 +12,7 @@ import { getCurrentUserRole } from "@/lib/checkUserRole";
 import { addDays } from "@/lib/businessTime";
 import { nowLocalInput } from "@/lib/progress";
 import { useI18n } from "@/lib/i18n";
+import { coachIsNotified, loadGoals, nutritionGoalOn, type NutritionGoal } from "@/lib/goals";
 import {
   dayStatus,
   deleteMeal,
@@ -36,7 +38,8 @@ const fmt = (n: number) => Math.round(n).toLocaleString();
 export default function ClientNutritionPage() {
   const router = useRouter();
   const { t, date } = useI18n();
-  const [ids, setIds] = useState<{ clientId: string } | null>(null);
+  const [ids, setIds] = useState<{ clientId: string; hasCoach: boolean } | null>(null);
+  const [goals, setGoals] = useState<NutritionGoal[]>([]);
   const [day, setDay] = useState(today());
   const [meals, setMeals] = useState<Meal[]>([]);
   const [photos, setPhotos] = useState<Map<string, string>>(new Map());
@@ -52,11 +55,15 @@ export default function ClientNutritionPage() {
       if (!alive) return;
       if (!user) return router.push("/client/login");
       if (role !== "client") return router.push("/client");
-      const { data } = await supabase.from("clients").select("id").eq("profile_id", user.id).maybeSingle();
+      const { data } = await supabase.from("clients").select("id, assigned_nutrition_coach_id").eq("profile_id", user.id).maybeSingle();
       if (!alive) return;
-      const clientId = (data as { id: string } | null)?.id;
+      const client = data as { id: string; assigned_nutrition_coach_id: string | null } | null;
+      const clientId = client?.id;
       if (!clientId) return setError(t("client.noAccount"));
-      setIds({ clientId });
+      setIds({ clientId, hasCoach: Boolean(client?.assigned_nutrition_coach_id) });
+      // Without goals (none set, or not available yet) the page shows the plain day total.
+      const loaded = await loadGoals(clientId);
+      if (alive) setGoals(loaded.nutrition);
     })();
     return () => {
       alive = false;
@@ -87,6 +94,8 @@ export default function ClientNutritionPage() {
   const dayMeals = useMemo(() => meals.filter((m) => mealDay(m) === day), [meals, day]);
   const week = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
   const dayTotal = totals(dayMeals);
+  const goal = nutritionGoalOn(goals, day);
+  const over = Boolean(goal && dayTotal.known.kcal && Math.round(dayTotal.sum.kcal) > goal.kcal);
 
   function newMeal() {
     setMessage("");
@@ -170,9 +179,11 @@ export default function ClientNutritionPage() {
         <button type="button" disabled={weekEnd >= today()} onClick={() => { setEditor(null); setDay(addDays(day, 7) > today() ? today() : addDays(day, 7)); }} className="min-h-11 px-1 font-bold text-zinc-400 disabled:opacity-30">{t("meal.nextWeek")} →</button>
       </div>
 
-      <section className="rounded-3xl border border-yellow-400/40 bg-[linear-gradient(140deg,#171719,#0C0C0D)] p-4" aria-labelledby="day-total">
+      <section className={`rounded-3xl border bg-[linear-gradient(140deg,#171719,#0C0C0D)] p-4 ${over ? "border-rose-400/60" : "border-yellow-400/40"}`} aria-labelledby="day-total">
         <p id="day-total" className="text-[11px] uppercase tracking-widest text-zinc-500">{date(day + "T12:00:00")} · {t("meal.dayTotal")}</p>
-        {dayMeals.length === 0 ? (
+        {goal ? (
+          <DayGoal goal={goal} total={dayTotal} />
+        ) : dayMeals.length === 0 ? (
           <p className="mt-2 text-sm text-zinc-400">{t("meal.noMealsDay")}</p>
         ) : dayTotal.hasAny ? (
           <>
@@ -190,7 +201,16 @@ export default function ClientNutritionPage() {
         ) : (
           <p className="mt-2 text-sm text-zinc-300">{dayTotal.photoOnly === dayMeals.length ? t("meal.photoOnlyDay", { count: dayTotal.photoOnly }) : t("meal.unknownDay", { count: dayMeals.length })}</p>
         )}
+        {goal && dayMeals.length > 0 && !dayTotal.allComplete ? <p className="mt-3 text-sm text-amber-200">{dayTotal.photoOnly ? t("meal.partialDay", { count: dayTotal.photoOnly }) : t("meal.partialDayFoods")}</p> : null}
+        <Link href="/client/goals" className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-yellow-300">{t("goal.myGoals")} →</Link>
       </section>
+
+      {goal && over ? (
+        <p role="status" className="rounded-2xl bg-rose-400/15 p-3 text-sm text-rose-100">
+          {t("goal.overClient", { count: Math.round(dayTotal.sum.kcal - goal.kcal).toLocaleString() })}
+          {ids.hasCoach && coachIsNotified(dayTotal.sum.kcal, goal.kcal, day) ? ` ${t("goal.coachTold")}` : ""}
+        </p>
+      ) : null}
 
       {message ? <p role="status" className="rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}
 

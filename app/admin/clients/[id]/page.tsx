@@ -1287,6 +1287,12 @@ function AdminClientDetailPageContent() {
           >
             Progress / Tiến trình →
           </Link>
+          <Link
+            href={`/coaching/clients/${clientId}/goals`}
+            className="mb-4 inline-flex min-h-11 items-center rounded-xl border border-white/15 px-4 text-sm font-bold text-white hover:border-yellow-400 sm:ml-2"
+          >
+            Goals / Mục tiêu →
+          </Link>
 
           {/* TAB BAR */}
           <nav aria-label="Client sections" className="sticky top-0 z-30 -mx-2 mb-6 overflow-x-auto rounded-2xl border border-yellow-500/30 bg-black/85 px-2 py-2 shadow-xl backdrop-blur">
