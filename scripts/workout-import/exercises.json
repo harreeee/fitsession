@@ -151,7 +151,7 @@
   "existing": false
  },
  {
-  "name_en": "Deadbug - Arms Only",
+  "name_en": "Dead Bug - Arms Only",
   "name": "Dead bug chỉ tay",
   "category": "core",
   "equipment": "bodyweight",
@@ -191,7 +191,7 @@
   "existing": false
  },
  {
-  "name_en": "45 Degree hip extension",
+  "name_en": "45 Degree Hip Extension",
   "name": "Duỗi hông ghế 45 độ",
   "category": "posterior chain",
   "equipment": "machine",
@@ -211,7 +211,7 @@
   "existing": false
  },
  {
-  "name_en": "45 degree prone incline back extensions w/db on chest",
+  "name_en": "45 Degree Prone Incline Back Extensions w/ DB on Chest",
   "name": "Duỗi lưng ghế 45 độ ôm tạ đơn",
   "category": "posterior chain",
   "equipment": "dumbbell",
@@ -232,26 +232,15 @@
   "existing": false
  },
  {
-  "name_en": "90/90 Switches",
+  "name_en": "90-90 Hip Switch",
   "name": "Xoay hông 90/90",
   "category": "mobility",
   "equipment": "bodyweight",
   "source_names": [
+   "90-90 Hip Switch",
    "90/90 Switches"
   ],
-  "existing": false,
-  "review": "Probably the same movement as '90-90 Hip Switch' (GM-03). The Day 2 PDF has no description to confirm it. Kept separate."
- },
- {
-  "name_en": "90-90 Hip Switch",
-  "name": "Đổi bên hông 90-90",
-  "category": "mobility",
-  "equipment": "bodyweight",
-  "source_names": [
-   "90-90 Hip Switch"
-  ],
-  "existing": false,
-  "review": "Probably the same movement as '90/90 Switches' (Day 2). Kept separate."
+  "existing": false
  },
  {
   "name_en": "Dumbbell Incline Bench Press",
@@ -399,7 +388,7 @@
   "existing": false
  },
  {
-  "name_en": "Assisted Pull up machine",
+  "name_en": "Assisted Pull Up Machine",
   "name": "Kéo xà có máy trợ lực",
   "category": "back",
   "equipment": "machine",
@@ -419,7 +408,7 @@
   "existing": false
  },
  {
-  "name_en": "30° DUMBBELL CURL",
+  "name_en": "30° Dumbbell Curl",
   "name": "Cuốn tay trước ghế dốc 30 độ",
   "category": "arms",
   "equipment": "dumbbell",
@@ -530,7 +519,7 @@
   "review": "Library has 'Đạp xe / Bike intervals'. The PDFs use a steady 3-minute warm-up, not intervals. Kept separate."
  },
  {
-  "name_en": "Bodyweight squat",
+  "name_en": "Bodyweight Squat",
   "name": "Squat không tạ",
   "category": "legs",
   "equipment": "bodyweight",
@@ -561,7 +550,7 @@
   "existing": false
  },
  {
-  "name_en": "Hip&Quad Stretch",
+  "name_en": "Hip & Quad Stretch",
   "name": "Giãn hông và đùi trước",
   "category": "mobility",
   "equipment": "bodyweight",
@@ -611,26 +600,15 @@
   "existing": false
  },
  {
-  "name_en": "Glute Bridge Bodyweight",
-  "name": "Glute bridge không tạ",
-  "category": "glutes",
-  "equipment": "bodyweight",
-  "source_names": [
-   "Glute Bridge Bodyweight"
-  ],
-  "existing": false,
-  "review": "Probably the same movement as 'Glute Bridge' (GM-02, 03, 04). The PDFs give them two names. Kept separate."
- },
- {
   "name_en": "Glute Bridge",
   "name": "Glute bridge",
   "category": "glutes",
   "equipment": "bodyweight",
   "source_names": [
-   "Glute Bridge"
+   "Glute Bridge",
+   "Glute Bridge Bodyweight"
   ],
-  "existing": false,
-  "review": "Probably the same movement as 'Glute Bridge Bodyweight' (GM-01). Kept separate."
+  "existing": false
  },
  {
   "name_en": "Good Morning With Band",
@@ -674,7 +652,7 @@
   "review": "Library has 'Kéo cáp xuống / Lat pulldown' without the grip. This one is overhand. Kept separate."
  },
  {
-  "name_en": "NEUTRAL GRIP LAT PULLDOWN",
+  "name_en": "Neutral Grip Lat Pulldown",
   "name": "Kéo cáp xuống nắm trung lập",
   "category": "back",
   "equipment": "machine",
@@ -764,7 +742,7 @@
   "existing": false
  },
  {
-  "name_en": "Body Weight Reverse Lunge",
+  "name_en": "Bodyweight Reverse Lunge",
   "name": "Lunge lùi không tạ",
   "category": "legs",
   "equipment": "bodyweight",
@@ -774,7 +752,7 @@
   "existing": false
  },
  {
-  "name_en": "External rotation with band",
+  "name_en": "External Rotation With Band",
   "name": "Xoay ngoài vai dây kháng lực",
   "category": "shoulders",
   "equipment": "band",
@@ -984,7 +962,7 @@
   "existing": false
  },
  {
-  "name_en": "STANDING CABLE FLY",
+  "name_en": "Standing Cable Fly",
   "name": "Ép ngực cáp đứng",
   "category": "chest",
   "equipment": "cable",

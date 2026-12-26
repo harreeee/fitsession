@@ -21,6 +21,23 @@ def norm(name):
     return re.sub(r"\s+", " ", name).strip()
 
 
+def join(lines):
+    """Lines of a paragraph, with words broken after their hyphen put back together."""
+    return re.sub(r"(\w)- (\w)", r"\1-\2", norm(" ".join(lines)))
+
+
+def drop_cut(lines):
+    """A line on a page break is drawn twice, the first time with letters missing. Keeps the whole one."""
+    letters = lambda t: re.sub(r"[^a-z]", "", t.lower())
+    out = []
+    for i, line in enumerate(lines):
+        rest = iter(letters(lines[i + 1])) if i + 1 < len(lines) else iter("")
+        if letters(line) and all(ch in rest for ch in letters(line)) and len(letters(line)) > 0.3 * len(letters(lines[i + 1])):
+            continue
+        out.append(line)
+    return out
+
+
 def tracking(lines):
     """Exercise names with their number of set columns, from the tracking sheet."""
     start = next(i for i, l in enumerate(lines) if l.strip().startswith("Exercise Name"))
@@ -74,7 +91,7 @@ def parse(path):
         end = first_row
         if re.match(r"\s*(Superset|Circuit) of", lines[end - 1] or ""):
             end -= 1
-        instructions = norm(" ".join(lines[ins + 1 : end]))
+        instructions = join(lines[ins + 1 : end])
 
     # Where the exercise descriptions start: the first list row whose name stands alone on a line.
     sheet_at = next(i for i, l in enumerate(lines) if l.strip().startswith("Tracking Sheet"))
@@ -125,7 +142,7 @@ def parse(path):
     # Descriptions, by exercise. Text drawn twice at a page break is dropped.
     details, current = {}, None
     for line in lines[detail_at or sheet_at : sheet_at]:
-        text = norm(re.sub(r"\bDismiss\b", "", line).replace("▶", ""))
+        text = norm(line.replace("Dismiss", " ").replace("▶", ""))
         if text in names:
             if text != current:
                 current = text
@@ -136,7 +153,7 @@ def parse(path):
     return {
         "source_file": path.name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(), "source_updated": updated,
         "program": PROGRAMS[head], "title": title, "estimate": estimate, "equipment": equipment, "instructions": instructions,
-        "items": items, "details": {k: v for k, v in details.items() if v},
+        "items": items, "details": {k: drop_cut(v) for k, v in details.items() if v},
     }
 
 

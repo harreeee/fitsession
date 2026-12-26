@@ -43,10 +43,10 @@ test('21 workouts in 5 programs, every row in its place', async () => {
   });
 });
 
-test('library: 14 reused and untouched, 92 new, no two alike', async () => {
+test('library: 14 reused and untouched, 90 new, no two alike', async () => {
   const now = await admin('select id, name, name_en, category, equipment, notes, is_active from workout_exercises order by id');
   assert.deepEqual(now.filter((e) => seeded.some((s) => s.id === e.id)), seeded);
-  assert.equal(now.length - seeded.length, 92);
+  assert.equal(now.length - seeded.length, 90);
   const reused = await admin('select distinct i.exercise_id from workout_template_items i');
   assert.equal(reused.filter((r) => seeded.some((s) => s.id === r.exercise_id)).length, 14);
   const plain = (n) => n.toLowerCase().replace(/\bdb\b/g, 'dumbbell').replace(/\bbb\b/g, 'barbell').replace(/[^a-z0-9]/g, '');
@@ -100,4 +100,13 @@ test('PT assigns it, the client sees only their own copy, sets are recorded', as
   const [ptItem] = await admin('select id from client_workout_items where client_workout_id=$1 and position=3', [pt]);
   await log(pt, ptItem.id, 'ptA');
   assert.equal((await admin('select 1 from workout_set_logs where weight_kg=40 and reps=6')).length, 2);
+});
+
+test('rollback removes the import, keeps the earlier library and what clients have', async () => {
+  const before = await admin('select count(*)::int n from client_workout_items');
+  await db.exec(read('supabase/rollback/20261227110000_workout_program_import_down.sql'));
+  assert.equal((await admin("select 1 from workout_templates where source_key is not null")).length, 0);
+  assert.deepEqual(await admin('select count(*)::int n from client_workout_items'), before);
+  const now = await admin('select id from workout_exercises');
+  assert.ok(seeded.every((e) => now.some((x) => x.id === e.id)));
 });

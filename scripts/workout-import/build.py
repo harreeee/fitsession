@@ -20,6 +20,7 @@ def short_reps(cell):
     parts = [re.sub(r"\bminutes\b", "min", re.sub(r"\bseconds\b", "sec", p.strip())) for p in cell.split(",")]
     extra = parts.pop() if len(parts) > 2 else None
     # The second part repeats the time and may add the side or a range; "each" is only in the first.
+    parts = [p.replace("/side", " per side") for p in parts]
     text = parts[0] if len(parts) == 1 or "each" in parts[0] else parts[1]
     return re.sub(r" reps\b", "", text) if re.fullmatch(r"[\d\-–]+ reps", text) else text, extra
 
@@ -38,7 +39,7 @@ def parse_row(item):
     notes = []
 
     if cell is None:
-        cell, reps = "", "?"
+        cell, reps = "", "—"
         issues.append(("missing", "PDF không ghi số reps"))
     elif cell.startswith("Mục tiêu bước đi"):
         reps = "7.000–9.000 bước"
@@ -103,19 +104,21 @@ def build():
     assert len({e["name"].lower() for e in exercises}) == len(exercises), "two exercises share a name"
 
     details, workouts, review = {}, [], []
+    # Titles of the videos, not descriptions.
+    video_titles = ("Ask Doctor Jo", "Personal Trainer in Kansas City")
     for w in source:
         code = w["source_file"][:2]
         items = []
         for pos, item in enumerate(w["items"]):
             e = by_name[key(item["name"])]
             sets, reps, rest, notes, issues = parse_row(item)
-            detail = " ".join(w["details"].get(item["name"], []))
+            detail = re.sub(r" (?=\d[.)] ?[A-Z])", "\n", " ".join(w["details"].get(item["name"], [])))
             if item["name"] == "Incline Treadmill Walk":
                 # This text is the prescription of the session, not a description of the exercise.
                 notes.append(detail)
                 issues = [i for i in issues if i[0] != "cut"]
-            elif key(detail) not in ("", key(item["name"])) and len(detail) > len(details.get(e["name"], "")):
-                details[e["name"]] = detail
+            elif key(detail) not in ("", key(item["name"])) and not detail.endswith(video_titles):
+                details.setdefault(e["name"], []).append(re.sub(r'(?<=[a-z])"$', ".", detail).replace(" TIP ", "\nTIP: "))
             # Written in the instructions of this workout, not in the row.
             if w["title"].startswith("GM-02 Buổi C") and item["group"] and pos == 7:
                 rest = 60
@@ -134,7 +137,7 @@ def build():
             "key": f"fxa-21/{code}", "program": w["program"], "title": w["title"], "description": "\n".join(l for l in lines if l),
             "source": {"file": w["source_file"], "sha256": w["sha256"], "updated": w["source_updated"], "import_version": VERSION}, "items": items,
         })
-    library = [{**{k: e[k] for k in ("name", "name_en", "category", "equipment", "existing")}, "notes": None if e["existing"] else details.get(e["name"])} for e in exercises]
+    library = [{**{k: e[k] for k in ("name", "name_en", "category", "equipment", "existing")}, "notes": None if e["existing"] or e["name"] not in details else max(sorted(set(details[e["name"]])), key=details[e["name"]].count)} for e in exercises]
     assert all(len(e["notes"] or "") <= 2000 for e in library)
     used = {i["exercise"] for w in workouts for i in w["items"]}
     assert used == {e["name"] for e in library}, used ^ {e["name"] for e in library}
