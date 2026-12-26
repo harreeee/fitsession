@@ -1,4 +1,5 @@
 "use client";
+import { SessionTypeBadge } from "@/components/checkin/SessionMode";
 import { splitSessionText, sessionStatusInfo } from "@/lib/sessionRecord";
 import { businessDate, currentPackage as selectCurrentPackage, formatBusinessDate, formatBusinessDateTime } from "@/lib/businessTime";
 
@@ -52,6 +53,7 @@ type SessionHistoryRaw = {
   id: string;
   trainer_id: string | null;
   session_type?: string | null;
+  session_mode?: string | null;
   status: string;
   message: string | null;
   trainer_note: string | null;
@@ -178,7 +180,7 @@ export default function TrainerClientDetailPage() {
   const history = useSessionHistory<SessionHistoryRaw, SessionHistory>({
     clientId,
     columns:
-      "id, trainer_id, session_type, status, message, session_topic, session_content, trainer_note, remaining_after, created_at",
+      "id, trainer_id, session_type, session_mode, status, message, session_topic, session_content, trainer_note, remaining_after, created_at",
     enrich: async (rawRows) => {
       const ids = Array.from(new Set(rawRows.map((log) => log.trainer_id).filter((id): id is string => Boolean(id))));
       const names = await fetchStaffNames(ids);
@@ -805,6 +807,7 @@ export default function TrainerClientDetailPage() {
                             >
                               {info.label}
                             </span>
+                            <span className="ml-2"><SessionTypeBadge type={log.session_type} mode={log.session_mode} /></span>
                             <p className="mt-2 text-sm font-semibold text-white">
                               {text.topic || (hasDetail ? "Session" : "No details saved")}
                             </p>

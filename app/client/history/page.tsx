@@ -1,5 +1,6 @@
 "use client";
 
+import { sessionTypeKey } from "@/lib/sessionMode";
 import { splitSessionText } from "@/lib/sessionRecord";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -19,6 +20,7 @@ type TrainingRecord = {
   id: string;
   trainer_id: string | null;
   session_type: string | null;
+  session_mode?: string | null;
   status: string;
   message: string | null;
   session_topic: string | null;
@@ -199,7 +201,7 @@ export default function ClientHistoryPage() {
                           {statusLabel(record.status)}
                         </span>
                         <span className="rounded-full border border-yellow-400/25 bg-yellow-400/10 px-2.5 py-0.5 text-[11px] font-semibold text-yellow-300">
-                          {record.session_type === "nutrition_follow_up" ? t("client.sessionNutrition") : t("client.sessionTraining")}
+                          {t(sessionTypeKey(record.session_type, record.session_mode))}
                         </span>
                       </div>
                       <p className="mt-2 text-sm font-semibold text-white">

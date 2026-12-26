@@ -4,6 +4,7 @@ import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Html5Qrcode } from "html5-qrcode";
+import { createQrReader, startQrReader } from "../../lib/qrCamera";
 import { supabase } from "../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
 
@@ -370,11 +371,11 @@ export default function DailyWorkPage() {
       setScannerStarted(true);
       await waitForElement("work-qr-reader");
 
-      const scanner = new Html5Qrcode("work-qr-reader");
+      const scanner = await createQrReader("work-qr-reader");
       scannerRef.current = scanner;
 
       const size = Math.min(300, Math.max(220, Math.floor(window.innerWidth * 0.72)));
-      const config = { fps: 10, qrbox: { width: size, height: size } };
+      const qrbox = { width: size, height: size };
 
       const onSuccess = async (decodedText: string) => {
         if (scanLockRef.current) return;
@@ -389,12 +390,7 @@ export default function DailyWorkPage() {
       };
 
       try {
-        await scanner.start(
-          { facingMode: "environment" },
-          config,
-          onSuccess,
-          () => {},
-        );
+        await startQrReader(scanner, qrbox, onSuccess);
         setCameraOpening(false);
       } catch (firstError) {
         const cameras = await Html5Qrcode.getCameras();
@@ -402,7 +398,7 @@ export default function DailyWorkPage() {
         const preferred =
           cameras.find((camera) => /(back|rear|environment)/i.test(camera.label || "")) ||
           cameras[cameras.length - 1];
-        await scanner.start(preferred.id, config, onSuccess, () => {});
+        await startQrReader(scanner, qrbox, onSuccess, preferred.id);
         setCameraOpening(false);
       }
     } catch (error) {
@@ -781,7 +777,7 @@ export default function DailyWorkPage() {
                   <span className="absolute right-0 top-0 z-20 h-8 w-8 rounded-tr-[24px] border-r-4 border-t-4 border-yellow-400" />
                   <span className="absolute bottom-0 left-0 z-20 h-8 w-8 rounded-bl-[24px] border-b-4 border-l-4 border-yellow-400" />
                   <span className="absolute bottom-0 right-0 z-20 h-8 w-8 rounded-br-[24px] border-b-4 border-r-4 border-yellow-400" />
-                  <div id="work-qr-reader" className="min-h-[360px] overflow-hidden rounded-[22px] bg-[#080808]" />
+                  <div id="work-qr-reader" className="qr-camera min-h-[360px] overflow-hidden rounded-[22px] bg-[#080808]" />
                   {cameraOpening ? (
                     <div className="absolute inset-2 z-10 flex min-h-[360px] items-center justify-center rounded-[22px] bg-black/85">
                       <div className="text-center">

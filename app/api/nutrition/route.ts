@@ -115,6 +115,18 @@ function isAssignedTo(
   return profile.role === "nutrition_coach" && client.assigned_nutrition_coach_id === profile.id;
 }
 
+/** Clients a limited coach is covering now, or null when this person may see everyone. */
+async function limitedClientIds(admin: SupabaseClient, profile: { id: string; role: string }) {
+  if (profile.role !== "trainer" && profile.role !== "nutrition_coach") return null;
+  const { data, error } = await admin.from("profiles").select("all_clients_access").eq("id", profile.id).single();
+  if (error) throw error;
+  if (data.all_clients_access !== false) return null;
+  const now = new Date().toISOString();
+  const grants = await admin.from("session_access_grants").select("client_id").eq("user_id", profile.id).is("revoked_at", null).lte("starts_at", now).gt("ends_at", now);
+  if (grants.error) throw grants.error;
+  return new Set((grants.data || []).map((row) => row.client_id as string));
+}
+
 async function requireClientAccess(
   admin: SupabaseClient,
   profile: { id: string; role: string },
@@ -172,8 +184,12 @@ export async function GET(request: Request) {
     const activeClients = (clientsResult.data || []).filter(
       (client) => String(client.status || "").toLowerCase() !== "inactive",
     );
-    // Every nutrition role may view all clients; changes below follow the assignment.
-    const visibleClients = activeClients;
+    // Every nutrition role may view all clients unless an admin limited this coach; changes below
+    // follow the assignment.
+    const limitedTo = await limitedClientIds(admin, profile);
+    const visibleClients = limitedTo
+      ? activeClients.filter((client) => isAssignedTo(profile, client) || limitedTo.has(client.id as string))
+      : activeClients;
     const visibleClientIds = visibleClients.map((client) => client.id as string);
     const visibleClientSet = new Set(visibleClientIds);
     const visibleStatuses = statusRows.filter((row) =>

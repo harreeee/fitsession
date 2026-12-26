@@ -15,6 +15,7 @@ type SessionHistoryRow = {
   trainer_id: string | null;
   package_id?: string | null;
   session_type: string | null;
+  session_mode: string | null;
   status: string | null;
   message: string | null;
   session_topic: string | null;
@@ -144,7 +145,7 @@ export async function GET(request: NextRequest) {
         supabaseAdmin
           .from("session_history")
           .select(
-            "id, client_id, trainer_id, package_id, session_type, status, message, session_topic, session_content, trainer_note, photo_path, remaining_after, created_at",
+            "id, client_id, trainer_id, package_id, session_type, session_mode, status, message, session_topic, session_content, trainer_note, photo_path, remaining_after, created_at",
           )
           .in("client_id", lookupClientIds)
           .order("created_at", { ascending: false })
@@ -223,6 +224,7 @@ export async function GET(request: NextRequest) {
       trainer_id: log.trainer_id,
       package_id: log.package_id || null,
       session_type: log.session_type || "training",
+      session_mode: log.session_mode || null,
       status: log.status || "success",
       message: log.message || null,
       session_topic: log.session_topic || null,

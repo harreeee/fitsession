@@ -6,7 +6,7 @@ export type SessionHistoryFilters = {
   month: string; // "" = all months, "1".."12" (requires year)
   startDate: string; // custom range, Toronto calendar day (inclusive); overrides year/month
   endDate: string;
-  sessionType: 'all' | 'training' | 'nutrition';
+  sessionType: 'all' | 'training' | 'training_offline' | 'training_online' | 'nutrition';
   staffId: string; // "" = all, "none" = no staff (admin/manual), otherwise profile id
   status: string; // "" = all
   search: string; // free text over message/topic/content/note
@@ -81,6 +81,9 @@ export function applySessionHistoryFilters<Q extends FilterBuilder<Q>>(query: Q,
   if (range.startIso) next = next.gte('created_at', range.startIso);
   if (range.endIso) next = next.lt('created_at', range.endIso);
   if (filters.sessionType === 'nutrition') next = next.eq('session_type', 'nutrition_follow_up');
+  // Only training sessions have a mode; those from before it was recorded have none.
+  if (filters.sessionType === 'training_offline') next = next.eq('session_mode', 'offline');
+  if (filters.sessionType === 'training_online') next = next.eq('session_mode', 'online');
   // Training rows may have a NULL session_type (legacy data). A single .or() call is used so it
   // can be combined with the text search without relying on repeated "or" query parameters.
   const typeInner = filters.sessionType === 'training' ? 'session_type.is.null,session_type.eq.training' : '';

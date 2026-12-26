@@ -1,4 +1,5 @@
 "use client";
+import { sessionTypeKey } from "@/lib/sessionMode";
 import { currentPackage as selectCurrentPackage } from "@/lib/businessTime";
 import { effectivePackageStatus } from "@/lib/packageStatus";
 
@@ -40,6 +41,7 @@ type ClientData = {
 type HomeHistoryRow = {
   id: string;
   session_type: string | null;
+  session_mode?: string | null;
   status: string;
   session_topic: string | null;
   created_at: string;
@@ -1049,7 +1051,7 @@ function ClientPortal() {
                         <StatusPill status={row.status} />
                       </div>
                       <p className="mt-1 truncate text-xs text-zinc-400">
-                        {row.session_type === "nutrition_follow_up" ? t("client.sessionNutrition") : t("client.sessionTraining")}
+                        {t(sessionTypeKey(row.session_type, row.session_mode))}
                         {row.trainer_name ? ` · ${row.trainer_name}` : ""}
                         {row.session_topic ? ` · ${row.session_topic}` : ""}
                       </p>

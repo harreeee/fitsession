@@ -118,7 +118,7 @@ export default function StartSessionPage() {
   const bookedIds = new Map(booked.map((b) => [b.client_id, b.starts_at]));
   const todayClients = clients.filter((c) => bookedIds.has(c.id));
   const isManagement = access.role === "admin" || access.role === "manager";
-  const mine = isManagement ? [] : clients.filter((c) => !bookedIds.has(c.id));
+  const mine = isManagement ? [] : clients.filter((c) => c.relation !== "other" && !bookedIds.has(c.id));
   const matches = query ? clients.filter((c) => c.full_name.toLowerCase().includes(query)).slice(0, 30) : [];
 
   const steps: { id: Step; label: string }[] = [
@@ -135,7 +135,7 @@ export default function StartSessionPage() {
       <li key={row.id}>
         <button type="button" onClick={() => chooseClient(row)} disabled={busy} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] px-4 text-left disabled:opacity-50">
           <span className="font-semibold text-white">{row.full_name}</span>
-          {row.relation === "substitute" ? <span className="text-xs font-semibold text-sky-300">{t("session.covering")}</span> : null}
+          {row.relation === "substitute" ? <span className="text-xs font-semibold text-sky-300">{t("session.covering")}</span> : row.relation === "other" ? <span className="text-xs font-semibold text-zinc-400">{t("session.other")}</span> : null}
           {startsAt ? <span className="text-sm text-yellow-300">{formatClock(startsAt)}</span> : null}
         </button>
       </li>
@@ -193,6 +193,7 @@ export default function StartSessionPage() {
                   </div>
                 ) : null}
                 {!mine.length && !todayClients.length ? <p className="text-sm text-zinc-400">{t(isManagement ? "session.searchHint" : "session.noClients")}</p> : null}
+                {clients.some((c) => c.relation === "other") ? <p className="text-sm text-zinc-400">{t("session.searchAll")}</p> : null}
                 {mine.length ? (
                   <div>
                     <h2 className="mb-2 text-sm font-semibold text-zinc-400">{t("session.myClients")}</h2>
@@ -238,9 +239,9 @@ export default function StartSessionPage() {
               </button>
             </div>
             ) : (
-              <p className="rounded-2xl border border-sky-300/20 bg-sky-300/[0.06] p-4 text-sm text-sky-100">{t(workouts.length ? "session.coveringHint" : "session.coveringNoWorkout")}</p>
+              <p className="rounded-2xl border border-sky-300/20 bg-sky-300/[0.06] p-4 text-sm text-sky-100">{t(!workouts.length ? "session.coveringNoWorkout" : client.relation === "other" ? "session.otherHint" : "session.coveringHint")}</p>
             )}
-            {client.relation === "assigned" ? <Link href={`/coaching/clients/${client.id}`} className="block text-center text-sm text-zinc-400 underline">{t("session.editWorkouts")}</Link> : null}
+            <Link href={`/coaching/clients/${client.id}`} className="block text-center text-sm text-zinc-400 underline">{t(client.relation === "assigned" ? "session.editWorkouts" : "workout.openWorkouts")}</Link>
           </section>
         ) : null}
 

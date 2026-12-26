@@ -23,6 +23,9 @@ import {
   getRoleDisplayName,
   type AppRole,
 } from "../../../../lib/role";
+import { SessionTypeBadge } from "@/components/checkin/SessionMode";
+import ClientSessionMode from "@/components/admin/ClientSessionMode";
+import type { SessionMode } from "@/lib/sessionMode";
 
 type ClientDetail = {
   id: string;
@@ -41,6 +44,7 @@ type ClientDetail = {
   sales_person_id: string | null;
   assigned_trainer_id: string | null;
   assigned_nutrition_coach_id: string | null;
+  session_mode: SessionMode | null;
   created_at: string | null;
 };
 
@@ -78,6 +82,7 @@ type SessionHistory = {
   id: string;
   trainer_id: string | null;
   session_type: SessionType | null;
+  session_mode?: SessionMode | null;
   status: string;
   message: string | null;
   trainer_note: string | null;
@@ -316,7 +321,7 @@ function AdminClientDetailPageContent() {
   const history = useSessionHistory<Omit<SessionHistory, "trainer_name">, SessionHistory>({
     clientId,
     columns:
-      "id, trainer_id, session_type, status, message, session_topic, session_content, trainer_note, remaining_after, created_at",
+      "id, trainer_id, session_type, session_mode, status, message, session_topic, session_content, trainer_note, remaining_after, created_at",
     enrich: async (rawRows) => {
       const trainerIds = Array.from(
         new Set(rawRows.map((log) => log.trainer_id).filter((id): id is string => Boolean(id))),
@@ -466,7 +471,7 @@ function AdminClientDetailPageContent() {
         supabase
           .from("clients")
           .select(
-            "id, client_code, full_name, email, phone, gender, date_of_birth, qr_token, activation_code, status, client_note, client_source, client_source_other, sales_person_id, assigned_trainer_id, assigned_nutrition_coach_id, created_at",
+            "id, client_code, full_name, email, phone, gender, date_of_birth, qr_token, activation_code, status, client_note, client_source, client_source_other, sales_person_id, assigned_trainer_id, assigned_nutrition_coach_id, session_mode, created_at",
           )
           .eq("id", clientId)
           .maybeSingle(),
@@ -1891,15 +1896,7 @@ function AdminClientDetailPageContent() {
                               >
                                 {log.status === "success" ? "Completed" : log.status}
                               </span>
-                              <span className={`ml-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold uppercase ${
-                                (log.session_type || "training") === "nutrition_follow_up"
-                                  ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
-                                  : "border-yellow-400/30 bg-yellow-400/10 text-yellow-300"
-                              }`}>
-                                {(log.session_type || "training") === "nutrition_follow_up"
-                                  ? "Nutrition Follow-up"
-                                  : "Training"}
-                              </span>
+                              <span className="ml-2"><SessionTypeBadge type={log.session_type} mode={log.session_mode} /></span>
 
                               <p className="mt-2 text-sm text-gray-400">
                                 Staff: {log.trainer_name}
@@ -2959,6 +2956,14 @@ function AdminClientDetailPageContent() {
                 </div>
               )}
             </form>
+
+            <ClientSessionMode
+              key={client.session_mode || "none"}
+              value={client.session_mode}
+              canEdit={userRole === "admin" || userRole === "manager"}
+              onSave={(mode) => checkedClientUpdate({ session_mode: mode })}
+              onSaved={fetchClientDetail}
+            />
           </section>
 
           </div>

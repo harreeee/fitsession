@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { useI18n } from "@/lib/i18n";
 import { staffFetch } from "@/lib/staffFetch";
 
 type StaffRow = {
@@ -12,11 +13,15 @@ type StaffRow = {
   can_view_revenue: boolean;
   can_view_clients: boolean;
   can_view_booked_calendar: boolean;
+  all_clients_access: boolean;
 };
+
+type PermissionField = "can_view_revenue" | "can_view_clients" | "can_view_booked_calendar" | "all_clients_access";
 
 type StaffResponse = { staff: StaffRow[] };
 
 export default function StaffPermissionsPage() {
+  const { t } = useI18n();
   const [staff, setStaff] = useState<StaffRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState<string | null>(null);
@@ -38,7 +43,7 @@ export default function StaffPermissionsPage() {
     void load();
   }, []);
 
-  async function toggle(row: StaffRow, key: "can_view_revenue" | "can_view_clients" | "can_view_booked_calendar") {
+  async function toggle(row: StaffRow, key: PermissionField) {
     const next = { ...row, [key]: !row[key] };
     setStaff((current) => current.map((item) => item.id === row.id ? next : item));
     setSaving(row.id);
@@ -52,6 +57,7 @@ export default function StaffPermissionsPage() {
           canViewRevenue: next.can_view_revenue,
           canViewClients: next.can_view_clients,
           canViewBookedCalendar: next.can_view_booked_calendar,
+          allClientsAccess: next.all_clients_access,
         }),
       });
       setMessage(`Permissions saved for ${row.full_name || row.email || "staff"}.`);
@@ -63,7 +69,7 @@ export default function StaffPermissionsPage() {
     }
   }
 
-  const Toggle = ({ row, field, label }: { row: StaffRow; field: "can_view_revenue" | "can_view_clients" | "can_view_booked_calendar"; label: string }) => (
+  const Toggle = ({ row, field, label }: { row: StaffRow; field: PermissionField; label: string }) => (
     <button
       type="button"
       disabled={saving === row.id}
@@ -87,7 +93,8 @@ export default function StaffPermissionsPage() {
             <div>
               <p className="text-xs font-black uppercase tracking-[0.4em] text-yellow-400">FXA FITNESS</p>
               <h1 className="mt-2 text-4xl font-black md:text-6xl">Staff Permissions</h1>
-              <p className="mt-3 text-sm text-gray-400">Admin-only. These permissions are view-only and apply individually.</p>
+              <p className="mt-3 text-sm text-gray-400">Admin-only. These permissions apply individually.</p>
+              <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-300">{t("perm.allClientsHint")}</p>
             </div>
             <Link href="/staff" className="rounded-xl border border-yellow-400 px-4 py-2 text-center text-sm font-bold text-yellow-400">Back to Staff Tools</Link>
           </header>
@@ -104,8 +111,9 @@ export default function StaffPermissionsPage() {
                       <p className="mt-1 text-xs text-gray-500">{row.email || "No email"} · {row.role === "nutrition_coach" ? "Nutrition Coach" : "Trainer"}</p>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      <Toggle row={row} field="all_clients_access" label={t("perm.allClients")} />
                       <Toggle row={row} field="can_view_revenue" label="Revenue" />
-                      <Toggle row={row} field="can_view_clients" label="Clients" />
+                      <Toggle row={row} field="can_view_clients" label="Client list" />
                       <Toggle row={row} field="can_view_booked_calendar" label="Calendar" />
                     </div>
                   </div>

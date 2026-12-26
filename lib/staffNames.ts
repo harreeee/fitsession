@@ -20,9 +20,9 @@ export async function fetchStaffDirectory(roles?: string[]) {
   return { data: error ? null : rows, error };
 }
 
-export type MyClient = { id: string; full_name: string; relation: "assigned" | "substitute" };
+export type MyClient = { id: string; full_name: string; relation: "assigned" | "substitute" | "other" };
 
-/** Active clients this coach may work with now: assigned, or covered for a session. */
+/** Active clients this coach may work with now: assigned, covered, or any other one unless an admin limited them. */
 export async function fetchMyClients() {
   const { data, error } = await supabase.rpc("fxa_my_clients");
   return { data: (data || []) as MyClient[], error };

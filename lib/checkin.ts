@@ -1,5 +1,6 @@
 import QRCode from "qrcode";
 import { supabase } from "@/lib/supabaseClient";
+import type { SessionMode } from "@/lib/sessionMode";
 import type { MessageKey, useI18n } from "@/lib/i18n";
 
 type T = ReturnType<typeof useI18n>["t"];
@@ -17,12 +18,15 @@ export type Checkin = {
   verified_at: string | null;
   record_due_at: string | null;
   staff_assigned: boolean;
+  /** What staff chose for this visit, and what management set for the client. */
+  session_mode: SessionMode | null;
+  client_mode: SessionMode | null;
   draft: { topic: string; content: string; note: string } | null;
   remaining: number | null;
   /** The code to show the client; only while waiting for their scan. */
   token: string | null;
 };
-export type CheckinRow = Omit<Checkin, "client_name" | "remaining" | "token"> & {
+export type CheckinRow = Omit<Checkin, "client_name" | "client_mode" | "session_mode" | "remaining" | "token"> & {
   staff_id: string | null;
   created_at: string;
   recorded_at: string | null;
@@ -55,6 +59,7 @@ const ERRORS: Record<string, MessageKey> = {
   record_late: "checkin.err.record_late",
   needs_checkin: "checkin.err.needs_checkin",
   not_assigned: "checkin.err.not_assigned",
+  client_limited: "checkin.err.client_limited",
   not_verified: "checkin.err.not_verified",
   dual_off: "checkin.err.dual_off",
   closed: "checkin.err.closed",
