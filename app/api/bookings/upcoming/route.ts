@@ -1,6 +1,7 @@
 import { after } from 'next/server';
 import { bookingContext, fail, BookingError, uuid } from '@/lib/booking/server';
 import { canClientCancel } from '@/lib/booking/time';
+import { canBePt, PT_ROLES } from '@/lib/role';
 import { syncBooking } from '@/lib/booking/sync';
 
 function canViewAll(role: string) {
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
 
     if (explicitClient) query = query.eq('client_id', uuid(explicitClient));
 
-    if (profile.role === 'trainer') {
+    if (canBePt(profile.role)) {
       if (explicitTrainer && explicitTrainer !== user.id) throw new BookingError('Access denied.', 403);
       query = query.eq('trainer_id', user.id);
     } else if (explicitTrainer) {
@@ -59,7 +60,7 @@ export async function GET(request: Request) {
       can_cancel:
         profile.role === 'client'
           ? canClientCancel(booking.starts_at)
-          : ['admin', 'manager', 'trainer'].includes(profile.role) && Date.parse(booking.starts_at) > Date.now(),
+          : ['admin', 'manager', ...PT_ROLES].includes(profile.role) && Date.parse(booking.starts_at) > Date.now(),
     }));
 
     const pending = bookings.filter((booking) => booking.google_sync_status !== 'synced').slice(0, 3);

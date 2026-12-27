@@ -7,6 +7,7 @@ import { staffFetch } from "@/lib/staffFetch";
 type Booking = {
   id: string;
   client_name: string;
+  client_email: string | null;
   trainer_name: string;
   starts_at: string;
   ends_at: string;
@@ -48,7 +49,7 @@ export default function BookedCalendarPage() {
           {data ? <div className="mt-5 flex flex-wrap items-center gap-3"><p className="text-sm text-gray-400">Week {data.weekStart} → {data.weekEnd}</p><select value={trainer} onChange={(e) => setTrainer(e.target.value)} className="rounded-xl border border-white/15 bg-white px-3 py-2 text-sm text-black"><option value="all">All trainers</option>{trainers.map((name) => <option key={name} value={name}>{name}</option>)}</select></div> : null}
           {error ? <p className="mt-5 rounded-2xl border border-red-400/30 bg-red-400/10 p-4 text-red-200">{error}</p> : null}
           {!data && !error ? <p className="mt-6 text-gray-400">Loading bookings...</p> : null}
-          <div className="mt-5 grid gap-4 md:grid-cols-2">{grouped.map(([day, bookings]) => <section key={day} className="rounded-3xl border border-white/10 bg-white/[0.06] p-5"><h2 className="text-xl font-black text-yellow-400">{dayLabel(bookings[0].starts_at)}</h2><div className="mt-3 space-y-3">{bookings.map((booking) => <article key={booking.id} className="rounded-2xl border border-white/10 bg-black/30 p-4"><p className="font-black">{timeLabel(booking.starts_at)} – {timeLabel(booking.ends_at)}</p><p className="mt-1 text-lg">{booking.client_name}</p><p className="mt-1 text-sm text-gray-400">PT: {booking.trainer_name}</p><p className="mt-2 text-[11px] uppercase text-gray-600">{booking.google_sync_status === "synced" ? "Calendar synced" : "Sync pending"}</p></article>)}</div></section>)}</div>
+          <div className="mt-5 grid gap-4 md:grid-cols-2">{grouped.map(([day, bookings]) => <section key={day} className="rounded-3xl border border-white/10 bg-white/[0.06] p-5"><h2 className="text-xl font-black text-yellow-400">{dayLabel(bookings[0].starts_at)}</h2><div className="mt-3 space-y-3">{bookings.map((booking) => <article key={booking.id} className="rounded-2xl border border-white/10 bg-black/30 p-4"><p className="font-black">{timeLabel(booking.starts_at)} – {timeLabel(booking.ends_at)}</p><p className="mt-1 text-lg">{booking.client_name}</p>{booking.client_email ? <p className="truncate text-sm text-gray-400">{booking.client_email}</p> : null}<p className="mt-1 text-sm text-gray-400">PT: {booking.trainer_name}</p><p className="mt-2 text-[11px] uppercase text-gray-600">{booking.google_sync_status === "synced" ? "Calendar synced" : "Sync pending"}</p></article>)}</div></section>)}</div>
           {data && filtered.length === 0 ? <p className="mt-6 text-gray-400">No booked sessions for this filter.</p> : null}
         </div>
       </div>

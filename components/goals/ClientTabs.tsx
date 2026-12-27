@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
-export type ClientTab = "overview" | "goals" | "workouts" | "nutrition" | "progress";
+export type ClientTab = "overview" | "goals" | "workouts" | "nutrition" | "progress" | "chat";
 
 /** One menu for every staff screen about the same client. */
 export default function ClientTabs({ clientId, active, adminSide }: { clientId: string; active: ClientTab; adminSide: boolean }) {
@@ -14,6 +14,7 @@ export default function ClientTabs({ clientId, active, adminSide }: { clientId: 
     { id: "workouts", href: `/coaching/clients/${clientId}`, label: "workout.openWorkouts" },
     { id: "nutrition", href: `/coaching/meals?client=${clientId}`, label: "nav.nutrition" },
     { id: "progress", href: `/coaching/clients/${clientId}/progress`, label: "nav.progress" },
+    { id: "chat", href: `/coaching/chat/${clientId}`, label: "chat.tabName" },
   ];
   return (
     <nav aria-label={t("goal.clientMenu")} className="mb-4 flex justify-between gap-1 overflow-x-auto border-b sm:justify-start sm:gap-3 border-white/10">

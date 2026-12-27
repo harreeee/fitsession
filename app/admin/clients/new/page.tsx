@@ -1,5 +1,8 @@
 "use client";
 
+import GenderSelect from "@/components/admin/GenderSelect";
+import ClientModePicker from "@/components/admin/ClientModePicker";
+import type { ClientMode } from "@/lib/sessionMode";
 import FXABrandLogo from "@/components/FXABrandLogo";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -64,7 +67,8 @@ export default function AdminNewClientPage() {
   const [clientSource, setClientSource] = useState("");
   const [clientSourceOther, setClientSourceOther] = useState("");
 
-  const [sessionMode, setSessionMode] = useState("");
+  const [sessionMode, setSessionMode] = useState<ClientMode | "">("");
+  const [modeMissing, setModeMissing] = useState(false);
 
   const [packageName, setPackageName] = useState("");
   const [totalSessions, setTotalSessions] = useState("");
@@ -124,6 +128,7 @@ export default function AdminNewClientPage() {
     event.preventDefault();if(createLock.current||!canAddClients(userRole))return;
     const count=Number(totalSessions||0),value=Number(packageValue||0),paid=amountPaid.trim()?Number(amountPaid):value;
     if(!fullName.trim()||!Number.isInteger(count)||count<0||!Number.isFinite(value)||!Number.isFinite(paid)||paid<0||value<0||paid>value){alert("Check the name, session count and payment amounts.");return;}
+    if(!sessionMode){setModeMissing(true);document.getElementById("client-mode")?.scrollIntoView({block:"start"});return;}
     if(count>0&&paid>0&&!accountId){alert("Select which account receives this payment.");return;}
     createLock.current=true;setSaving(true);createRequest.current ||= crypto.randomUUID();
     try{
@@ -184,6 +189,13 @@ export default function AdminNewClientPage() {
                 Client Information
               </h2>
 
+              <div id="client-mode" className="mt-5 scroll-mt-24">
+                <p className="mb-1 text-sm font-semibold text-yellow-300">{t("mode.clientTitle")} *</p>
+                <p className="mb-3 text-sm text-gray-300">{t("mode.clientBody")}</p>
+                <ClientModePicker value={sessionMode} onChange={(mode) => { setSessionMode(mode); setModeMissing(false); }} />
+                {modeMissing ? <p role="alert" className="mt-2 text-sm font-semibold text-rose-300">{t("mode.choose")}</p> : null}
+              </div>
+
               <div className="mt-5 grid gap-4 md:grid-cols-2">
                 <label>
                   <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">
@@ -235,11 +247,7 @@ export default function AdminNewClientPage() {
                   <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">
                     Gender
                   </span>
-                  <input
-                    value={gender}
-                    onChange={(event) => setGender(event.target.value)}
-                    className="w-full rounded-2xl border border-yellow-500/30 bg-black/60 px-4 py-3 text-sm text-white outline-none focus:border-yellow-400"
-                  />
+                  <GenderSelect value={gender} onChange={setGender} />
                 </label>
 
                 <label>
@@ -270,22 +278,6 @@ export default function AdminNewClientPage() {
                     ))}
                   </select>
                 </label>
-
-                <label>
-                  <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">
-                    {t("mode.clientTitle")}
-                  </span>
-                  <select
-                    value={sessionMode}
-                    onChange={(event) => setSessionMode(event.target.value)}
-                    className="w-full rounded-2xl border border-yellow-500/30 bg-white px-4 py-3 text-sm text-black outline-none focus:border-yellow-400"
-                  >
-                    <option value="">{t("mode.unset")}</option>
-                    <option value="offline">{t("mode.offline")}</option>
-                    <option value="online">{t("mode.online")}</option>
-                  </select>
-                </label>
-
                 {clientSource === "other" && (
                   <label>
                     <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">

@@ -1,5 +1,6 @@
 "use client";
 
+import { currentPackage } from "@/lib/businessTime";
 import FXABrandLogo from "@/components/FXABrandLogo";
 import { useEffect, useState } from "react";
 import { supabase } from "../../../lib/supabaseClient";
@@ -18,6 +19,7 @@ type ClientWithPackage = {
     used_sessions: number;
     remaining_sessions: number;
     status: string;
+    created_at: string | null;
   }[];
 };
 
@@ -41,7 +43,8 @@ export default function LowSessionsPage() {
           total_sessions,
           used_sessions,
           remaining_sessions,
-          status
+          status,
+          created_at
         )
       `)
       .eq("status", "active");
@@ -50,7 +53,7 @@ export default function LowSessionsPage() {
       alert(error.message);
     } else {
       const lowClients = (data || []).filter((client) => {
-        const activePackage = client.session_packages?.[0];
+        const activePackage = currentPackage(client.session_packages || []);
 
         return (
           activePackage &&
@@ -159,7 +162,7 @@ export default function LowSessionsPage() {
             ) : (
               <div className="grid gap-4">
                 {clients.map((client) => {
-                  const activePackage = client.session_packages?.[0];
+                  const activePackage = currentPackage(client.session_packages || []);
                   const remaining =
                     activePackage?.remaining_sessions ?? 0;
 

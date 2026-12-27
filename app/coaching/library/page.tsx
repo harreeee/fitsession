@@ -1,5 +1,6 @@
 "use client";
 
+import ClientPicker from "@/components/ClientPicker";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -363,12 +364,7 @@ export default function WorkoutLibraryPage() {
                           </div>
                         ) : null}
                         {canWrite && clients.length && !drafts.length ? (
-                          <label className="mt-3 block text-sm text-zinc-200">{t("prog.assignFromLibrary")}
-                            <select value="" onChange={(e) => { if (e.target.value) router.push(`/coaching/clients/${e.target.value}?assign=${encodeURIComponent(program.name)}`); }} className={`${input} mt-1`}>
-                              <option value="">{t("common.client")}…</option>
-                              {clients.map((client) => <option key={client.id} value={client.id}>{client.full_name}</option>)}
-                            </select>
-                          </label>
+                          <div className="mt-3"><ClientPicker label={t("prog.assignFromLibrary")} clients={clients} value="" onChange={(id) => router.push(`/coaching/clients/${id}?assign=${encodeURIComponent(program.name)}`)} /></div>
                         ) : null}
                         {canWrite ? <button type="button" aria-expanded={editingProgram} onClick={() => setEditingProgram(!editingProgram)} className="min-h-11 text-sm text-zinc-300 underline">{t("lib.editProgram")}</button> : null}
                         {editingProgram ? <ProgramForm key={program.name} program={program} onSaved={() => { setEditingProgram(false); setMessage(t("workout.saved")); void load(); }} onCancel={() => setEditingProgram(false)} /> : null}

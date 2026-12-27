@@ -174,6 +174,7 @@ export async function POST(request: NextRequest) {
       .select("id, full_name, email, profile_id, activation_code")
       .ilike("email", exactIlikePattern(email))
       .not("activation_code", "is", null)
+      .or("status.is.null,status.neq.inactive")
       .order("created_at", { ascending: false })
       .limit(5);
 

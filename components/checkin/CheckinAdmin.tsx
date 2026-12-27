@@ -1,5 +1,7 @@
 "use client";
 
+import ClientPicker from "@/components/ClientPicker";
+import ClientEmail from "@/components/ClientEmail";
 import { useCallback, useEffect, useState } from "react";
 import { PageSkeleton } from "@/components/ui/PageTitle";
 import { CHECKIN_COLUMNS, checkinError, checkinState, type CheckinRow, type CheckinState, type MissingEvaluation } from "@/lib/checkin";
@@ -153,7 +155,7 @@ export default function CheckinAdmin({ view, role }: { view: "checkin" | "rating
             <ul className="mt-2 divide-y divide-white/10">
               {group.map((id) => (
                 <li key={id} className="flex min-h-12 items-center justify-between gap-3">
-                  <span className="min-w-0 truncate">{clientName(id)}{clients.find((c) => c.id === id)?.profile_id ? "" : <span className="text-sm text-amber-200"> · {t("policy.noLogin")}</span>}</span>
+                  <span className="min-w-0 truncate">{clientName(id)}{clients.find((c) => c.id === id)?.profile_id ? "" : <span className="text-sm text-amber-200"> · {t("policy.noLogin")}</span>}<ClientEmail id={id} /></span>
                   {admin ? <button type="button" disabled={busy} onClick={() => void run(() => supabase.from("app_policy_clients").delete().eq("client_id", id))} className="min-h-12 px-2 text-sm font-semibold text-rose-200">{t("policy.remove")}</button> : null}
                 </li>
               ))}
@@ -161,11 +163,8 @@ export default function CheckinAdmin({ view, role }: { view: "checkin" | "rating
           ) : <p className="mt-1 text-sm text-zinc-300">{t("policy.groupEmpty")}</p>}
           {admin ? (
             <div className="mt-3 flex gap-2">
-              <select aria-label={t("checkin.chooseClient")} value={adding} onChange={(e) => setAdding(e.target.value)} className={`${input} mt-0`}>
-                <option value="">{t("checkin.chooseClient")}</option>
-                {activeClients.filter((c) => c.profile_id && !group.includes(c.id)).map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
-              </select>
-              <button type="button" disabled={!adding || busy} onClick={() => void run(() => supabase.from("app_policy_clients").insert({ client_id: adding })).then(() => setAdding(""))} className="min-h-12 shrink-0 rounded-2xl bg-yellow-400 px-5 text-sm font-black text-black disabled:opacity-40">{t("policy.add")}</button>
+              <ClientPicker hideLabel label={t("common.client")} clients={activeClients.filter((c) => c.profile_id && !group.includes(c.id))} value={adding} onChange={setAdding} />
+              <button type="button" disabled={!adding || busy} onClick={() => void run(() => supabase.from("app_policy_clients").insert({ client_id: adding })).then(() => setAdding(""))} className="h-14 shrink-0 rounded-2xl bg-yellow-400 px-5 text-sm font-black text-black disabled:opacity-40">{t("policy.add")}</button>
             </div>
           ) : null}
         </section>
@@ -175,7 +174,7 @@ export default function CheckinAdmin({ view, role }: { view: "checkin" | "rating
             <h2 className="text-lg font-semibold">{t("policy.exceptionTitle")}</h2>
             <p className="mt-0.5 text-sm leading-6 text-zinc-300">{t("policy.exceptionHint")}</p>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              <label className="text-sm text-zinc-300">{t("common.client")}<select value={exception.clientId} onChange={(e) => setException({ ...exception, clientId: e.target.value })} className={input}><option value="">{t("checkin.chooseClient")}</option>{activeClients.filter((c) => c.profile_id).map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}</select></label>
+              <ClientPicker label={t("common.client")} clients={activeClients.filter((c) => c.profile_id)} value={exception.clientId} onChange={(id) => setException((current) => ({ ...current, clientId: id }))} />
               <label className="text-sm text-zinc-300">{t("policy.coach")}<select value={exception.staffId} onChange={(e) => setException({ ...exception, staffId: e.target.value })} className={input}><option value="">—</option>{coaches.map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}</select></label>
               <label className="text-sm text-zinc-300 sm:col-span-2">{t("policy.reason")}<input maxLength={500} value={exception.reason} onChange={(e) => setException({ ...exception, reason: e.target.value })} className={input} /></label>
             </div>
@@ -197,7 +196,7 @@ export default function CheckinAdmin({ view, role }: { view: "checkin" | "rating
               {shown.slice(0, 100).map((r) => (
                 <li key={r.id} className="py-3 text-sm">
                   <div className="flex items-baseline justify-between gap-3">
-                    <span className="min-w-0 truncate text-base font-semibold">{clientName(r.client_id)}</span>
+                    <span className="min-w-0 truncate text-base font-semibold">{clientName(r.client_id)}<ClientEmail id={r.client_id} /></span>
                     <span className={`shrink-0 font-semibold ${r.state === "recorded" ? "text-emerald-300" : r.state === "lapsed" ? "text-rose-200" : "text-zinc-300"}`}>{t(`policy.state.${r.state}` as MessageKey)}</span>
                   </div>
                   <p className="mt-0.5 text-zinc-300">{staffName(r.staff_id)}{r.staff_assigned ? "" : ` (${t("policy.notAssigned")})`} · {date(r.created_at, { weekday: "short", day: "numeric", month: "short" })} {time(r.verified_at || r.created_at)}</p>
@@ -219,14 +218,14 @@ export default function CheckinAdmin({ view, role }: { view: "checkin" | "rating
           <ul className="mt-3 divide-y divide-white/10">
             {low.slice(0, 50).map((e) => (
               <li key={e.session_history_id} className="py-3 text-sm leading-6">
-                <p className="text-base font-semibold">{e.rating}/5 · {clientName(e.session_history?.client_id)}</p>
+                <p className="text-base font-semibold">{e.rating}/5 · {clientName(e.session_history?.client_id)}<ClientEmail id={e.session_history?.client_id} /></p>
                 <p className="text-zinc-300">{staffName(e.staff_id)} · {date(e.created_at, { day: "numeric", month: "short" })} · {e.reasons.map((r) => t(`eval.reason.${r}` as MessageKey)).join(", ")}</p>
                 <p className="mt-1">{e.explanation}</p>
                 {e.next_adjustment ? <p className="mt-1 text-yellow-200">{t("policy.next")}: {e.next_adjustment}</p> : null}
               </li>
             ))}
             {missing.slice(0, 50).map((m) => (
-              <li key={m.id} className="flex justify-between gap-3 py-3 text-sm"><span className="min-w-0 truncate">{m.client_name} · {staffName(m.staff_id)}</span><span className="shrink-0 text-amber-200">{t("policy.missing")} · {date(m.recorded_at, { day: "numeric", month: "short" })}</span></li>
+              <li key={m.id} className="flex justify-between gap-3 py-3 text-sm"><span className="min-w-0 truncate">{m.client_name} · {staffName(m.staff_id)}<ClientEmail id={m.client_id} /></span><span className="shrink-0 text-amber-200">{t("policy.missing")} · {date(m.recorded_at, { day: "numeric", month: "short" })}</span></li>
             ))}
           </ul>
         </section>

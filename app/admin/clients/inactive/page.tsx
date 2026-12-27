@@ -1,5 +1,6 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n";
 import FXABrandLogo from "@/components/FXABrandLogo";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -131,6 +132,13 @@ export default function AdminInactiveClientsPage() {
   );
   const [loading, setLoading] = useState(true);
   const [clients, setClients] = useState<ClientRow[]>([]);
+  const { t, date } = useI18n();
+  const [pausedSince, setPausedSince] = useState<Map<string, string>>(new Map());
+  useEffect(() => {
+    if (!clients.length) return;
+    void supabase.from("client_status_log").select("client_id, changed_at").eq("new_status", "inactive").in("client_id", clients.map((c) => c.id)).order("changed_at").then(({ data }) =>
+      setPausedSince(new Map(((data || []) as { client_id: string; changed_at: string }[]).map((row) => [row.client_id, row.changed_at]))));
+  }, [clients]);
   const [packages, setPackages] = useState<SessionPackageRow[]>([]);
   const [purchases, setPurchases] = useState<ClientPurchaseRow[]>([]);
   const [staffProfiles, setStaffProfiles] = useState<StaffProfile[]>([]);
@@ -247,10 +255,7 @@ export default function AdminInactiveClientsPage() {
 
     setReactivatingClientId(client.id);
 
-    const { error } = await supabase
-      .from("clients")
-      .update({ status: "active" })
-      .eq("id", client.id);
+    const { error } = await supabase.rpc("set_client_status", { p_client_id: client.id, p_status: "active", p_reason: null });
 
     if (error) {
       alert(error.message);
@@ -546,6 +551,7 @@ export default function AdminInactiveClientsPage() {
                             <span className="mt-3 inline-flex rounded-full bg-red-500/20 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-red-300">
                               {row.client.status || "inactive"}
                             </span>
+                            <p className="mt-2 text-sm text-gray-200">{pausedSince.get(row.client.id) ? t("status.since", { date: date(pausedSince.get(row.client.id), { day: "numeric", month: "short", year: "numeric" }) }) : t("status.sinceUnknown")}</p>
                           </td>
 
                           <td className="border-y border-white/10 bg-black/45 px-4 py-4 align-top">

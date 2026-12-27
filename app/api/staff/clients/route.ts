@@ -6,7 +6,7 @@ export async function GET(request: Request) {
 
     const { data: clients, error } = await admin
       .from("clients")
-      .select("id, client_code, full_name, status, assigned_trainer_id, assigned_nutrition_coach_id")
+      .select("id, client_code, full_name, email, status, assigned_trainer_id, assigned_nutrition_coach_id")
       .order("full_name")
       .limit(1000);
 
@@ -37,6 +37,7 @@ export async function GET(request: Request) {
           id: client.id,
           clientCode: client.client_code,
           fullName: client.full_name,
+          email: client.email,
           status: client.status,
           trainerName: names.get(client.assigned_trainer_id || "") || null,
           nutritionCoachName:

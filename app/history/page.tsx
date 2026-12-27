@@ -1,4 +1,5 @@
 "use client";
+import { useClientEmails } from "@/lib/clientCards";
 import { SessionTypeBadge } from "@/components/checkin/SessionMode";
 import FXABrandLogo from "@/components/FXABrandLogo";
 import { sessionText } from "@/lib/dataIntegrity";
@@ -140,6 +141,7 @@ export default function HistoryPage() {
     return map;
   }, [trainers]);
 
+  const emailOf = useClientEmails(logs.map((log) => log.client_id));
   const filteredLogs = useMemo(() => {
     const cleanSearch = search.trim().toLowerCase();
 
@@ -151,7 +153,7 @@ export default function HistoryPage() {
 
       return [
         client?.full_name,
-        client?.email,
+        client?.email || emailOf(log.client_id),
         client?.phone,
         trainer?.full_name,
         log.status,
@@ -164,7 +166,7 @@ export default function HistoryPage() {
         .toLowerCase()
         .includes(cleanSearch);
     });
-  }, [logs, search, clientMap, trainerMap]);
+  }, [logs, search, clientMap, trainerMap, emailOf]);
 
   const totalPages = Math.max(1, Math.ceil(filteredLogs.length / pageSize));
 
@@ -690,7 +692,7 @@ export default function HistoryPage() {
                               {client?.full_name || "Unknown Client"}
                             </p>
                             <p className="mt-1 text-xs text-gray-500">
-                              {client?.email || ""}
+                              {client?.email || emailOf(log.client_id)}
                             </p>
                           </td>
 

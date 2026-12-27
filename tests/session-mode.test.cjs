@@ -155,6 +155,27 @@ test('only management sets the client mode, also when adding a client', async ()
   }
 });
 
+test('a mixed client: set by management, every session still offline or online', async () => {
+  const MIX = '20270101100000_client_mode_mix';
+  await as(null);
+  await assert.rejects(rows("update clients set session_mode='mix' where id=$1", [c.A]));
+  await db.exec(read(M + MIX + '.sql')); await db.exec(read(M + MIX + '.sql'));
+  await as('admin');
+  const id = await call('fxa_create_client($1,$2,$3)', [crypto.randomUUID(), { full_name: 'Mixed', session_mode: 'mix' }, {}]);
+  assert.equal((await admin('select session_mode m from clients where id=$1', [id]))[0].m, 'mix');
+  await assert.rejects(admin("update clients set session_mode='other' where id=$1", [c.A]));
+  await setClient('mix');
+  for (const [who, mode, want] of [['ptA', null, 'offline'], ['ncA', null, 'online'], ['ptA', 'online', 'online'], ['ncA', 'offline', 'offline']]) {
+    await admin('delete from session_history'); await save(who, { mode }); assert.equal((await last()).m, want, `${who} ${mode}`);
+  }
+  await as('ptA'); assert.equal((await call('fxa_preview_session($1)', ['qa'])).client_mode, 'mix');
+  for (const [client, want] of [['online', 'online'], ['offline', 'offline']]) { await admin('delete from session_history'); await setClient(client); await save('ptA'); assert.equal((await last()).m, want); }
+  await setClient('mix');
+  await as(null); await db.exec(read('supabase/rollback/' + MIX + '_down.sql'));
+  assert.equal((await admin("select count(*)::int n from clients where session_mode='mix'"))[0].n, 0);
+  await admin('delete from session_history'); await save('ptA'); assert.equal((await last()).m, 'offline');
+});
+
 test('rollback takes nutrition follows from PTs, ends limits and leaves training working', async () => {
   await limit('ptB', false);
   await db.exec(read('supabase/rollback/20261226200000_session_mode_down.sql'));

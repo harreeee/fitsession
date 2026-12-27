@@ -1,4 +1,6 @@
 "use client";
+import { loadOpenHolds, pausedAccount, type PackageHold } from "@/lib/clientStatus";
+import ContactForm from "@/components/client/ContactForm";
 import { sessionTypeKey } from "@/lib/sessionMode";
 import { currentPackage as selectCurrentPackage } from "@/lib/businessTime";
 import { effectivePackageStatus } from "@/lib/packageStatus";
@@ -327,6 +329,11 @@ function ClientPortal() {
 
 
   const [client, setClient] = useState<ClientData | null>(null);
+  const [hold, setHold] = useState<PackageHold | null>(null);
+  const holdFor = client?.id;
+  useEffect(() => {
+    if (holdFor) void loadOpenHolds().then((holds) => setHold(holds.get(holdFor) || null));
+  }, [holdFor]);
   const [feedback, setFeedback] = useState<{ data: MyFeedback; now: number } | null>(null);
   const [upcomingBookings, setUpcomingBookings] = useState<UpcomingBooking[]>(
     []
@@ -649,6 +656,8 @@ function ClientPortal() {
       .maybeSingle();
 
     if (clientError || !clientData) {
+      // A paused client's own row is hidden; the frame around this page explains it.
+      if (await pausedAccount()) return;
       alert(t("client.noAccount"));
       await supabase.auth.signOut();
       router.push("/client/login");
@@ -878,7 +887,9 @@ function ClientPortal() {
                     </span>
                     <span className="text-sm text-zinc-500">{t("client.ofTotal", { total: activePackage?.total_sessions ?? 0 })}</span>
                   </p>
-                  {packageStatus === "expired" ? (
+                  {hold ? (
+                    <p className="mt-1 text-sm font-semibold text-sky-200">{t("hold.badge", { date: formatDay(hold.starts_on, { day: "numeric", month: "short", year: "numeric" }) })}</p>
+                  ) : packageStatus === "expired" ? (
                     <p className="mt-1 text-xs font-semibold text-rose-300">
                       {t("client.packageExpired", { date: formatDay(activePackage.expires_at, { day: "numeric", month: "short", year: "numeric" }) })}
                     </p>
@@ -1120,14 +1131,7 @@ function ClientPortal() {
               </div>
 
               <div className="mt-5 divide-y divide-white/[0.07] border-t border-white/[0.07]">
-                <div className="flex items-center justify-between gap-4 py-4">
-                  <span className="text-sm text-zinc-500">{t("client.email")}</span>
-                  <span className="truncate text-right text-sm text-white">{client.email || "-"}</span>
-                </div>
-                <div className="flex items-center justify-between gap-4 py-4">
-                  <span className="text-sm text-zinc-500">{t("client.phone")}</span>
-                  <span className="text-right text-sm text-white">{client.phone || "-"}</span>
-                </div>
+                <ContactForm email={client.email} phone={client.phone} onSaved={(email, phone) => setClient((current) => (current ? { ...current, email, phone } : current))} />
               </div>
             </section>
 

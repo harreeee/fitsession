@@ -1,5 +1,6 @@
 "use client";
 
+import { loadOpenHolds, type PackageHold } from "@/lib/clientStatus";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,6 +13,7 @@ type Role = "admin" | "manager";
 type ClientRow = {
   id: string;
   client_code: string | null;
+  email: string | null;
   full_name: string;
   status: string | null;
 };
@@ -96,6 +98,7 @@ export default function PackageExpiryAdminPage() {
   const [loading, setLoading] = useState(true);
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [packages, setPackages] = useState<PackageRow[]>([]);
+  const [holds, setHolds] = useState<Map<string, PackageHold>>(new Map());
   const [search, setSearch] = useState("");
   const [showOnlyNeedsAction, setShowOnlyNeedsAction] = useState(true);
   const [editingClientId, setEditingClientId] = useState<string | null>(null);
@@ -117,7 +120,9 @@ export default function PackageExpiryAdminPage() {
     const [clientResult, packageResult] = await Promise.all([
       supabase
         .from("clients")
-        .select("id, client_code, full_name, status")
+        .select("id, client_code, full_name, email, status")
+        // Deactivated clients have nothing to renew; their packages stay on the client page.
+        .or("status.is.null,status.neq.inactive")
         .order("full_name", { ascending: true }),
       supabase
         .from("session_packages")
@@ -138,6 +143,7 @@ export default function PackageExpiryAdminPage() {
       return;
     }
 
+    setHolds(await loadOpenHolds());
     setClients((clientResult.data || []) as ClientRow[]);
     setPackages((packageResult.data || []) as PackageRow[]);
     setLoading(false);
@@ -200,11 +206,11 @@ export default function PackageExpiryAdminPage() {
         client,
         packageRow,
         remaining,
-        expired: Boolean(packageRow?.status === "active" && expiry && expiry < today),
+        expired: !holds.has(client.id) && Boolean(packageRow?.status === "active" && expiry && expiry < today),
         notStarted: Boolean(packageRow?.status === "active" && start && start > today),
       };
     });
-  }, [clients, packages, today]);
+  }, [clients, packages, today, holds]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -214,6 +220,7 @@ export default function PackageExpiryAdminPage() {
         if (!q) return true;
         return (
           row.client.full_name.toLowerCase().includes(q) ||
+          String(row.client.email || "").toLowerCase().includes(q) ||
           String(row.client.client_code || "").toLowerCase().includes(q)
         );
       })
@@ -369,7 +376,9 @@ export default function PackageExpiryAdminPage() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-lg font-semibold text-white">{row.client.full_name}</h2>
+                        {row.client.email ? <span className="min-w-0 truncate text-sm text-gray-400">{row.client.email}</span> : null}
                         <span className="rounded-full border border-white/10 px-2 py-1 text-xs text-gray-400">{row.client.client_code || "No code"}</span>
+                        {holds.has(row.client.id) ? <span className="rounded-full bg-sky-300 px-2 py-1 text-xs font-bold text-black">ĐANG BẢO LƯU / ON HOLD</span> : null}
                         {row.expired && row.remaining > 0 ? <span className="rounded-full bg-red-400 px-2 py-1 text-xs font-bold text-black">EXPIRED - SESSIONS LEFT</span> : null}
                       </div>
                       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-400">

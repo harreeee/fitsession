@@ -1,5 +1,6 @@
 "use client";
 
+import ClientEmail from "@/components/ClientEmail";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabaseClient";
@@ -68,7 +69,7 @@ export default function NutritionAlerts({ compact = false }: { compact?: boolean
       {rows.map((r) => (
         <li key={r.id} className={`rounded-3xl border p-4 ${r.seen_at ? "border-white/10 bg-fxa-surface" : "border-rose-400/40 bg-rose-400/10"}`}>
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="min-w-0 truncate text-lg font-semibold">{r.client_name}</h2>
+            <h2 className="min-w-0 truncate text-lg font-semibold">{r.client_name}<ClientEmail id={r.client_id} /></h2>
             <p className="shrink-0 text-sm text-zinc-300">{date(r.day + "T12:00:00", { weekday: "short", day: "numeric", month: "short" })}, {time(r.created_at)}</p>
           </div>
           <p className="mt-1 text-xl font-bold text-rose-300">{t("goal.over", { count: Math.round(r.eaten_kcal - r.goal_kcal).toLocaleString() })}</p>

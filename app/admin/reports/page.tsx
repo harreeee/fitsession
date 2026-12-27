@@ -232,7 +232,9 @@ function Business({ data, range, mode }: { data: Loaded; range: PeriodRange; mod
   const sourceName = (row: BusinessTransaction) => (lang === "vi" && SOURCE_VI[row.source || "manual"]) || getSourceLabel(row.source);
   const income = data.transactions.filter((row) => row.transaction_type === "income");
   const expense = data.transactions.filter((row) => row.transaction_type === "expense");
-  const debts = data.purchases.filter((p) => (toNumber(p.balance_due) ?? 0) > 0);
+  // Deactivated clients are left out, as on the dashboard and the revenue page.
+  const closed = new Set(data.clients.filter((c) => c.status === "inactive").map((c) => c.id));
+  const debts = data.purchases.filter((p) => (toNumber(p.balance_due) ?? 0) > 0 && !closed.has(p.client_id));
   const overdue = debts.filter((p) => (getDaysUntil(p.debt_deadline) ?? 0) < 0).length;
   const amount = (row: BusinessTransaction) => toNumber(row.amount) ?? 0;
   return (
@@ -377,7 +379,7 @@ function Clients({ data, range }: { data: Loaded; range: PeriodRange }) {
           <h2 className="text-lg font-semibold">{t("report.idle")} <span className="font-normal text-zinc-400">({idle.length})</span></h2>
           {idle.length ? (
             <ul className="mt-2 max-h-96 divide-y divide-white/10 overflow-y-auto">
-              {idle.map((c) => <li key={c.id}><Link href={`/admin/clients/${c.id}`} className="flex min-h-12 items-center justify-between gap-3 text-sm hover:text-yellow-300"><span className="min-w-0 truncate font-semibold">{c.full_name}</span><span className="shrink-0 text-zinc-400">{getStaffName(people.get(c.assigned_trainer_id || ""))}</span></Link></li>)}
+              {idle.map((c) => <li key={c.id}><Link href={`/admin/clients/${c.id}`} className="flex min-h-12 items-center justify-between gap-3 text-sm hover:text-yellow-300"><span className="min-w-0 truncate font-semibold">{c.full_name}{c.email ? <span className="block truncate font-normal text-zinc-400">{c.email}</span> : null}</span><span className="shrink-0 text-zinc-400">{getStaffName(people.get(c.assigned_trainer_id || ""))}</span></Link></li>)}
             </ul>
           ) : <p className="mt-2 text-sm text-zinc-300">{t("report.idleNone")}</p>}
         </section>

@@ -50,7 +50,7 @@ function sections(access: StaffAccessSnapshot): { title: MessageKey; tools: Tool
     {
       title: "staff.sec.mine" as const,
       tools: [
-        ...only(access.role === "trainer", { href: "/trainer/calendar", label: "staff.schedule", hint: "staff.scheduleHint" }),
+        ...only(coach, { href: "/trainer/calendar", label: "staff.schedule", hint: "staff.scheduleHint" }),
         { href: admin ? "/admin/work-tasks" : access.role === "manager" ? "/history/work" : "/work", label: "staff.work" as const, hint: "staff.workHint" as const },
         ...only(coach || management, { href: "/history", label: "staff.history", hint: "staff.historyHint" }),
       ],

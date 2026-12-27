@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server';
 import { bookingContext, fail, BookingError } from '@/lib/booking/server';
+import { PT_ROLES } from '@/lib/role';
 import { getGoogleOAuthUrl, requireEnv } from '@/lib/googleCalendar';
 
 export async function POST(request: Request) {
   try {
-    const { admin, user } = await bookingContext(request, ['trainer']);
+    const { admin, user } = await bookingContext(request, PT_ROLES);
     if (new URL(requireEnv('GOOGLE_REDIRECT_URI')).origin !== new URL(request.url).origin) {
       throw new BookingError('Google callback is not configured for this environment.', 503);
     }

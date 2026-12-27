@@ -1,5 +1,6 @@
 "use client";
 
+import ClientEmail from "@/components/ClientEmail";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { PageSkeleton } from "@/components/ui/PageTitle";
@@ -58,7 +59,7 @@ export default function Cases({ staff, onCount }: { staff: StaffEntry[]; onCount
   const head = (c: Case) => (
     <>
       <div className="flex items-baseline justify-between gap-3">
-        {c.client_id ? <Link href={`/admin/clients/${c.client_id}`} className="text-base font-semibold hover:text-yellow-300">{c.clients?.full_name || "—"}</Link> : <p className="text-base font-semibold">{t("fbAdmin.anonymousClient")}</p>}
+        {c.client_id ? <Link href={`/admin/clients/${c.client_id}`} className="text-base font-semibold hover:text-yellow-300">{c.clients?.full_name || "—"}<ClientEmail id={c.client_id} /></Link> : <p className="text-base font-semibold">{t("fbAdmin.anonymousClient")}</p>}
         <span className={`shrink-0 text-sm font-semibold ${c.status === "new" ? "text-rose-300" : c.status === "resolved" ? "text-emerald-300" : "text-amber-200"}`}>{t(`fbAdmin.case.${c.status}` as MessageKey)}</span>
       </div>
       <p className="mt-0.5 text-sm text-zinc-400">{date(c.created_at)} · {t("fbAdmin.coach")} {name(c.trainer_id)}</p>

@@ -1,5 +1,7 @@
 "use client";
 
+import ClientAvatar from "@/components/ClientAvatar";
+import { withEmail } from "@/lib/clientCards";
 import { useEffect, useState } from "react";
 import { businessDate } from "@/lib/businessTime";
 import { QUESTION_TYPES, questionsAreReady, splitLines, SURVEY_TEMPLATES, type Question, type QuestionType } from "@/lib/feedback";
@@ -7,7 +9,7 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import type { StaffEntry } from "@/lib/staffNames";
 import { supabase } from "@/lib/supabaseClient";
 
-type ClientRow = { id: string; full_name: string; profile_id: string | null; assigned_trainer_id: string | null; assigned_nutrition_coach_id: string | null };
+type ClientRow = { id: string; full_name: string; email: string | null; profile_id: string | null; assigned_trainer_id: string | null; assigned_nutrition_coach_id: string | null };
 /** Options stay as typed text while editing. */
 type Draft = { type: QuestionType; text: string; text_en: string; required: boolean; options: string; options_en: string };
 
@@ -39,7 +41,7 @@ export default function SurveyComposer({ staff, onCancel, onSent }: { staff: Sta
   const [error, setError] = useState("");
 
   useEffect(() => {
-    void supabase.from("clients").select("id, full_name, profile_id, assigned_trainer_id, assigned_nutrition_coach_id").eq("status", "active").order("full_name").limit(2000).then(({ data, error: failure }) => {
+    void supabase.from("clients").select("id, full_name, email, profile_id, assigned_trainer_id, assigned_nutrition_coach_id").eq("status", "active").order("full_name").limit(2000).then(({ data, error: failure }) => {
       if (failure) setError(failure.message);
       setClients((data || []) as ClientRow[]);
     });
@@ -48,7 +50,7 @@ export default function SurveyComposer({ staff, onCancel, onSent }: { staff: Sta
   const name = (id: string | null) => staff.find((s) => s.id === id)?.full_name || "";
   const reachable = clients.filter((c) => c.profile_id);
   const query = plain(search.trim());
-  const shown = reachable.filter((c) => !query || plain(`${c.full_name} ${name(c.assigned_trainer_id)} ${name(c.assigned_nutrition_coach_id)}`).includes(query));
+  const shown = reachable.filter((c) => !query || plain(`${c.full_name} ${c.email || ""} ${name(c.assigned_trainer_id)} ${name(c.assigned_nutrition_coach_id)}`).includes(query));
   const count = everyone ? reachable.length : chosen.size;
   const patch = (index: number, change: Partial<Draft>) => setQuestions((all) => all.map((q, i) => (i === index ? { ...q, ...change } : q)));
 
@@ -140,7 +142,8 @@ export default function SurveyComposer({ staff, onCancel, onSent }: { staff: Sta
                 <li key={c.id}>
                   <label className="flex min-h-12 cursor-pointer items-center gap-3 py-2">
                     <input type="checkbox" checked={chosen.has(c.id)} onChange={() => { const next = new Set(chosen); if (!next.delete(c.id)) next.add(c.id); setChosen(next); }} className="h-5 w-5 shrink-0 accent-yellow-400" />
-                    <span className="min-w-0"><span className="block truncate">{c.full_name}</span><span className="block truncate text-sm text-zinc-400">{[name(c.assigned_trainer_id), name(c.assigned_nutrition_coach_id)].filter(Boolean).join(" · ")}</span></span>
+                    <ClientAvatar id={c.id} name={c.full_name} />
+                    <span className="min-w-0"><span className="block truncate">{withEmail(c.full_name, c.email)}</span><span className="block truncate text-sm text-zinc-400">{[name(c.assigned_trainer_id), name(c.assigned_nutrition_coach_id)].filter(Boolean).join(" · ")}</span></span>
                   </label>
                 </li>
               ))}

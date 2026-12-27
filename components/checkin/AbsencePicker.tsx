@@ -1,5 +1,6 @@
 "use client";
 
+import ClientPicker from "@/components/ClientPicker";
 import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/lib/supabaseClient";
@@ -28,13 +29,7 @@ export default function AbsencePicker({ onPick }: { onPick: (qrToken: string) =>
 
   return (
     <div className="mt-4 rounded-2xl border border-white/15 bg-[#141414] p-4">
-      <label className="block text-sm font-semibold text-white">
-        {t("checkin.absent")}
-        <select value={id} onChange={(e) => setId(e.target.value)} className="mt-2 min-h-12 w-full rounded-xl border border-white/15 bg-black px-3 text-base text-white">
-          <option value="">{t("checkin.chooseClient")}</option>
-          {clients.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
-        </select>
-      </label>
+      <ClientPicker label={t("checkin.absent")} clients={clients} value={id} onChange={setId} />
       {message ? <p role="alert" className="mt-2 text-sm text-rose-200">{message}</p> : null}
       <button type="button" disabled={!id} onClick={pick} className="mt-3 min-h-12 w-full rounded-2xl border border-yellow-400 text-sm font-black text-yellow-300 disabled:opacity-40">{t("checkin.absentNext")}</button>
       <p className="mt-2 text-sm text-zinc-400">{t("checkin.absentHint")}</p>

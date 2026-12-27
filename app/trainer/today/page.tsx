@@ -1,5 +1,9 @@
 "use client";
 
+import { loadOpenHolds } from "@/lib/clientStatus";
+import ChatLink from "@/components/chat/ChatLink";
+import ClientAvatar from "@/components/ClientAvatar";
+import ClientEmail from "@/components/ClientEmail";
 import { sessionTypeKey } from "@/lib/sessionMode";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -107,7 +111,9 @@ export default function TrainerTodayPage() {
         const last = new Map<string, string>();
         for (const r of (lastRes.data || []) as { client_id: string; created_at: string }[]) if (!last.has(r.client_id)) last.set(r.client_id, r.created_at);
         const rows: AttentionRow[] = [];
+        const holds = await loadOpenHolds();
         for (const c of clients) {
+          if (holds.has(c.id)) continue;
           const pkg = currentPackage(pkgs.filter((p) => p.client_id === c.id));
           if (!pkg) continue;
           const remaining = Number(pkg.remaining_sessions ?? 0);
@@ -189,6 +195,7 @@ export default function TrainerTodayPage() {
           <p className="mb-4 rounded-2xl border border-red-400/35 bg-red-400/10 px-4 py-3 text-sm text-red-200">{t("trainer.syncProblems", { count: syncProblems })}</p>
         ) : null}
 
+        <ChatLink href="/coaching/chat" look="row" />
         <NutritionAlerts compact />
         {userId ? <OpenCheckins userId={userId} /> : null}
         <section className="mb-4 rounded-3xl border border-white/10 bg-[#141414] p-4">
@@ -211,11 +218,14 @@ export default function TrainerTodayPage() {
                     p.id === selectedId ? "border-yellow-400 bg-yellow-400 text-black" : "border-white/10 bg-black/40 text-white"
                   }`}
                 >
+                  <span className="flex items-center gap-3"><ClientAvatar id={p.id} name={p.name} /><span className="min-w-0">
                   <span className="block text-sm font-semibold">{p.name}</span>
+                  <ClientEmail id={p.id} className={p.id === selectedId ? "max-w-56 text-black/70" : "max-w-56 text-gray-400"} />
                   <span className={`block text-[11px] ${p.id === selectedId ? "text-black/70" : "text-gray-400"}`}>
                     {p.startsAt ? formatClock(p.startsAt) : t("trainer.myClients")}
                     {p.done ? ` · ${t("trainer.done")}` : ""}
                   </span>
+                  </span></span>
                 </button>
               ))}
             </div>
@@ -226,6 +236,7 @@ export default function TrainerTodayPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-lg font-semibold">{selected.name}</p>
+                  <ClientEmail id={selected.id} />
                   {shownDetail?.pkg ? (
                     <p className="text-sm text-yellow-300">{t("trainer.remaining", { count: Number(shownDetail.pkg.remaining_sessions ?? 0) })}</p>
                   ) : null}
@@ -290,6 +301,7 @@ export default function TrainerTodayPage() {
                 <Link key={r.clientId} href={`/trainer/clients/${r.clientId}`} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#0b0b0b] p-4 hover:border-yellow-400/40">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold">{r.name}</p>
+                    <ClientEmail id={r.clientId} />
                     <p className="text-xs text-gray-400">
                       {t("trainer.unreserved", { count: r.unreserved })}
                       {r.expiresAt ? ` · ${t("trainer.expiresOn", { date: formatDay(r.expiresAt, { day: "numeric", month: "short" }) })}` : ""}

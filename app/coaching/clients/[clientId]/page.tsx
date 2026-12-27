@@ -1,5 +1,6 @@
 "use client";
 
+import ClientEmail from "@/components/ClientEmail";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -261,6 +262,7 @@ export default function ClientWorkoutsPage() {
         <ClientTabs clientId={clientId} active="workouts" adminSide={access.role === "admin" || access.role === "manager"} />
         <div className="flex flex-wrap items-end justify-between gap-3">
           <h1 className="text-2xl font-semibold">{t("workout.clientWorkouts", { name: clientName || t("common.client") })}</h1>
+          <ClientEmail id={clientId} />
           {canEdit ? <Link href={`/coaching/documents?client=${clientId}`} className="text-sm font-semibold text-yellow-300">{t("library.sendDocument")} →</Link> : null}
         </div>
 

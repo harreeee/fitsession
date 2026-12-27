@@ -1,5 +1,6 @@
 "use client";
 
+import ClientPicker from "@/components/ClientPicker";
 import { useState } from "react";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { assignWorkouts, newRequestId, programError } from "@/lib/programApi";
@@ -8,7 +9,6 @@ import { inLanguage, isSupportWork, libraryName, sortItems, type Exercise, type 
 
 type Client = { id: string; full_name: string };
 const button = "min-h-11 rounded-xl border border-white/20 px-4 text-sm font-semibold";
-const field = "mt-1 min-h-12 w-full rounded-xl border border-white/15 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
 
 /** One library workout: what it is for, its exercises, and giving it to a client. `clients` is null for readers. */
 export default function TemplateCard({ template, program, exercises, clients, onEdit, onDuplicate, onAssigned }: { template: Template; program?: string; exercises: Map<string, Exercise>; clients: Client[] | null; onEdit?: () => void; onDuplicate?: () => void; onAssigned: (client: Client) => void }) {
@@ -83,12 +83,7 @@ export default function TemplateCard({ template, program, exercises, clients, on
         <div className="mt-4 border-t border-white/10 pt-4">
           {clients.length ? (
             <>
-              <label className="block text-sm text-zinc-300">{t("lib.assignTo", { title })}
-                <select value={clientId} onChange={(e) => { setClientId(e.target.value); setRequestId(newRequestId()); }} className={field}>
-                  <option value="">{t("common.client")}…</option>
-                  {clients.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
-                </select>
-              </label>
+              <ClientPicker label={t("lib.assignTo", { title })} clients={clients} value={clientId} onChange={(id) => { setClientId(id); setRequestId(newRequestId()); }} />
               <OptionalBlocks template={template} exercises={exercises} chosen={optional} onChange={(blocks) => { setOptional(blocks); setRequestId(newRequestId()); }} />
               <div role="radiogroup" aria-label={t("workout.mode")} className="mt-3 grid grid-cols-2 gap-2">
                 {(["pt", "self"] as const).map((m) => (

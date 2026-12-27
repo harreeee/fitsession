@@ -74,6 +74,10 @@ export function isClient(role: AppRoleValue): boolean {
   return role === "client";
 }
 
+/** Who can be a client's PT and take bookings: a nutrition coach can be both. */
+export const PT_ROLES = ["trainer", "nutrition_coach"];
+export const canBePt = (role: string | null | undefined): boolean => PT_ROLES.includes(role || "");
+
 export function isStaffRole(role: AppRoleValue): boolean {
   return role === "trainer" || role === "nutrition_coach";
 }

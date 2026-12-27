@@ -1,4 +1,6 @@
 "use client";
+import { withEmail } from "@/lib/clientCards";
+import AccountCurrency from "@/components/admin/AccountCurrency";
 import { allRows } from "@/lib/dataIntegrity";
 import { businessDate, currentPackage as selectCurrentPackage } from "@/lib/businessTime";
 
@@ -164,6 +166,8 @@ type ClientRelation = {
   id: string;
   full_name: string | null;
   client_code: string | null;
+  email: string | null;
+  status: string | null;
 };
 
 type ClientDebt = {
@@ -393,11 +397,17 @@ export default function RevenuePage() {
   const [accounts, setAccounts] = useState<FinanceAccount[]>([]);
   const [categories, setCategories] = useState<FinanceCategory[]>([]);
   const [transactions, setTransactions] = useState<BusinessTransaction[]>([]);
-  const [clientNames, setClientNames] = useState<Map<string, { id: string; full_name: string | null; client_code: string | null }>>(new Map());
+  const [clientNames, setClientNames] = useState<Map<string, { id: string; full_name: string | null; client_code: string | null; email: string | null }>>(new Map());
   const [payables, setPayables] = useState<BusinessPayable[]>([]);
   const [transfers, setTransfers] = useState<FinanceTransfer[]>([]);
   const [staff, setStaff] = useState<StaffProfile[]>([]);
-  const [clientDebts, setClientDebts] = useState<ClientDebt[]>([]);
+  const [allClientDebts, setClientDebts] = useState<ClientDebt[]>([]);
+  // Debts of deactivated clients stay recorded but leave the lists and totals until asked for.
+  const [showInactiveDebts, setShowInactiveDebts] = useState(false);
+  const inactiveDebts = useMemo(() => allClientDebts.filter((row) => getClient(row.clients)?.status === "inactive"), [allClientDebts]);
+  const clientDebts = useMemo(() => (showInactiveDebts ? allClientDebts : allClientDebts.filter((row) => getClient(row.clients)?.status !== "inactive")), [allClientDebts, showInactiveDebts]);
+  // Opened from the dashboard: /admin/revenue?tab=payables&debt=<id>
+  const [openDebtId, setOpenDebtId] = useState("");
 
   const [transactionType, setTransactionType] = useState<"income" | "expense">("income");
   const [transactionAccountId, setTransactionAccountId] = useState("");
@@ -494,10 +504,10 @@ export default function RevenuePage() {
         .order("full_name"),
       supabase
         .from("client_purchases")
-        .select("id, client_id, plan_name, price, amount_paid, balance_due, debt_deadline, debt_month, status, created_at, clients(id, full_name, client_code)")
+        .select("id, client_id, plan_name, price, amount_paid, balance_due, debt_deadline, debt_month, status, created_at, clients(id, full_name, client_code, email, status)")
         .gt("balance_due", 0)
         .order("debt_deadline", { ascending: true, nullsFirst: false }),
-      supabase.from("clients").select("id, full_name, client_code"),
+      supabase.from("clients").select("id, full_name, client_code, email"),
     ]);
 
     const firstError = [
@@ -531,7 +541,7 @@ export default function RevenuePage() {
     setClientDebts((debtResult.data || []) as ClientDebt[]);
     setClientNames(
       new Map(
-        ((clientNameResult.data || []) as { id: string; full_name: string | null; client_code: string | null }[]).map((c) => [c.id, c]),
+        ((clientNameResult.data || []) as { id: string; full_name: string | null; client_code: string | null; email: string | null }[]).map((c) => [c.id, c]),
       ),
     );
 
@@ -579,6 +589,14 @@ export default function RevenuePage() {
         setRole(currentRole);
         setCheckingRole(false);
         await fetchData();
+        // The dashboard opens the debt list, on one debt when asked.
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("tab") === "payables") {
+          const debt = params.get("debt") || "";
+          setActiveTab("payables");
+          setOpenDebtId(debt);
+          window.setTimeout(() => document.getElementById(debt ? `debt-${debt}` : "client-debts")?.scrollIntoView({ block: debt ? "center" : "start" }), 150);
+        }
         return;
       }
       if (currentRole === "trainer" || currentRole === "nutrition_coach") {
@@ -824,7 +842,7 @@ export default function RevenuePage() {
 
   function debtLabel(row: ClientDebt) {
     const client = getClient(row.clients);
-    return `${client?.full_name || client?.client_code || "Khách hàng"} · ${row.plan_name || "Công nợ"} · còn nợ ${money(row.balance_due)}`;
+    return `${withEmail(client?.full_name || client?.client_code || "Khách hàng", client?.email)} · ${row.plan_name || "Công nợ"} · còn nợ ${money(row.balance_due)}`;
   }
 
   function selectTransactionDebt(debtId: string) {
@@ -1650,6 +1668,7 @@ export default function RevenuePage() {
                               <div key={row.id} className="flex items-center justify-between gap-3 py-3">
                                 <div className="min-w-0">
                                   <p className="truncate text-sm font-medium">{client?.full_name || client?.client_code || "Khách hàng"}</p>
+                                  {client?.email ? <p className="truncate text-xs text-zinc-400">{client.email}</p> : null}
                                   <p className="truncate text-xs text-zinc-500">{row.plan_name || "Công nợ"} · hạn {formatDate(row.debt_deadline)}</p>
                                 </div>
                                 <div className="flex shrink-0 items-center gap-2">
@@ -1815,7 +1834,7 @@ export default function RevenuePage() {
                             <tr key={row.id} className="border-b border-white/[0.06]">
                               <td className="whitespace-nowrap px-3 py-3 text-zinc-400 tabular-nums">{formatDate(row.transaction_date)}</td>
                               <td className="px-3 py-3 text-xs uppercase text-zinc-400">{row.transaction_type === "income" ? "Thu" : row.transaction_type === "expense" ? "Chi" : "Điều chỉnh"}</td>
-                              <td className="max-w-[320px] px-3 py-3"><p className="font-medium">{row.title}</p>{row.client_id ? <p className="mt-1 text-sm font-semibold text-yellow-300">{clientNames.get(row.client_id)?.full_name || "Khách không rõ"}{clientNames.get(row.client_id)?.client_code ? <span className="ml-2 text-xs font-normal text-zinc-400">{clientNames.get(row.client_id)?.client_code}</span> : null}</p> : <p className="mt-1 text-xs text-zinc-500">{row.counterparty || "-"}</p>}</td>
+                              <td className="max-w-[320px] px-3 py-3"><p className="font-medium">{row.title}</p>{row.client_id ? <p className="mt-1 text-sm font-semibold text-yellow-300">{clientNames.get(row.client_id)?.full_name || "Khách không rõ"}{clientNames.get(row.client_id)?.client_code ? <span className="ml-2 text-xs font-normal text-zinc-400">{clientNames.get(row.client_id)?.client_code}</span> : null}{clientNames.get(row.client_id)?.email ? <span className="block truncate text-xs font-normal text-zinc-400">{clientNames.get(row.client_id)?.email}</span> : null}</p> : <p className="mt-1 text-xs text-zinc-500">{row.counterparty || "-"}</p>}</td>
                               <td className="px-3 py-3 text-zinc-300">{categoryMap.get(row.category_id || "")?.name || REPORT_GROUP_LABELS[row.report_group || "cash_only"]}</td>
                               <td className="whitespace-nowrap px-3 py-3 text-zinc-300">{isAdmin && !row.transfer_id && (row.transaction_type === "income" || row.transaction_type === "expense") ? (
                                 <select
@@ -1846,9 +1865,38 @@ export default function RevenuePage() {
 
               {activeTab === "payables" ? (
                 <div className="space-y-4">
+                  <div id="client-debts" className="scroll-mt-20">
                   <Card eyebrow="Công nợ khách hàng" title={`Khách còn nợ · ${money(summary.receivable)}`}>
-                    <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-sm"><thead><tr className="border-b border-white/10 text-xs text-zinc-500"><th className="px-3 py-3 font-medium">Khách hàng</th><th className="px-3 py-3 font-medium">Nội dung</th><th className="px-3 py-3 text-right font-medium">Đã thu</th><th className="px-3 py-3 text-right font-medium">Còn nợ</th><th className="px-3 py-3 font-medium">Hạn</th>{isAdmin ? <th className="px-3 py-3"><span className="sr-only">Thao tác</span></th> : null}</tr></thead><tbody>{clientDebts.map((row) => { const client = getClient(row.clients); return <tr key={row.id} className="border-b border-white/[0.06]"><td className="px-3 py-3">{client?.full_name || "Không rõ"}<p className="text-xs text-zinc-500">{client?.client_code || "-"}</p></td><td className="px-3 py-3 text-zinc-300">{row.plan_name || "Công nợ khách hàng"}</td><td className="px-3 py-3 text-right tabular-nums text-emerald-300">{money(row.amount_paid)}</td><td className="px-3 py-3 text-right font-semibold tabular-nums text-rose-300">{money(row.balance_due)}</td><td className="px-3 py-3 text-zinc-400">{formatDate(row.debt_deadline)}</td>{isAdmin ? <td className="px-3 py-3 text-right"><button type="button" onClick={() => startDebtPayment(row.id)} className="min-h-9 rounded-lg border border-yellow-400/60 px-3 text-xs font-semibold text-yellow-300 hover:bg-yellow-400/10">Thu nợ</button></td> : null}</tr>; })}</tbody></table>{clientDebts.length === 0 ? <p className="py-8 text-center text-zinc-500">Không có khách còn nợ.</p> : null}</div>
+                    <ul className="divide-y divide-white/[0.08]">
+                      {clientDebts.map((row) => {
+                        const client = getClient(row.clients);
+                        const late = Boolean(row.debt_deadline && row.debt_deadline.slice(0, 10) < businessDate());
+                        return (
+                          <li key={row.id} id={`debt-${row.id}`} className={`scroll-mt-24 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-4 ${openDebtId === row.id ? "-mx-3 rounded-2xl border-2 border-yellow-400 bg-yellow-400/10 px-3" : ""}`}>
+                            <div className="min-w-0 flex-1 basis-56">
+                              <p className="truncate text-base font-semibold">{client?.full_name || "Không rõ"}{client?.status === "inactive" ? <span className="ml-2 text-sm font-normal text-zinc-400">đã deactivate</span> : null}</p>
+                              {client?.email ? <p className="truncate text-sm text-zinc-300">{client.email}</p> : null}
+                              <p className="truncate text-sm text-zinc-400">{[client?.client_code, row.plan_name || "Công nợ khách hàng"].filter(Boolean).join(" · ")}</p>
+                            </div>
+                            <div className="basis-40">
+                              <p className="text-lg font-bold tabular-nums text-rose-300">{money(row.balance_due)}</p>
+                              <p className="text-sm text-zinc-400">Đã thu {money(row.amount_paid)}</p>
+                            </div>
+                            <p className={`basis-36 text-sm ${late ? "font-semibold text-rose-300" : "text-zinc-300"}`}>{row.debt_deadline ? `${late ? "Quá hạn" : "Hạn"} ${formatDate(row.debt_deadline)}` : "Chưa có hạn"}</p>
+                            {isAdmin ? <button type="button" onClick={() => startDebtPayment(row.id)} className="min-h-12 rounded-xl bg-yellow-400 px-5 text-sm font-bold text-black hover:bg-yellow-300">Thu nợ</button> : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    {clientDebts.length === 0 ? <p className="py-8 text-center text-zinc-400">Không có khách còn nợ.</p> : null}
+                    {inactiveDebts.length > 0 ? (
+                      <p className="mt-3 border-t border-white/10 pt-3 text-sm text-zinc-300">
+                        {showInactiveDebts ? "Đang hiện" : "Đang ẩn"} {inactiveDebts.length} khoản nợ ({money(inactiveDebts.reduce((sum, row) => sum + numberValue(row.balance_due), 0))}) của khách đã deactivate{showInactiveDebts ? "." : ", không tính vào tổng."}
+                        <button type="button" onClick={() => setShowInactiveDebts((on) => !on)} className="ml-2 min-h-11 font-semibold text-yellow-300">{showInactiveDebts ? "Ẩn đi" : "Hiện ra"}</button>
+                      </p>
+                    ) : null}
                   </Card>
+                  </div>
 
                   <Card eyebrow="Tạo công nợ phải trả (CAD)" title="Lương, chi phí quản lý, thuế, Marketing và nhà cung cấp" action={<Link href="/admin/revenue/payroll" className="rounded-xl border border-yellow-400/30 px-4 py-2 text-sm text-yellow-300">Mở báo lương PT</Link>}>
                     <form onSubmit={addPayable} className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -1925,7 +1973,12 @@ export default function RevenuePage() {
                                 <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold">{account.name}</h3><p className="mt-1 text-xs text-zinc-500">{ACCOUNT_TYPES.find((item) => item.value === account.account_type)?.label} · {normalizeCurrency(account.currency)}</p></div><span className={`rounded-full px-2 py-1 text-[10px] uppercase ${account.is_active ? "bg-emerald-400/10 text-emerald-300" : "bg-zinc-700 text-zinc-300"}`}>{account.is_active ? "Active" : "Inactive"}</span></div>
                                 <p className={`mt-4 text-2xl font-semibold tabular-nums ${(accountBalances.get(account.id) || 0) < 0 ? "text-rose-300" : "text-yellow-300"}`}>{money(accountBalances.get(account.id) || 0, account.currency)}</p>
                                 <p className="mt-1 text-xs text-zinc-500">Số dư đầu kỳ: {money(account.opening_balance, account.currency)}</p>
-                                {isAdmin ? <button type="button" onClick={() => void toggleAccount(account)} className="mt-4 text-xs text-zinc-400 hover:text-yellow-300">{account.is_active ? "Ngừng sử dụng" : "Kích hoạt lại"}</button> : null}
+                                {isAdmin ? (
+                                  <div className="mt-2 flex flex-wrap items-center gap-x-5">
+                                    {account.is_active ? <AccountCurrency account={account} balance={accountBalances.get(account.id) || 0} used={transactions.some((row) => row.account_id === account.id)} onDone={(text) => { setMessage(text); void fetchData(); }} /> : null}
+                                    <button type="button" onClick={() => void toggleAccount(account)} className="min-h-11 text-sm text-zinc-300 hover:text-yellow-300">{account.is_active ? "Ngừng sử dụng" : "Kích hoạt lại"}</button>
+                                  </div>
+                                ) : null}
                               </div>
                             ))}
                           </div>
@@ -1939,7 +1992,7 @@ export default function RevenuePage() {
                       <form onSubmit={addAccount} className="grid gap-3 sm:grid-cols-2">
                         <label className="grid gap-1 sm:col-span-2"><span className="text-xs text-zinc-400">Tên tài khoản</span><input value={accountName} onChange={(event) => setAccountName(event.target.value)} placeholder="Ví dụ: Vietcombank" disabled={!isAdmin} className={inputClass()} required /></label>
                         <label className="grid gap-1"><span className="text-xs text-zinc-400">Loại</span><select value={accountType} onChange={(event) => setAccountType(event.target.value as AccountType)} disabled={!isAdmin} className={selectClass()}>{ACCOUNT_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-                        <label className="grid gap-1"><span className="text-xs text-zinc-400">Tiền tệ (không đổi được sau khi có giao dịch)</span><select value={accountCurrencyInput} onChange={(event) => setAccountCurrencyInput(normalizeCurrency(event.target.value))} disabled={!isAdmin} className={selectClass()}>{FINANCE_CURRENCIES.map((code) => <option key={code} value={code}>{CURRENCY_LABELS[code]}</option>)}</select></label>
+                        <label className="grid gap-1"><span className="text-xs text-zinc-400">Tiền tệ</span><select value={accountCurrencyInput} onChange={(event) => setAccountCurrencyInput(normalizeCurrency(event.target.value))} disabled={!isAdmin} className={selectClass()}>{FINANCE_CURRENCIES.map((code) => <option key={code} value={code}>{CURRENCY_LABELS[code]}</option>)}</select></label>
                         <label className="grid gap-1 sm:col-span-2"><span className="text-xs text-zinc-400">Số dư đầu kỳ ({accountCurrencyInput})</span><input type="number" step={currencyStep(accountCurrencyInput)} value={accountOpeningBalance} onChange={(event) => setAccountOpeningBalance(event.target.value)} disabled={!isAdmin} className={inputClass()} /></label>
                         <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/30 px-3 py-2 sm:col-span-2"><input type="checkbox" checked={accountAllowNegative} onChange={(event) => setAccountAllowNegative(event.target.checked)} disabled={!isAdmin} /><span className="text-sm text-zinc-300">Cho phép số dư âm, phù hợp thẻ tín dụng / hạn mức</span></label>
                         <textarea value={accountNotes} onChange={(event) => setAccountNotes(event.target.value)} placeholder="Ghi chú" aria-label="Ghi chú" disabled={!isAdmin} className={`${inputClass()} min-h-20 sm:col-span-2`} />

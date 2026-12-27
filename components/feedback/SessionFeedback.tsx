@@ -1,5 +1,6 @@
 "use client";
 
+import ClientEmail from "@/components/ClientEmail";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { PageSkeleton } from "@/components/ui/PageTitle";
@@ -115,7 +116,7 @@ export default function SessionFeedback({ staff }: { staff: StaffEntry[] }) {
           {shown.slice(0, 200).map((r) => (
             <li key={r.session_history_id} className="py-4">
               <div className="flex items-baseline justify-between gap-3">
-                <Link href={`/admin/clients/${r.client_id}`} className="min-w-0 truncate text-base font-semibold hover:text-yellow-300">{r.clients?.full_name || "—"}</Link>
+                <Link href={`/admin/clients/${r.client_id}`} className="min-w-0 truncate text-base font-semibold hover:text-yellow-300">{r.clients?.full_name || "—"}<ClientEmail id={r.client_id} /></Link>
                 <span className={`shrink-0 text-lg font-semibold tabular-nums ${r.rating <= 2 ? "text-rose-300" : r.rating === 3 ? "text-amber-200" : "text-emerald-300"}`}>{r.rating}/5</span>
               </div>
               <p className="mt-0.5 text-sm text-zinc-400">{name(r.staff_id)} · {date(r.session_history?.created_at || r.created_at)}</p>

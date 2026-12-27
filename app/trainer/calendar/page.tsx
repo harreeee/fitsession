@@ -1,5 +1,8 @@
 'use client';
 
+import { useClientEmails, withEmail } from "@/lib/clientCards";
+import ClientEmail from "@/components/ClientEmail";
+import { canBePt } from '@/lib/role';
 import { MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import TrainerNav from '@/components/TrainerNav';
@@ -183,6 +186,7 @@ export default function TrainerCalendarPage() {
   const [windows, setWindows] = useState<Window[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [bookings, setBookings] = useState<Booking[]>([]);
+  const emailOf = useClientEmails(bookings.map((booking) => booking.client_id));
   const [staff, setStaff] = useState<Staff[]>([]);
   const [viewer, setViewer] = useState<Viewer | null>(null);
   const [selectedTrainerId, setSelectedTrainerId] = useState('all');
@@ -201,7 +205,7 @@ export default function TrainerCalendarPage() {
   const lock = useRef(false);
 
   const managerView = canViewAll(viewer?.role);
-  const activeTrainerId = managerView ? (selectedTrainerId === 'all' ? null : selectedTrainerId) : viewer?.role === 'trainer' ? viewer.id : null;
+  const activeTrainerId = managerView ? (selectedTrainerId === 'all' ? null : selectedTrainerId) : canBePt(viewer?.role) ? viewer!.id : null;
   const selectedTrainer = staff.find((trainer) => trainer.id === activeTrainerId);
   const todayKey = businessDate();
 
@@ -230,7 +234,7 @@ export default function TrainerCalendarPage() {
       ? nextTrainerId === 'all'
         ? null
         : nextTrainerId
-      : nextViewer.role === 'trainer'
+      : canBePt(nextViewer.role)
         ? nextViewer.id
         : null;
 
@@ -247,7 +251,7 @@ export default function TrainerCalendarPage() {
     setConnection(schedule.connection);
     setCalendarTrainerId(schedule.trainerId);
 
-    if (!nextManagerView && nextViewer.role === 'trainer') {
+    if (!nextManagerView && canBePt(nextViewer.role)) {
       setSelectedTrainerId(nextViewer.id);
     }
   }
@@ -399,9 +403,10 @@ export default function TrainerCalendarPage() {
             }}
             className="absolute left-1 right-1 overflow-hidden rounded-xl border border-yellow-300/40 bg-yellow-400 p-2 text-left text-[11px] font-black text-black shadow-xl shadow-yellow-500/10 transition hover:brightness-110"
             style={eventStyle(booking.starts_at, booking.ends_at)}
-            title={`${booking.client_name} — ${booking.trainer_name || 'Trainer'}`}
+            title={`${withEmail(booking.client_name, emailOf(booking.client_id))} — ${booking.trainer_name || 'Trainer'}`}
           >
             <p className="truncate">{timeOnly(booking.starts_at)} {booking.client_name}</p>
+            <ClientEmail id={booking.client_id} className="text-[11px] opacity-80" />
             <p className="truncate text-black/65">{booking.trainer_name || 'Trainer'}</p>
           </button>
         ))}
@@ -662,6 +667,7 @@ export default function TrainerCalendarPage() {
               <div>
                 <p className="text-xs font-black uppercase tracking-[0.25em] text-yellow-400">Booking Detail</p>
                 <h2 className="mt-2 text-3xl font-black">{selectedBooking.client_name}</h2>
+                <ClientEmail id={selectedBooking.client_id} />
               </div>
               <button type="button" onClick={() => setSelectedBooking(null)} className="rounded-full border border-white/10 px-3 py-1 text-sm text-zinc-400">Close</button>
             </div>
