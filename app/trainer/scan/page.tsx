@@ -18,7 +18,7 @@ import SessionEvaluations from "@/components/checkin/SessionEvaluations";
 import StaffCode from "@/components/checkin/StaffCode";
 import { FollowTypePicker, SessionModePicker, SessionTypeBadge } from "@/components/checkin/SessionMode";
 import { createQrReader, startQrReader } from "@/lib/qrCamera";
-import { defaultMode, sessionTypeKey, type SessionMode } from "@/lib/sessionMode";
+import { defaultMode, sessionTypeKey, startMode, type ClientMode, type SessionMode } from "@/lib/sessionMode";
 import { checkinError, CLIENT_CODE, reopenCheckin, startCheckin, timeLeft, type Checkin, type DbError } from "@/lib/checkin";
 import { HOME_READY, playBadge, prepareCelebrations } from "@/lib/celebrate";
 import StaffBottomNav from "@/components/StaffBottomNav";
@@ -347,7 +347,7 @@ export default function TrainerScanPage() {
   const [scanType, setScanType] = useState<SessionType>("training");
   const [pickedMode, setPickedMode] = useState<SessionMode | null>(null);
   const [recordMode, setRecordMode] = useState<SessionMode>("offline");
-  const [clientMode, setClientMode] = useState<SessionMode | null>(null);
+  const [clientMode, setClientMode] = useState<ClientMode | null>(null);
   const router = useRouter();
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const scanningLockRef = useRef(false);
@@ -1192,8 +1192,8 @@ export default function TrainerScanPage() {
   const toScanTop=()=>window.setTimeout(()=>document.getElementById("scan")?.scrollIntoView({block:"start"}),80);
 
   /** The staff choice, then the client's setting, then the role. Staff can still switch in the form. */
-  function showMode(picked:SessionMode|null|undefined,ofClient:SessionMode|null|undefined){
-    setClientMode(ofClient??null);setRecordMode(picked??ofClient??defaultMode(trainerRole));
+  function showMode(picked:SessionMode|null|undefined,ofClient:ClientMode|null|undefined){
+    setClientMode(ofClient??null);setRecordMode(startMode(picked,ofClient,trainerRole));
   }
 
   /** Verified: opens the session record, with what was typed before or the workout recorded today. */

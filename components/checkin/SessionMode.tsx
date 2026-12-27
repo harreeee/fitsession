@@ -1,7 +1,7 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n";
-import { sessionTypeKey, type FollowType, type SessionMode } from "@/lib/sessionMode";
+import { sessionTypeKey, type ClientMode, type FollowType, type SessionMode } from "@/lib/sessionMode";
 
 const ACTIVE: Record<FollowType, string> = { offline: "bg-yellow-400 text-black", online: "bg-sky-400 text-black", nutrition: "bg-emerald-400 text-black" };
 
@@ -32,13 +32,13 @@ export function FollowTypePicker({ value, auto, onChange }: { value: FollowType;
 }
 
 /** In the session record: the last chance to correct it before saving. */
-export function SessionModePicker({ value, clientMode, disabled, onChange }: { value: SessionMode; clientMode: SessionMode | null; disabled: boolean; onChange: (value: SessionMode) => void }) {
+export function SessionModePicker({ value, clientMode, disabled, onChange }: { value: SessionMode; clientMode: ClientMode | null; disabled: boolean; onChange: (value: SessionMode) => void }) {
   const { t } = useI18n();
   return (
     <div className="mb-4">
       <p className="mb-2 text-[11px] font-black uppercase tracking-[0.1em] text-yellow-400">{t("mode.recordLabel")}</p>
       <Choices label={t("mode.recordLabel")} options={["offline", "online"] as const} value={value} disabled={disabled} onChange={onChange} />
-      {clientMode ? (
+      {clientMode === "mix" ? <p className="mt-2 text-sm leading-6 text-amber-200">{t("mode.mixCheck")}</p> : clientMode ? (
         <p className={`mt-2 text-sm leading-6 ${clientMode === value ? "text-zinc-400" : "text-amber-200"}`}>
           {t("mode.clientSet", { mode: t(`mode.${clientMode}`) })}
           {clientMode === value ? "" : ` ${t("mode.differs", { mode: t(`mode.${value}`) })}`}

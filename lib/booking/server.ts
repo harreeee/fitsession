@@ -1,7 +1,8 @@
+import { PT_ROLES } from '../role';
 import { createClient } from '@supabase/supabase-js';
 import { createServiceSupabaseClient, getUserFromRequest } from '../supabaseServer';
 export class BookingError extends Error { constructor(message: string, public status = 400) { super(message); } }
-export async function bookingContext(request: Request, roles = ['admin', 'manager', 'trainer', 'client']) {
+export async function bookingContext(request: Request, roles = ['admin', 'manager', ...PT_ROLES, 'client']) {
   const { user, token } = await getUserFromRequest(request);
   if (!user || !token) throw new BookingError('Please sign in again.', 401);
   const admin = createServiceSupabaseClient();

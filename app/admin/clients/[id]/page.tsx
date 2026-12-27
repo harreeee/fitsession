@@ -1,5 +1,8 @@
 "use client";
 
+import GenderSelect from "@/components/admin/GenderSelect";
+import { canBePt } from "@/lib/role";
+import type { SessionMode } from "@/lib/sessionMode";
 import OverviewProgramCard from "@/components/programs/OverviewProgramCard";
 import AccountSelect from "../../../../components/AccountSelect";
 import { SessionHistoryFilterBar, SessionHistoryFooter, SessionHistorySummary } from "../../../../components/SessionHistoryControls";
@@ -26,7 +29,7 @@ import {
 } from "../../../../lib/role";
 import { SessionTypeBadge } from "@/components/checkin/SessionMode";
 import ClientSessionMode from "@/components/admin/ClientSessionMode";
-import type { SessionMode } from "@/lib/sessionMode";
+import type { ClientMode } from "@/lib/sessionMode";
 
 type ClientDetail = {
   id: string;
@@ -45,7 +48,7 @@ type ClientDetail = {
   sales_person_id: string | null;
   assigned_trainer_id: string | null;
   assigned_nutrition_coach_id: string | null;
-  session_mode: SessionMode | null;
+  session_mode: ClientMode | null;
   created_at: string | null;
 };
 
@@ -549,7 +552,7 @@ function AdminClientDetailPageContent() {
 
     setSalesPeople(cleanStaffPeople);
     setTrainerOptions(
-      cleanStaffPeople.filter((person) => person.role === "trainer"),
+      cleanStaffPeople.filter((person) => canBePt(person.role)),
     );
     setNutritionCoachOptions(
       cleanStaffPeople.filter((person) => person.role === "nutrition_coach"),
@@ -1442,12 +1445,7 @@ function AdminClientDetailPageContent() {
                   <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">
                     Gender
                   </span>
-                  <input
-                    value={editGender}
-                    onChange={(event) => setEditGender(event.target.value)}
-                    disabled={!allowBasicInfoEdit}
-                    className="w-full rounded-2xl border border-yellow-500/30 bg-black/60 px-4 py-3 text-sm font-normal text-white outline-none focus:border-yellow-400 disabled:opacity-70"
-                  />
+                  <GenderSelect value={editGender} onChange={setEditGender} />
                 </label>
 
                 <label>
@@ -2916,7 +2914,7 @@ function AdminClientDetailPageContent() {
 
                   {trainerOptions.map((person) => (
                     <option key={person.id} value={person.id}>
-                      {person.full_name || "Unnamed Trainer"}
+                      {person.full_name || "Unnamed Trainer"}{person.role === "nutrition_coach" ? " · Nutrition Coach" : ""}
                     </option>
                   ))}
                 </select>
