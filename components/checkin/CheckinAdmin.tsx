@@ -1,10 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
-import { getCurrentUserRole } from "@/lib/checkUserRole";
+import { PageSkeleton } from "@/components/ui/PageTitle";
 import { CHECKIN_COLUMNS, checkinError, checkinState, type CheckinRow, type CheckinState, type MissingEvaluation } from "@/lib/checkin";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { fetchStaffDirectory, type StaffEntry } from "@/lib/staffNames";
@@ -23,11 +20,9 @@ const input = "mt-1 min-h-12 w-full rounded-xl border border-white/15 bg-black p
 const card = "mt-5 rounded-3xl border border-white/10 bg-[#121212] p-4";
 const DAYS = 14;
 
-/** Switches for the check-in rules, and what they show. Managers read; only an admin changes. */
-export default function CheckinAdminPage() {
-  const router = useRouter();
+/** Check-in switches and scans, or the coaches' own ratings. Managers read; only an admin changes. */
+export default function CheckinAdmin({ view, role }: { view: "checkin" | "ratings"; role: string }) {
   const { t, date, time } = useI18n();
-  const [role, setRole] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [policies, setPolicies] = useState<Policy[]>([]);
   const [group, setGroup] = useState<string[]>([]);
@@ -72,12 +67,8 @@ export default function CheckinAdminPage() {
   }, []);
 
   useEffect(() => {
-    void getCurrentUserRole().then(({ role: current }) => {
-      if (current !== "admin" && current !== "manager") return router.push("/login");
-      setRole(current);
-      return load();
-    });
-  }, [router, load]);
+    void Promise.resolve().then(load);
+  }, [load]);
 
   async function run(action: () => PromiseLike<{ error: { message: string; hint?: string } | null }>, done = t("policy.saved")) {
     setBusy(true);
@@ -110,7 +101,7 @@ export default function CheckinAdminPage() {
     void load();
   }
 
-  if (!ready) return <main className="min-h-screen bg-black px-3 pt-5"><div className="mx-auto max-w-3xl"><PageSkeleton /></div></main>;
+  if (!ready) return <PageSkeleton />;
 
   const admin = role === "admin";
   const clientName = (id: string | null | undefined) => clients.find((c) => c.id === id)?.full_name || "—";
@@ -124,13 +115,11 @@ export default function CheckinAdminPage() {
   const coaches = staff.filter((s) => ["admin", "trainer", "nutrition_coach"].includes(s.role));
 
   return (
-    <main className="min-h-screen bg-black px-3 pb-28 pt-5 text-white md:p-5">
-      <div className="mx-auto max-w-3xl">
-        <Link href="/admin" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300">← Admin</Link>
-        <PageTitle eyebrow="Admin" title={t("policy.title")} subtitle={t("policy.subtitle")} />
+    <div className="max-w-3xl">
         {message ? <p role="status" className="mb-4 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}
         {!admin ? <p className="mb-4 text-sm text-zinc-300">{t("policy.readOnly")}</p> : null}
 
+        {view === "checkin" ? <>
         <section className="rounded-3xl border border-white/10 bg-[#121212] px-4">
           <ul className="divide-y divide-white/10">
             {FEATURES.map((feature) => {
@@ -219,6 +208,7 @@ export default function CheckinAdminPage() {
           ) : <p className="mt-3 text-sm text-zinc-300">{t("policy.none")}</p>}
         </section>
 
+        </> : (
         <section className={card}>
           <h2 className="text-lg font-semibold">{t("policy.ratings")}</h2>
           <dl className="mt-3 grid grid-cols-4 gap-2 text-center">
@@ -240,7 +230,7 @@ export default function CheckinAdminPage() {
             ))}
           </ul>
         </section>
-      </div>
-    </main>
+        )}
+    </div>
   );
 }

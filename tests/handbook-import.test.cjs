@@ -4,8 +4,8 @@ const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { withFoundation, read, M } = require('./with-foundation.cjs');
 
-const SCHEMA = M + '20261227200000_workout_plan_details.sql';
-const IMPORT = M + '20261227210000_handbook_program_import.sql';
+const SCHEMA = M + '20261231100000_workout_plan_details.sql';
+const IMPORT = M + '20261231110000_handbook_program_import.sql';
 const down = (f) => read('supabase/rollback/' + f.replace(M, '').replace('.sql', '_down.sql'));
 const json = JSON.parse(read('scripts/handbook-import/FxA_Handbook_Workout_Templates_V2.json'));
 const mapping = JSON.parse(read('scripts/handbook-import/mapping.json'));
@@ -15,7 +15,7 @@ const admin = async (q, p) => { await as(null); return rows(q, p); };
 const call = async (sql, p = []) => Object.values((await rows(`select ${sql} as r`, p))[0])[0];
 const all = async () => {
   const out = {};
-  for (const t of ['workout_exercises', 'workout_programs', 'workout_templates', 'workout_template_items', 'client_workouts', 'client_workout_items']) out[t] = await admin(`select * from ${t} order by id`);
+  for (const t of ['workout_exercises', 'workout_programs', 'workout_templates', 'workout_template_items', 'client_workouts', 'client_workout_items']) out[t] = await admin(`select * from ${t} order by 1`);
   return out;
 };
 const tpl = async (key) => (await admin('select * from workout_templates where source_key=$1', ['fxa-hb/' + key]))[0];
@@ -24,8 +24,7 @@ const pick = (row, keys) => Object.fromEntries(keys.map((k) => [k, row[k]]));
 
 before(async () => {
   ({ db, c, as, rows } = await withFoundation());
-  await db.exec(read(M + '20261227100000_workout_template_programs.sql'));
-  await db.exec(read(M + '20261227110000_workout_program_import.sql'));
+  for (const f of ['20261225180000_own_workouts', '20261227100000_workout_template_programs', '20261227110000_workout_program_import', '20261228110000_workout_program_goals', '20261229100000_advanced_programs', '20261230100000_client_programs']) await db.exec(read(M + f + '.sql'));
   // A client already has a workout from the earlier library.
   const [t] = await admin("select id from workout_templates where source_key='fxa-21/16'");
   await as('ptA'); await call('assign_workout_template($1,$2)', [c.A, t.id]);
@@ -36,16 +35,16 @@ before(async () => {
 after(() => db.close());
 
 test('5 programs and 20 workouts, texts in both languages, all drafts', async () => {
-  const programs = await admin('select * from workout_programs order by sort_order');
+  const programs = await admin('select * from workout_programs where program_key is not null order by position');
   assert.equal(programs.length, 5);
   json.programs.forEach((p, i) => {
     const got = programs[i];
-    assert.deepEqual([got.program_key, got.name_vi, got.name_en, got.description_vi, got.description_en, got.goal_vi, got.goal_en, got.phase, got.duration_weeks, got.revision],
-      [p.program_key, p.name_vi, p.name_en, p.description_vi, p.description_en, p.general_goal_vi, p.general_goal_en, p.phase, p.duration_weeks, p.template_revision]);
+    assert.deepEqual([got.program_key, got.title, got.title_en, got.how_to, got.how_to_en, got.goal, got.goal_en, got.details.phase, got.weeks, got.revision, got.best_for],
+      [p.program_key, p.name_vi, p.name_en, p.description_vi, p.description_en, p.general_goal_vi, p.general_goal_en, p.phase, p.duration_weeks, p.template_revision, p.target_profile]);
     for (const k of ['schedule', 'variants', 'target_profile', 'entry_criteria', 'review_or_exit_criteria', 'source_alignment', 'coach_notes', 'sources']) assert.deepEqual(got.details[k], p[k], k);
     assert.deepEqual(got.details.general_notes, json.general_notes);
   });
-  const got = await admin("select t.*, p.program_key from workout_templates t join workout_programs p on p.id=t.program_id order by p.sort_order, (t.plan->>'order')::int");
+  const got = await admin("select t.*, p.program_key from workout_templates t join workout_programs p on p.name=t.program where p.program_key is not null order by p.position, (t.plan->>'order')::int");
   assert.equal(got.length, 20);
   assert.equal(sessions.length, 20);
   sessions.forEach((w, i) => {
@@ -78,26 +77,26 @@ test('all 190 rows equal the JSON: order, block, sets or rounds, ranges, units, 
   assert.equal(checked, 190);
 });
 
-test('library: 28 reused and untouched, 21 new, no doubles, no near-copy of the 21 PDF workouts', async () => {
+test('library: 30 reused and untouched, 19 new, no doubles, no near-copy of an earlier workout', async () => {
   const now = await admin('select * from workout_exercises order by id');
   assert.deepEqual(now.filter((e) => earlier.exercises.some((x) => x.id === e.id)), earlier.exercises);
-  assert.equal(now.length - earlier.exercises.length, 21);
+  assert.equal(now.length - earlier.exercises.length, 19);
   const plain = (n) => n.toLowerCase().replace(/\bdb\b/g, 'dumbbell').replace(/\bbb\b/g, 'barbell').replace(/[^a-z0-9]/g, '');
   for (const names of [now.map((e) => e.name.toLowerCase()), now.map((e) => plain(e.name_en))]) assert.equal(new Set(names).size, names.length);
-  assert.equal((await admin("select count(distinct i.exercise_id)::int n from workout_template_items i join workout_templates t on t.id=i.template_id where t.program_id is not null"))[0].n, 49);
-  const sets = await admin("select t.title, t.program_id is not null hb, array_agg(distinct i.exercise_id::text) ids from workout_templates t join workout_template_items i on i.template_id=t.id group by t.id");
+  assert.equal((await admin("select count(distinct i.exercise_id)::int n from workout_template_items i join workout_templates t on t.id=i.template_id where t.source_key like 'fxa-hb/%'"))[0].n, 49);
+  const sets = await admin("select t.title, t.source_key like 'fxa-hb/%' hb, array_agg(distinct i.exercise_id::text) ids from workout_templates t join workout_template_items i on i.template_id=t.id group by t.id");
   let most = 0;
   for (const a of sets.filter((s) => s.hb)) for (const b of sets.filter((s) => !s.hb)) { const both = a.ids.filter((x) => b.ids.includes(x)).length; most = Math.max(most, both / (a.ids.length + b.ids.length - both)); }
   assert.ok(most < 0.5, `overlap ${most}`);
-  console.log('largest overlap with a PDF workout', most.toFixed(2));
+  console.log('largest overlap with an earlier workout', most.toFixed(2));
 });
 
 test('earlier templates and client copies are unchanged; nothing new is assigned', async () => {
   const same = (got, want) => assert.deepEqual(got.map((r, i) => pick(r, Object.keys(want[i]))), want);
-  same(await admin("select i.* from workout_template_items i join workout_templates t on t.id=i.template_id where t.program_id is null order by i.id"), earlier.items);
+  same(await admin("select i.* from workout_template_items i join workout_templates t on t.id=i.template_id where t.source_key not like 'fxa-hb/%' order by i.id"), earlier.items);
   same(await admin('select * from client_workout_items order by id'), earlier.copies);
-  same(await admin('select * from workout_templates where program_id is null order by id'), earlier.templates);
-  assert.equal((await admin("select 1 from workout_templates where program_id is null and status<>'ready'")).length, 0);
+  same(await admin('select * from workout_templates where source_key not like \'fxa-hb/%\' order by id'), earlier.templates);
+  assert.equal((await admin("select 1 from workout_templates where source_key not like 'fxa-hb/%' and status<>'ready'")).length, 0);
   assert.equal((await admin('select 1 from client_workouts')).length, 1);
 });
 
@@ -124,26 +123,27 @@ test('a changed library, a double or a same-named workout stops the whole import
     ["insert into workout_exercises(name,name_en) values ('Khác','Rack Pull')", /already has these exercises: Khác/],
     ["insert into workout_templates(title) values ('Hinge + Đẩy')", /already exist: Hinge/],
   ]) {
-    await db.exec("begin; delete from workout_templates where source_key like 'fxa-hb/%'; delete from workout_programs; delete from workout_exercises where name_en='Rack Pull'");
+    await db.exec("begin; delete from workout_templates where source_key like 'fxa-hb/%'; delete from workout_programs where program_key is not null; delete from workout_exercises where name_en='Rack Pull'");
     await db.exec(change + '; savepoint s');
     await assert.rejects(db.exec(read(IMPORT)), error);
     await db.exec('rollback to s');
-    assert.equal((await rows('select 1 from workout_programs')).length, 0);
+    assert.equal((await rows('select 1 from workout_programs where program_key is not null')).length, 0);
     await db.exec('rollback');
   }
 });
 
-test('drafts cannot be given out, and only an admin or manager approves them', async () => {
+test('drafts cannot be given out, and only an admin approves them', async () => {
   const t = await tpl('foundation-anterior');
   await as('ptA');
-  assert.equal((await rows('select 1 from workout_programs')).length, 5);
+  assert.equal((await rows('select 1 from workout_programs where program_key is not null')).length, 5);
   await assert.rejects(call('assign_workout_template($1,$2)', [c.A, t.id]), /TEMPLATE_DRAFT/);
-  await assert.rejects(rows("update workout_templates set status='ready' where id=$1", [t.id]), /admin or manager/);
-  await assert.rejects(rows("update workout_templates set track_key='gm' where id=$1", [t.id]), /admin or manager/);
-  await assert.rejects(rows("update workout_programs set phase='x'"), /permission denied/);
+  await assert.rejects(rows("update workout_templates set status='ready' where id=$1", [t.id]), /Only an admin/);
+  await assert.rejects(rows("update workout_templates set track_key='gm' where id=$1", [t.id]), /Only an admin/);
   await as('clientA');
   assert.deepEqual(await rows('select 1 from workout_programs'), []); assert.deepEqual(await rows('select 1 from workout_templates'), []);
   await as('manager'); await rows("update workout_templates set status='ready' where id=$1", [t.id]);
+  assert.equal((await tpl('foundation-anterior')).status, 'draft', 'managers read the library only');
+  await as('admin'); await rows("update workout_templates set status='ready' where id=$1", [t.id]);
   assert.equal((await tpl('foundation-anterior')).status, 'ready');
 });
 
@@ -151,9 +151,9 @@ test('assigning: optional blocks stay out unless chosen; the client copy keeps t
   const id = await approve('foundation-anterior');
   const blocks = sessions.find((w) => w.session_key === 'foundation-anterior').blocks;
   await as('ptA');
-  const plain = await call('assign_workout_template($1,$2)', [c.A, id]);
-  const withD = await call("assign_workout_template($1,$2,'self',null,$3)", [c.A, id, [6]]);
-  await assert.rejects(call("assign_workout_template($1,$2,'pt',null,$3)", [c.A, id, [1]]), /Optional block not found/);
+  const give = async (mode, optional_blocks) => (await call('assign_workouts($1,$2,$3,true)', [crypto.randomUUID(), c.A, JSON.stringify([{ template_id: id, mode, optional_blocks }])]))[0];
+  const plain = await give('pt'), withD = await give('self', [6]);
+  await assert.rejects(give('pt', [1]), /Optional block not found/);
   const items = (w) => admin('select * from client_workout_items where client_workout_id=$1 order by position', [w]);
   const count = (orders) => blocks.filter((b) => orders(b)).reduce((n, b) => n + b.exercises.length, 0);
   const a = await items(plain), b = await items(withD);
@@ -178,7 +178,7 @@ test('assigning: optional blocks stay out unless chosen; the client copy keeps t
 });
 
 test('GM and GM+ stay apart: own workouts, no shared session, never both for one client', async () => {
-  const track = async (k) => (await admin("select t.*, p.program_key from workout_templates t join workout_programs p on p.id=t.program_id where t.track_key=$1 order by 1", [k]));
+  const track = async (k) => (await admin("select * from workout_templates where track_key=$1", [k]));
   const p = json.programs.find((x) => x.variants);
   for (const t of p.schedule.tracks) assert.deepEqual((await track(t.track_key)).map((x) => x.plan.session_key).sort(), [...t.repeat_week].sort());
   assert.equal((await admin('select 1 from workout_templates where track_key is not null')).length, 6);
@@ -193,16 +193,34 @@ test('GM and GM+ stay apart: own workouts, no shared session, never both for one
   await assert.rejects(rows("update client_workouts set status='active' where id=$1", [first]), /TRACK_CONFLICT/, 'restoring the other track is refused too');
 });
 
+test('a whole program: one track, its optional parts, and its cycle', async () => {
+  await as('admin'); await rows("update workout_templates set status='ready' where program='HB-04'");
+  await admin("update client_workouts set status='archived' where client_id=$1 and program_position is null", [c.A]);
+  const all = await admin("select id, track_key, program_day from workout_templates where program='HB-04' order by track_key, program_day");
+  const day = (t, o) => ({ template_id: t.id, mode: 'pt', counts: true, ...o });
+  const give = (list) => call('assign_client_program($1,$2,$3,$4,$5,null)', [crypto.randomUUID(), c.A, 'HB-04', JSON.stringify(list), 4]);
+  await as('ptA');
+  await assert.rejects(give(all.map((t) => day(t))), /TRACK_CONFLICT/, 'both tracks at once');
+  const plus = all.filter((t) => t.track_key === 'gm-plus');
+  const id = await give(plus.map((t, i) => day(t, i === 0 ? { optional_blocks: [6] } : {})));
+  const w = await admin('select w.program_position, w.plan, count(*) filter (where (i.plan#>>\'{block,optional}\')::boolean)::int extra from client_workouts w join client_workout_items i on i.client_workout_id=w.id where client_program_id=$1 group by w.id order by 1', [id]);
+  assert.deepEqual(w.map((x) => [x.plan.session_key, x.extra]), [['p3-gmp-lower', 1], ['p3-gmp-upper', 0], ['p3-gmp-circuit', 0]]);
+  await as('ptA');
+  const [o] = await rows('select program from training_overview($1)', [[c.A]]);
+  assert.deepEqual([o.program.total, o.program.end_after, o.program.title_en], [3, 4, 'GM / GM+ — Phase 3']);
+  await admin('delete from client_programs'); await admin("update client_workouts set status='archived' where client_id=$1", [c.A]);
+});
+
 test('rollback removes the import and the new columns, keeps client copies and records', async () => {
   const n = (await admin('select count(*)::int n from client_workout_items'))[0].n;
   await assert.rejects(db.exec(down(SCHEMA)), /handbook import first/); await db.exec('rollback');
   await db.exec(down(IMPORT));
   const left = await admin('select id from workout_exercises');
   assert.ok(earlier.exercises.every((e) => left.some((x) => x.id === e.id)));
-  assert.equal((await admin('select 1 from workout_templates')).length, 21);
+  assert.equal((await admin('select 1 from workout_templates')).length, earlier.templates.length);
   await db.exec(down(SCHEMA));
   assert.deepEqual(await admin('select * from workout_template_items order by id'), earlier.items);
   assert.equal((await admin('select count(*)::int n from client_workout_items'))[0].n, n);
   const [t] = await admin("select id from workout_templates where source_key='fxa-21/16'");
-  await as('ptA'); await call('assign_workout_template($1,$2)', [c.A, t.id]);
+  await as('ptA'); await call('assign_workouts($1,$2,$3,true)', [crypto.randomUUID(), c.A, JSON.stringify([{ template_id: t.id, mode: 'pt' }])]);
 });

@@ -5,8 +5,8 @@ import { usePathname } from "next/navigation";
 import { useI18n, type Language } from "@/lib/i18n";
 
 // The sign-in screens and the client header place the toggle in their own layout, so it never
-// covers a button. The survey runs full screen without that header.
-const hasOwnToggle = (path: string) => path === "/login" || (path.startsWith("/client") && !path.startsWith("/client/survey"));
+// covers a button.
+const hasOwnToggle = (path: string) => path === "/login" || path.startsWith("/client");
 
 export default function LanguageToggle({ inline = false }: { inline?: boolean }) {
   const pathname = usePathname();

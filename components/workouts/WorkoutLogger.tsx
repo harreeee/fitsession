@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
 import { BlockHeader, RowNotes } from "@/components/workouts/WorkoutPlan";
+import { SET_GRID, setBadge, setInput } from "@/components/workouts/setInputs";
 import { isTimed, prescription, toBlocks } from "@/lib/workoutPlan";
-import { describeSets, recordedName, sortItems, workoutTitle, type ClientWorkout, type SavedSet, type SetLog } from "@/lib/workouts";
+import { describeSets, inLanguage, recordedName, sortItems, type ClientWorkout, type SavedSet, type SetLog } from "@/lib/workouts";
 import {
   clearLocal,
   currentUserId,
@@ -284,7 +285,7 @@ export default function WorkoutLogger({
     <section className="rounded-3xl border border-yellow-400/30 bg-[#101010] p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-white">{workoutTitle(workout, lang)}</h2>
+          <h2 className="text-lg font-semibold text-white">{inLanguage(lang, workout.title, workout.title_en)}</h2>
           <p className="mt-1 text-xs text-zinc-400">{t("workout.recordHint")}</p>
         </div>
         <button type="button" onClick={close} disabled={saving} className="min-h-11 shrink-0 rounded-xl border border-white/10 px-3 text-sm text-zinc-300">
@@ -322,20 +323,20 @@ export default function WorkoutLogger({
                   </a>
                 ) : null}
               </div>
-              <div className="mt-3 grid grid-cols-[2rem_1fr_1fr] items-center gap-2 text-xs text-zinc-500">
-                <span>#</span>
-                <span>{t("workout.kg")}</span>
+              <div className={SET_GRID}>
+                <span>{t("plan.setNo")}</span>
+                <span>{t("plan.weight")}</span>
                 <span>{t(isTimed(item) ? "plan.seconds" : "workout.reps")}</span>
                 {rows[item.id].map((row, index) => (
                   <div key={index} className="contents">
-                    <span className="text-sm text-zinc-400">{index + 1}</span>
+                    <span aria-hidden="true" className={setBadge(Boolean(row.kg || row.reps))}>{index + 1}</span>
                     <input
                       inputMode="decimal"
                       aria-label={`${recordedName(item, lang)} · ${index + 1} · ${t("workout.kg")}`}
                       value={row.kg}
                       placeholder={hint(last?.[index]?.weight_kg ?? item.target_kg)}
                       onChange={(event) => update(item.id, index, "kg", event.target.value)}
-                      className="min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none placeholder:text-zinc-600 focus:border-yellow-400"
+                      className={setInput(Boolean(row.kg))}
                     />
                     <input
                       inputMode="numeric"
@@ -343,7 +344,7 @@ export default function WorkoutLogger({
                       value={row.reps}
                       placeholder={hint(last?.[index]?.reps ?? (/^\d+$/.test(item.reps) ? item.reps : null))}
                       onChange={(event) => update(item.id, index, "reps", event.target.value)}
-                      className="min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none placeholder:text-zinc-600 focus:border-yellow-400"
+                      className={setInput(Boolean(row.reps))}
                     />
                   </div>
                 ))}

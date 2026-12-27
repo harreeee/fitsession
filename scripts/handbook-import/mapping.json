@@ -1,23 +1,113 @@
 {
   "reuse": {
-    "dead-bug": "Dead bug", "glute-bridge": "Glute Bridge", "seated-cable-row": "Seated cable row", "band-face-pull": "Band Face Pulls",
-    "incline-treadmill-walk": "Incline Treadmill Walk", "stationary-bike": "Stationary Exercise Bike", "pallof-press": "Pallof Press",
-    "dumbbell-romanian-deadlift": "Dumbbell Romanian Deadlift", "bird-dog": "Bird Dog", "lat-pulldown": "Lat pulldown", "goblet-squat": "Goblet squat",
-    "incline-push-up": "Incline Push Up", "dumbbell-bench-press": "Dumbbell bench press", "leg-press": "Leg press",
-    "dumbbell-shoulder-press": "Dumbbell shoulder press", "back-squat": "Barbell back squat", "barbell-bench-press": "Barbell bench press",
-    "bulgarian-split-squat": "Bulgarian Split Squat", "incline-dumbbell-press": "Dumbbell Incline Bench Press", "barbell-hip-thrust": "Hip thrust",
-    "chest-supported-row": "Chest Supported Row", "cable-face-pull": "Cable Rope Face Pull", "farmer-carry": "Farmer carry", "walking-lunge": "Walking lunge",
-    "barbell-romanian-deadlift": "Romanian deadlift", "lying-leg-curl": "Machine Lying Leg Curl", "single-leg-dumbbell-hip-thrust": "1 Legged DB Hip Thrust",
-    "cable-triceps-pushdown": "Triceps pushdown"
+    "dead-bug": "Dead bug",
+    "glute-bridge": "Glute Bridge",
+    "seated-cable-row": "Seated cable row",
+    "band-face-pull": "Band Face Pulls",
+    "incline-treadmill-walk": "Incline Treadmill Walk",
+    "stationary-bike": "Stationary Exercise Bike",
+    "pallof-press": "Pallof Press",
+    "dumbbell-romanian-deadlift": "Dumbbell Romanian Deadlift",
+    "bird-dog": "Bird Dog",
+    "lat-pulldown": "Lat pulldown",
+    "goblet-squat": "Goblet squat",
+    "incline-push-up": "Incline Push Up",
+    "dumbbell-bench-press": "Dumbbell bench press",
+    "leg-press": "Leg press",
+    "dumbbell-shoulder-press": "Dumbbell shoulder press",
+    "back-squat": "Barbell back squat",
+    "barbell-bench-press": "Barbell bench press",
+    "bulgarian-split-squat": "Bulgarian Split Squat",
+    "incline-dumbbell-press": "Dumbbell Incline Bench Press",
+    "barbell-hip-thrust": "Hip thrust",
+    "chest-supported-row": "Chest Supported Row",
+    "cable-face-pull": "Cable Rope Face Pull",
+    "farmer-carry": "Farmer carry",
+    "walking-lunge": "Walking lunge",
+    "barbell-romanian-deadlift": "Romanian deadlift",
+    "lying-leg-curl": "Machine Lying Leg Curl",
+    "single-leg-dumbbell-hip-thrust": "1 Legged DB Hip Thrust",
+    "cable-triceps-pushdown": "Triceps pushdown",
+    "leg-extension": "Machine Leg Extension",
+    "barbell-row": "Barbell Bent Over Row"
   },
   "new": {
-    "world-s-greatest-stretch": ["mobility", "bodyweight"], "band-scapular-retraction": ["shoulders", "band"], "box-squat": ["legs", null],
-    "split-squat": ["legs", null], "seated-leg-curl": ["posterior chain", "machine"], "machine-chest-press": ["chest", "machine"],
-    "half-kneeling-landmine-press": ["shoulders", "landmine"], "suitcase-carry": ["core", "dumbbell"], "side-plank": ["core", "bodyweight"],
-    "rack-pull": ["posterior chain", "barbell"], "one-arm-cable-row": ["back", "cable"], "step-up": ["legs", null], "mountain-climber": ["cardio", "bodyweight"],
-    "floor-crunch": ["core", "bodyweight"], "battle-rope": ["cardio", "rope"], "barbell-row": ["back", "barbell"], "leg-extension": ["legs", "machine"],
-    "cable-hip-abduction": ["glutes", "cable"], "mcgill-curl-up": ["core", "bodyweight"], "band-scapular-depression": ["shoulders", "band"],
-    "wall-slide": ["shoulders", "bodyweight"]
+    "world-s-greatest-stretch": [
+      "mobility",
+      "bodyweight"
+    ],
+    "band-scapular-retraction": [
+      "shoulders",
+      "band"
+    ],
+    "box-squat": [
+      "legs",
+      null
+    ],
+    "split-squat": [
+      "legs",
+      null
+    ],
+    "seated-leg-curl": [
+      "posterior chain",
+      "machine"
+    ],
+    "machine-chest-press": [
+      "chest",
+      "machine"
+    ],
+    "half-kneeling-landmine-press": [
+      "shoulders",
+      "landmine"
+    ],
+    "suitcase-carry": [
+      "core",
+      "dumbbell"
+    ],
+    "side-plank": [
+      "core",
+      "bodyweight"
+    ],
+    "rack-pull": [
+      "posterior chain",
+      "barbell"
+    ],
+    "one-arm-cable-row": [
+      "back",
+      "cable"
+    ],
+    "step-up": [
+      "legs",
+      null
+    ],
+    "mountain-climber": [
+      "cardio",
+      "bodyweight"
+    ],
+    "floor-crunch": [
+      "core",
+      "bodyweight"
+    ],
+    "battle-rope": [
+      "cardio",
+      "rope"
+    ],
+    "cable-hip-abduction": [
+      "glutes",
+      "cable"
+    ],
+    "mcgill-curl-up": [
+      "core",
+      "bodyweight"
+    ],
+    "band-scapular-depression": [
+      "shoulders",
+      "band"
+    ],
+    "wall-slide": [
+      "shoulders",
+      "bodyweight"
+    ]
   },
   "review": {
     "cable-face-pull": "Dùng lại bài “Face pull dây thừng cáp”. JSON chỉ ghi cáp, không ghi loại tay cầm.",
@@ -26,10 +116,20 @@
     "step-up": "Tạo bài mới. Thư viện chỉ có “Bước lên bục tạ đơn”; JSON không ghi loại tạ nên chưa gộp."
   },
   "near": {
-    "stationary-bike": "Khác “Đạp xe” (Bike intervals): đó là đạp ngắt quãng", "band-scapular-retraction": "Khác “Band Pull Aparts”", "box-squat": "Khác “Sit-to-Stand” và “Bodyweight Squat”",
-    "floor-crunch": "Khác “Ab Sit Up” và “Cable Kneeling Crunch”", "cable-hip-abduction": "Khác “Band Standing Hip Abduction” (dây)", "one-arm-cable-row": "Khác “One-arm dumbbell row” và “Seated cable row”",
-    "seated-leg-curl": "Khác “Machine Lying Leg Curl” (nằm)", "side-plank": "Khác “Plank”", "rack-pull": "Khác “Deadlift” và “Romanian deadlift”", "mcgill-curl-up": "Khác “Ab Sit Up”", "barbell-row": "Khác “Band Bent Over Row”",
-    "dumbbell-shoulder-press": "Không dùng “Dumbbell Seated Shoulder Press” vì JSON không ghi ngồi", "lat-pulldown": "Không dùng bản nắm sấp / nắm trung lập vì JSON không ghi kiểu nắm",
-    "bulgarian-split-squat": "Không dùng “Back Foot Elevated DB Split Squat” vì JSON không ghi tạ đơn", "cable-triceps-pushdown": "Không dùng bản dây thừng / thanh thẳng vì JSON không ghi tay cầm"
+    "stationary-bike": "Khác “Đạp xe” (Bike intervals): đó là đạp ngắt quãng",
+    "band-scapular-retraction": "Khác “Band Pull Aparts”",
+    "box-squat": "Khác “Sit-to-Stand” và “Bodyweight Squat”",
+    "floor-crunch": "Khác “Ab Sit Up”, “Cable Kneeling Crunch” và “Machine Crunch”",
+    "cable-hip-abduction": "Khác “Band Standing Hip Abduction” (dây)",
+    "one-arm-cable-row": "Khác “One-arm dumbbell row” và “Seated cable row”",
+    "seated-leg-curl": "Khác “Machine Lying Leg Curl” (nằm)",
+    "side-plank": "Khác “Plank”",
+    "rack-pull": "Khác “Deadlift”, “Sumo Deadlift” và “Romanian deadlift”",
+    "mcgill-curl-up": "Khác “Ab Sit Up”",
+    "barbell-row": "Dùng lại bài chèo gập người; khác “Pendlay Row” (từ sàn)",
+    "dumbbell-shoulder-press": "Không dùng “Dumbbell Seated Shoulder Press” vì JSON không ghi ngồi",
+    "lat-pulldown": "Không dùng bản nắm sấp / nắm trung lập vì JSON không ghi kiểu nắm",
+    "bulgarian-split-squat": "Không dùng “Back Foot Elevated DB Split Squat” vì JSON không ghi tạ đơn",
+    "cable-triceps-pushdown": "Không dùng bản dây thừng / thanh thẳng vì JSON không ghi tay cầm"
   }
 }

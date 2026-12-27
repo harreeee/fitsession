@@ -1,6 +1,6 @@
 // The full prescription kept with a workout row (the `plan` column), and how it is written out.
 // Rows without a plan are shown from sets, reps and rest as before.
-import type { Language, MessageKey } from "@/lib/i18n";
+import type { MessageKey } from "@/lib/i18n";
 
 type Range = { min: number; max: number };
 type T = (key: MessageKey, values?: Record<string, string | number>) => string;
@@ -32,21 +32,19 @@ export type ItemPlan = {
 
 export type SessionPlan = { session_key: string; order: number; coach_notes?: string[]; assessment_checklist?: string[]; optional_session?: { excluded_client_types: string[] } };
 
-type Track = { track_key: string; sessions_per_week: number; weeks?: string[][]; repeat_week?: string[]; selection_rule?: string; requires_coach_approval?: boolean };
-export type Program = {
-  id: string;
-  program_key: string;
-  sort_order: number;
-  name_vi: string;
-  name_en: string;
-  description_vi: string | null;
-  description_en: string | null;
-  goal_vi: string | null;
-  goal_en: string | null;
-  phase: string | null;
-  duration_weeks: number | null;
-  details: { target_profile?: string; entry_criteria?: string; review_or_exit_criteria?: string; coach_notes?: string[]; general_notes?: string[]; schedule?: { tracks: Track[]; note?: string }; variants?: { track_key: string; method_policy: string }[] };
+/** Schedule, tracks and criteria of a program, as the handbook gives them. */
+export type ProgramPlan = {
+  phase?: string;
+  entry_criteria?: string;
+  review_or_exit_criteria?: string;
+  coach_notes?: string[];
+  general_notes?: string[];
+  schedule?: { tracks: { track_key: string; sessions_per_week: number; weeks?: string[][]; repeat_week?: string[]; selection_rule?: string; requires_coach_approval?: boolean }[]; note?: string };
+  variants?: { track_key: string; method_policy: string }[];
 };
+
+export const trackName = (key: string) => (key === "gm-plus" ? "GM+" : key.toUpperCase());
+
 
 type Row = { sets: number; reps: string; rest_seconds: number | null; plan?: ItemPlan | null };
 
@@ -128,4 +126,3 @@ export function forOtherExercise(plan: ItemPlan | null | undefined): ItemPlan | 
   return plan ? { ...plan, coach_note: undefined, method_options: undefined, substitution_candidates_en: undefined } : null;
 }
 
-export const inLanguage = (lang: Language, vi: string | null | undefined, en: string | null | undefined) => (lang === "en" ? en || vi : vi || en) || "";

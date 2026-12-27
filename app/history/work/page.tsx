@@ -385,7 +385,7 @@ export default function WorkHistoryPage() {
                 <Link href="/work" className="rounded-xl bg-yellow-400 px-4 py-3 text-xs font-black uppercase text-black">Daily Work</Link>
               )}
               <Link
-                href={isManagement ? "/admin" : role === "marketing_manager" ? "/admin/marketing" : "/trainer/scan"}
+                href={isManagement ? "/admin" : role === "marketing_manager" ? "/admin/leads" : "/trainer/scan"}
                 className="rounded-xl border border-white/15 px-4 py-3 text-xs font-black uppercase text-zinc-300"
               >
                 Back

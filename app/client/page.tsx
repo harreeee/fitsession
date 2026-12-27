@@ -15,6 +15,8 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import NewDocuments from "@/components/library/NewDocuments";
 import ClientCheckin from "@/components/checkin/ClientCheckin";
 import SessionNotices from "@/components/checkin/SessionNotices";
+import HomeFeedback from "@/components/feedback/HomeFeedback";
+import type { MyFeedback } from "@/lib/feedback";
 import { HOME_READY } from "@/lib/celebrate";
 import HomeProgressCard from "@/components/progress/HomeProgressCard";
 
@@ -47,22 +49,6 @@ type HomeHistoryRow = {
   created_at: string;
   trainer_name: string;
 };
-
-const CHECKIN_SNOOZE_KEY = "fxa-checkin-snooze";
-const CHECKIN_SNOOZE_DAYS = 3;
-const CHECKIN_MAX_SNOOZES = 2;
-
-type CheckinSnooze = { until: number; count: number };
-
-function readCheckinSnooze(): CheckinSnooze {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(CHECKIN_SNOOZE_KEY) || "null") as CheckinSnooze | null;
-    if (parsed && typeof parsed.until === "number" && typeof parsed.count === "number") return parsed;
-  } catch {
-    /* Ignore broken or blocked storage. */
-  }
-  return { until: 0, count: 0 };
-}
 
 const STATUS_KEYS: Record<string, MessageKey> = {
   active: "status.active",
@@ -337,16 +323,11 @@ function ClientPortal() {
   const [homeSegment, setHomeSegment] = useState<"upcoming" | "history">("upcoming");
   const [homeHistory, setHomeHistory] = useState<HomeHistoryRow[]>([]);
   const [homeHistoryState, setHomeHistoryState] = useState<"idle" | "loading" | "error" | "ready">("idle");
-  const [checkinSnooze, setCheckinSnooze] = useState<CheckinSnooze>({ until: 0, count: 0 });
-  const [checkinHidden, setCheckinHidden] = useState(false);
   const [team, setTeam] = useState<{ role: "pt" | "coach"; name: string }[]>([]);
 
 
   const [client, setClient] = useState<ClientData | null>(null);
-  const [surveyStatus, setSurveyStatus] = useState<{
-    eligible: boolean;
-    points_balance: number;
-  } | null>(null);
+  const [feedback, setFeedback] = useState<{ data: MyFeedback; now: number } | null>(null);
   const [upcomingBookings, setUpcomingBookings] = useState<UpcomingBooking[]>(
     []
   );
@@ -632,17 +613,6 @@ function ClientPortal() {
     if (next === "history" && homeHistoryState === "idle") void loadHomeHistory();
   }
 
-  function snoozeCheckin() {
-    const next = { until: Date.now() + CHECKIN_SNOOZE_DAYS * 86400000, count: checkinSnooze.count + 1 };
-    setCheckinSnooze(next);
-    setCheckinHidden(true);
-    try {
-      window.localStorage.setItem(CHECKIN_SNOOZE_KEY, JSON.stringify(next));
-    } catch {
-      /* Storage blocked: the card hides for this visit only. */
-    }
-  }
-
   // Latest weight, today's steps and the assigned coaching team. Quietly empty when
   // the progress tables are not available yet.
   async function loadHomeExtras(current: ClientData) {
@@ -722,16 +692,9 @@ function ClientPortal() {
     await fetchUpcomingBookings(cleanClient.id);
     await loadHomeExtras(cleanClient);
 
-    // Survey invite + FxA points; stays hidden if the survey is unavailable.
-    const { data: surveyData, error: surveyError } = await supabase.rpc("get_client_survey_status");
-    const storedSnooze = readCheckinSnooze();
-    setCheckinSnooze(storedSnooze);
-    setCheckinHidden(storedSnooze.count <= CHECKIN_MAX_SNOOZES && Date.now() < storedSnooze.until);
-    setSurveyStatus(
-      surveyError || !surveyData
-        ? null
-        : (surveyData as { eligible: boolean; points_balance: number }),
-    );
+    // Feedback, surveys and points; stays hidden if the database does not have them.
+    const { data: feedbackData, error: feedbackError } = await supabase.rpc("my_feedback");
+    setFeedback(feedbackError || !feedbackData ? null : { data: feedbackData as MyFeedback, now: Date.now() });
 
     setLoading(false);
   }
@@ -794,8 +757,6 @@ function ClientPortal() {
   );
 
   const packageCompliment = getPackageCompliment(usedPct);
-  const showCheckin = Boolean(surveyStatus?.eligible) && !checkinHidden;
-  const canSnoozeCheckin = checkinSnooze.count < CHECKIN_MAX_SNOOZES;
 
   return (
     <div>
@@ -958,29 +919,7 @@ function ClientPortal() {
               </section>
             ) : null}
 
-            {showCheckin ? (
-              <section className="rounded-[24px] border border-sky-400/35 bg-sky-400/[0.07] p-4">
-                <p className="text-base font-semibold text-white">{t("client.checkinTitle")}</p>
-                <p className="mt-1 text-xs text-zinc-400">{t("client.checkinBody")}</p>
-                <div className="mt-3 flex gap-2">
-                  <Link
-                    href="/client/survey"
-                    className="flex min-h-12 flex-1 items-center justify-center rounded-2xl bg-yellow-400 px-4 text-sm font-bold text-black transition active:scale-[0.98]"
-                  >
-                    {t("client.checkinStart")}
-                  </Link>
-                  {canSnoozeCheckin ? (
-                    <button
-                      type="button"
-                      onClick={snoozeCheckin}
-                      className="min-h-12 rounded-2xl border border-white/10 px-4 text-sm font-medium text-zinc-300"
-                    >
-                      {t("common.later")}
-                    </button>
-                  ) : null}
-                </div>
-              </section>
-            ) : null}
+            {feedback ? <HomeFeedback data={feedback.data} now={feedback.now} /> : null}
 
             <section className="rounded-[28px] border border-white/[0.08] bg-[#0d0d0d] p-4">
               <div role="tablist" aria-label={t("client.scheduleTitle")} className="grid grid-cols-2 gap-1 rounded-2xl bg-white/[0.05] p-1">
@@ -1093,7 +1032,7 @@ function ClientPortal() {
                 <span className="text-lg" aria-hidden="true">{packageCompliment.emoji}</span>
                 <div className="mt-3">
                   <p className="text-sm font-semibold text-white">{t("client.points")}</p>
-                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-yellow-300">{surveyStatus?.points_balance ?? 0}</p>
+                  <p className="mt-0.5 text-lg font-semibold tabular-nums text-yellow-300">{feedback?.data.points ?? 0}</p>
                 </div>
               </div>
             </section>

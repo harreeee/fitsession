@@ -7,6 +7,7 @@ import { useI18n } from "@/lib/i18n";
 import { torontoLocalToIso } from "@/lib/progress";
 import { supabase } from "@/lib/supabaseClient";
 import { describeSets, type SavedSet, type SetLog } from "@/lib/workouts";
+import { SET_GRID, setBadge, setInput } from "@/components/workouts/setInputs";
 
 type Row = { kg: string; reps: string };
 type LibraryExercise = { id: string; name: string; name_en: string | null };
@@ -169,15 +170,15 @@ export default function OwnWorkoutForm({
                 </div>
                 <button type="button" aria-label={`${t("workout.remove")} ${label(exercise)}`} onClick={() => change({ exercises: workout.exercises.filter((_, i) => i !== index) })} className="-mr-2 -mt-2 flex h-12 w-12 shrink-0 items-center justify-center text-2xl text-zinc-400">×</button>
               </div>
-              <div className="mt-2 grid grid-cols-[1.5rem_1fr_1fr] items-center gap-2 text-sm text-zinc-400">
-                <span aria-hidden="true">#</span><span>{t("workout.kg")}</span><span>{t("workout.reps")}</span>
+              <div className={SET_GRID}>
+                <span aria-hidden="true">{t("plan.setNo")}</span><span>{t("plan.weight")}</span><span>{t("workout.reps")}</span>
                 {exercise.rows.map((row, i) => (
                   <div key={i} className="contents">
-                    <span>{i + 1}</span>
+                    <span aria-hidden="true" className={setBadge(Boolean(row.kg || row.reps))}>{i + 1}</span>
                     {(["kg", "reps"] as const).map((field) => (
                       <input key={field} inputMode={field === "kg" ? "decimal" : "numeric"} value={row[field]} aria-label={`${label(exercise)} · ${i + 1} · ${t(`workout.${field}`)}`}
                         placeholder={String((field === "kg" ? last?.[i]?.weight_kg : last?.[i]?.reps) ?? "")}
-                        onChange={(e) => changeRows(index, exercise.rows.map((r, n) => (n === i ? { ...r, [field]: e.target.value.replace(",", ".") } : r)))} className={input} />
+                        onChange={(e) => changeRows(index, exercise.rows.map((r, n) => (n === i ? { ...r, [field]: e.target.value.replace(",", ".") } : r)))} className={setInput(Boolean(row[field]))} />
                     ))}
                   </div>
                 ))}

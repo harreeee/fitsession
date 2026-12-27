@@ -2,6 +2,11 @@
 import FXABrandLogo from "@/components/FXABrandLogo";
 import { businessDate, currentPackage as selectCurrentPackage, toCalendarDate } from "@/lib/businessTime";
 
+import { isMissingPrograms, loadTrainingOverview } from "@/lib/programApi";
+import { matchesOverview, nextDay, type OverviewFilter, type TrainingOverview } from "@/lib/programs";
+import { inLanguage } from "@/lib/workouts";
+import { useI18n, type MessageKey } from "@/lib/i18n";
+
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -81,6 +86,9 @@ type ClientTableRow = {
   balanceDue: number | null;
   purchaseType: string;
   source: string;
+  program: string;
+  nextWorkout: string;
+  lastWorkout: string | null;
 };
 
 type SortKey =
@@ -99,7 +107,10 @@ type SortKey =
   | "amountPaid"
   | "balanceDue"
   | "purchaseType"
-  | "source";
+  | "source"
+  | "program"
+  | "nextWorkout"
+  | "lastWorkout";
 
 type SortDirection = "asc" | "desc";
 
@@ -133,6 +144,10 @@ const columns: Column[] = [
   { key: "name", label: "Tên khách hàng", width: "w-[210px]" },
   { key: "assignedTrainer", label: "PT", width: "w-[170px]" },
   { key: "assignedNutritionCoach", label: "NC", width: "w-[170px]" },
+  // Labels come from the language files.
+  { key: "program", label: "prog.col", width: "w-[260px]" },
+  { key: "nextWorkout", label: "prog.colNext", width: "w-[230px]" },
+  { key: "lastWorkout", label: "prog.colLast", width: "w-[150px]" },
   {
     key: "totalSessions",
     label: "Số buổi",
@@ -168,6 +183,7 @@ const columns: Column[] = [
   { key: "purchaseType", label: "Gói tập", width: "w-[120px]" },
   { key: "source", label: "Nguồn khách", width: "w-[180px]" },
 ];
+const OVERVIEW_FILTERS: OverviewFilter[] = ["all", "active", "standalone", "none", "unlogged", "paused"];
 
 function toNumber(value: number | string | null | undefined) {
   if (value === null || value === undefined || value === "") return null;
@@ -296,6 +312,7 @@ function getSortValue(row: ClientTableRow, key: SortKey) {
 function renderCell(row: ClientTableRow, key: SortKey) {
   if (key === "purchaseDate") return formatDate(row.purchaseDate);
   if (key === "expireDate") return formatDate(row.expireDate);
+  if (key === "lastWorkout") return formatDate(row.lastWorkout);
   if (key === "packageValue") return formatMoney(row.packageValue);
   if (key === "amountPaid") return formatMoney(row.amountPaid);
   if (key === "balanceDue") return formatMoney(row.balanceDue);
@@ -382,6 +399,13 @@ export default function AdminClientsPage() {
   const [purchases, setPurchases] = useState<PurchaseRow[]>([]);
   const [staffProfiles, setStaffProfiles] = useState<StaffProfileRow[]>([]);
 
+  const { t, lang } = useI18n();
+  const columnLabel = (label: string) => (label.startsWith("prog.") ? t(label as MessageKey) : label);
+  // null until loaded; the program columns and filter stay hidden before migration 20261230100000.
+  const [overview, setOverview] = useState<Map<string, TrainingOverview> | null>(null);
+  const [overviewFilter, setOverviewFilter] = useState<OverviewFilter>("all");
+  const shownColumns = overview ? columns : columns.filter((column) => !column.label.startsWith("prog."));
+
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("clientCode");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
@@ -459,6 +483,11 @@ export default function AdminClientsPage() {
     );
 
     setClients(activeClientRows);
+    // One summary row per client; no set logs are loaded. The table does not wait for it.
+    void loadTrainingOverview(activeClientRows.map((client) => client.id)).then(({ data, error }) => {
+      if (!error) setOverview(new Map(data.map((row) => [row.client_id, row])));
+      else if (!isMissingPrograms(error)) console.error("training_overview error:", error.message);
+    });
     setPackages((packagesResult.data || []) as SessionPackageRow[]);
     setPurchases((purchasesResult.data || []) as PurchaseRow[]);
     setStaffProfiles((staffResult.data || []) as StaffProfileRow[]);
@@ -623,6 +652,9 @@ export default function AdminClientsPage() {
       const balanceDue = clientPurchases.filter(p => !["failed","cancelled"].includes(p.status || "")).reduce((sum,p) => sum + Number(p.balance_due || 0),0);
 
       const status = getStatusLabel(client.status, remainingSessions);
+      const training = overview?.get(client.id);
+      const current = training?.program;
+      const upcoming = current && nextDay(current);
 
       return {
         id: client.id,
@@ -653,14 +685,22 @@ export default function AdminClientsPage() {
           client.client_source,
           client.client_source_other
         ),
+        program: current
+          ? `${current.status === "paused" ? `${t("prog.status.paused")} · ` : ""}${current.done}/${current.total} · ${t("prog.cycle", { count: current.cycle })} · ${inLanguage(lang, current.title, current.title_en)}`
+          : training?.standalone
+            ? t("prog.standaloneShort", { count: training.standalone })
+            : "-",
+        nextWorkout: upcoming ? inLanguage(lang, upcoming.title, upcoming.title_en) : "-",
+        lastWorkout: training?.last_at || null,
       };
     });
-  }, [clients, packages, purchases, staffNameMap]);
+  }, [clients, packages, purchases, staffNameMap, overview, t, lang]);
 
   const filteredAndSortedRows = useMemo(() => {
     const searchText = search.trim().toLowerCase();
 
     const filteredRows = tableRows.filter((row) => {
+      if (!matchesOverview(overview?.get(row.id), overviewFilter)) return false;
       if (!searchText) return true;
 
       return [
@@ -680,6 +720,8 @@ export default function AdminClientsPage() {
         formatMoney(row.balanceDue),
         row.purchaseType,
         row.source,
+        row.program,
+        row.nextWorkout,
       ]
         .join(" ")
         .toLowerCase()
@@ -692,7 +734,7 @@ export default function AdminClientsPage() {
 
       let result = 0;
 
-      if (sortKey === "purchaseDate" || sortKey === "expireDate") {
+      if (sortKey === "purchaseDate" || sortKey === "expireDate" || sortKey === "lastWorkout") {
         result =
           getTime(aValue as string | null) - getTime(bValue as string | null);
       } else if (
@@ -713,7 +755,7 @@ export default function AdminClientsPage() {
 
       return sortDirection === "asc" ? result : -result;
     });
-  }, [tableRows, search, sortKey, sortDirection]);
+  }, [tableRows, search, sortKey, sortDirection, overview, overviewFilter]);
 
   const activeClients = tableRows.filter(
     (row) => row.status.toLowerCase() === "active"
@@ -944,9 +986,9 @@ export default function AdminClientsPage() {
                     }
                     className="w-full rounded-xl border border-white/15 bg-black/70 px-3 py-3 text-sm font-normal text-white outline-none focus:border-yellow-400"
                   >
-                    {columns.map((column) => (
+                    {shownColumns.map((column) => (
                       <option key={column.key} value={column.key}>
-                        {column.label}
+                        {columnLabel(column.label)}
                       </option>
                     ))}
                   </select>
@@ -965,6 +1007,17 @@ export default function AdminClientsPage() {
                 </div>
               </div>
             </div>
+            {overview ? (
+              <div className="mt-3">
+                <label className="block text-sm text-gray-300 sm:max-w-sm">
+                  {t("prog.filter")}
+                  <select value={overviewFilter} onChange={(event) => setOverviewFilter(event.target.value as OverviewFilter)} className="mt-1 min-h-12 w-full rounded-xl border border-white/15 bg-black/70 px-3 text-base text-white outline-none focus:border-yellow-400">
+                    {OVERVIEW_FILTERS.map((filter) => <option key={filter} value={filter}>{t(`prog.filter.${filter}` as MessageKey)}</option>)}
+                  </select>
+                </label>
+                <p className="mt-1 text-sm text-gray-400">{t("prog.filterHint")}</p>
+              </div>
+            ) : null}
           </section>
 
           {loading ? (
@@ -989,10 +1042,10 @@ export default function AdminClientsPage() {
               </div>
 
               <div className="fxa-scrollbar overflow-x-auto">
-                <table className="w-full min-w-[2180px] table-fixed border-collapse text-left text-xs">
+                <table className={`w-full ${overview ? "min-w-[2820px]" : "min-w-[2180px]"} table-fixed border-collapse text-left text-xs`}>
                   <thead>
                     <tr className="bg-yellow-400 text-black">
-                      {columns.map((column) => (
+                      {shownColumns.map((column) => (
                         <th
                           key={column.key}
                           className={`${column.width} border-r border-black/35 px-3 py-3 text-xs font-semibold uppercase last:border-r-0 ${
@@ -1014,7 +1067,7 @@ export default function AdminClientsPage() {
                                   : "justify-start"
                             }`}
                           >
-                            <span>{column.label}</span>
+                            <span>{columnLabel(column.label)}</span>
                             <span className="text-[10px]">
                               {sortKey === column.key
                                 ? sortDirection === "asc"
@@ -1040,7 +1093,7 @@ export default function AdminClientsPage() {
                           index % 2 === 0 ? "bg-[#101010]" : "bg-[#171717]"
                         } hover:bg-yellow-400/10`}
                       >
-                        {columns.map((column) => {
+                        {shownColumns.map((column) => {
                           const value = renderCell(row, column.key);
 
                           let extraClass = "text-gray-200";

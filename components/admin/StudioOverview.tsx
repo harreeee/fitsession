@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { addDays, businessDate, businessMonthRange, torontoInstant } from "@/lib/businessTime";
 import { useI18n } from "@/lib/i18n";
+import { isCadTransaction } from "@/lib/money";
 
 /** Figures the admin page already computes from clients, packages and purchases. */
 export type OverviewBase = {
@@ -74,13 +75,13 @@ async function loadLive(): Promise<Live> {
     demosRes,
     convertedRes,
     nutritionRes,
-    surveysRes,
+    feedbackRes,
     casesRes,
   ] = await Promise.all([
     supabase.from("bookings").select("status").gte("starts_at", dayStart).lt("starts_at", dayEnd),
     supabase.from("session_history").select("id", { count: "exact", head: true }).eq("status", "success").gte("created_at", weekStart).lt("created_at", dayEnd),
-    supabase.from("business_transactions").select("amount").eq("transaction_type", "income").eq("report_group", "sales_revenue").eq("accounting_month", `${monthKey}-01`),
-    supabase.from("business_transactions").select("amount").eq("transaction_type", "income").eq("report_group", "sales_revenue").eq("accounting_month", `${lastMonthDate.slice(0, 7)}-01`),
+    supabase.from("business_transactions").select("amount, finance_accounts(currency)").eq("transaction_type", "income").eq("report_group", "sales_revenue").eq("accounting_month", `${monthKey}-01`),
+    supabase.from("business_transactions").select("amount, finance_accounts(currency)").eq("transaction_type", "income").eq("report_group", "sales_revenue").eq("accounting_month", `${lastMonthDate.slice(0, 7)}-01`),
     supabase.from("profiles").select("id", { count: "exact", head: true }).in("role", STAFF_ROLES),
     supabase.from("staff_work_checkins").select("staff_id").eq("work_date", today),
     supabase.from("staff_tasks").select("id", { count: "exact", head: true }).not("status", "in", `(${OPEN_TASK_STATUSES.join(",")})`),
@@ -90,19 +91,15 @@ async function loadLive(): Promise<Live> {
     supabase.from("leads").select("id", { count: "exact", head: true }).gte("demo_at", nowIso),
     supabase.from("leads").select("id", { count: "exact", head: true }).gte("converted_at", month.startIso).lt("converted_at", month.endIso),
     supabase.rpc("fxa_nutrition_overview", { p_month_start: `${monthKey}-01` }),
-    supabase.from("client_surveys").select("q1_rating, q2_rating, q3_rating").gte("submitted_at", since90),
+    supabase.from("session_feedback").select("rating").gte("created_at", since90).limit(1000),
     supabase.from("survey_red_flags").select("id", { count: "exact", head: true }).neq("status", "resolved"),
   ]);
 
   const nutrition = nutritionRes.error ? null : (nutritionRes.data as { tracked: number; due: number; done_month: number } | null);
   const bookings = bookingsRes.error ? null : ((bookingsRes.data || []) as { status: string }[]);
   const sum = (res: { data: unknown; error: unknown }) =>
-    res.error ? null : ((res.data || []) as { amount: number | string | null }[]).reduce((total, row) => total + Number(row.amount || 0), 0);
-  const ratings = surveysRes.error
-    ? []
-    : ((surveysRes.data || []) as { q1_rating: number | null; q2_rating: number | null; q3_rating: number | null }[])
-        .flatMap((row) => [row.q1_rating, row.q2_rating, row.q3_rating])
-        .filter((value): value is number => typeof value === "number");
+    res.error ? null : ((res.data || []) as { amount: number | string | null; finance_accounts?: { currency?: string | null } | null }[]).filter(isCadTransaction).reduce((total, row) => total + Number(row.amount || 0), 0);
+  const ratings = feedbackRes.error ? [] : ((feedbackRes.data || []) as { rating: number }[]).map((row) => row.rating);
 
   return {
     sessionsBooked: bookings ? bookings.filter((b) => b.status !== "cancelled").length : null,
@@ -181,7 +178,7 @@ export default function StudioOverview({ base, isAdmin }: { base: OverviewBase; 
   const alerts: { text: string; href: string; tone: "red" | "amber" }[] = [];
   if (base.overdueCount > 0) alerts.push({ text: t("admin.alertOverdue", { count: base.overdueCount, amount: money(base.overdueAmount) }), href: "/admin/clients", tone: "red" });
   if (base.dueTodayCount > 0) alerts.push({ text: t("admin.alertDueToday", { count: base.dueTodayCount }), href: "/admin/clients", tone: "amber" });
-  if (live?.openCases) alerts.push({ text: t("admin.alertRedFlags", { count: live.openCases }), href: "/admin/surveys", tone: "red" });
+  if (live?.openCases) alerts.push({ text: t("admin.alertRedFlags", { count: live.openCases }), href: "/admin/surveys?tab=cases", tone: "red" });
   // Only once the studio uses staff check-in, otherwise every day would raise this.
   if (live && live.staffCheckedIn && live.staffTotal && live.staffCheckedIn < live.staffTotal) {
     alerts.push({ text: t("admin.alertNotCheckedIn", { count: live.staffTotal - live.staffCheckedIn }), href: "/admin/work-tasks", tone: "amber" });

@@ -5,6 +5,7 @@ import { businessDate, currentPackage as selectCurrentPackage, formatBusinessDat
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
+import OverviewProgramCard from "@/components/programs/OverviewProgramCard";
 import TrainerNav from "@/components/TrainerNav";
 import { useParams, useRouter } from "next/navigation";
 import { supabase } from "../../../../lib/supabaseClient";
@@ -597,6 +598,8 @@ export default function TrainerClientDetailPage() {
               </div>
             </div>
           </header>
+
+          <OverviewProgramCard clientId={client.id} readOnly={userRole === "manager"} />
 
           <section className="mb-5 grid gap-4 lg:grid-cols-[1.05fr_0.95fr]">
             <div className="rounded-3xl border border-white/10 bg-white/[0.06] p-5">

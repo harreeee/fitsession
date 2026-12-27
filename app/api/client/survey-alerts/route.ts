@@ -1,15 +1,16 @@
 import { createServiceSupabaseClient, getUserFromRequest } from "@/lib/supabaseServer";
-import { RED_FLAG_LABELS } from "@/lib/clientSurvey";
+import { reasonKey } from "@/lib/feedback";
+import { MESSAGES } from "@/lib/i18n/messages";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 type FlagRow = {
   id: string;
-  survey_id: string | null;
-  client_id: string | null;
+    client_id: string | null;
   trainer_id: string | null;
   is_anonymous: boolean;
+  detail: string | null;
   reasons: string[];
   created_at: string;
 };
@@ -37,7 +38,7 @@ async function alertRecipients(db: ReturnType<typeof createServiceSupabaseClient
 }
 
 /**
- * Emails survey red flags that have not been sent yet. Safe to call repeatedly:
+ * Emails client feedback cases that have not been sent yet. Safe to call repeatedly:
  * each flag is marked notified_at once its email is sent. Any signed-in user may
  * trigger it (the client app calls it right after submitting); it only reads
  * pending flags and never takes input.
@@ -58,7 +59,7 @@ export async function POST(request: Request) {
   const since = new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString();
   const { data: flagData, error: flagError } = await db
     .from("survey_red_flags")
-    .select("id, survey_id, client_id, trainer_id, is_anonymous, reasons, created_at")
+    .select("id, client_id, trainer_id, is_anonymous, reasons, detail, created_at")
     .is("notified_at", null)
     .eq("status", "new")
     .gte("created_at", since)
@@ -87,43 +88,43 @@ export async function POST(request: Request) {
 
   let sent = 0;
   for (const flag of flags) {
-    const [{ data: trainer }, { data: client }, { data: survey }] = await Promise.all([
+    const [{ data: trainer }, { data: client }] = await Promise.all([
       flag.trainer_id
         ? db.from("profiles").select("full_name").eq("id", flag.trainer_id).maybeSingle()
         : Promise.resolve({ data: null }),
       flag.client_id
         ? db.from("clients").select("full_name, client_code, phone").eq("id", flag.client_id).maybeSingle()
         : Promise.resolve({ data: null }),
-      flag.survey_id
-        ? db.from("client_surveys").select("q5_text").eq("id", flag.survey_id).maybeSingle()
-        : Promise.resolve({ data: null }),
     ]);
 
     const trainerName = (trainer as { full_name: string | null } | null)?.full_name || "Không rõ";
     const clientRow = client as { full_name: string | null; client_code: string | null; phone: string | null } | null;
-    const q5 = (survey as { q5_text: string | null } | null)?.q5_text || "";
-    const reasons = flag.reasons.map((reason) => RED_FLAG_LABELS[reason] || reason);
+    const detail = flag.detail || "";
+    const reasons = flag.reasons.map((reason) => {
+      const key = reasonKey(reason);
+      return key ? MESSAGES.vi[key] : reason;
+    });
     const who = flag.is_anonymous
       ? "Khách gửi ẩn danh (không có tên khách)"
       : `${clientRow?.full_name || "Khách hàng"}${clientRow?.client_code ? ` (${clientRow.client_code})` : ""}${clientRow?.phone ? ` · ${clientRow.phone}` : ""}`;
 
-    const subject = `[FxA] Cờ đỏ khảo sát · HLV ${trainerName}`;
+    const subject = `[FxA] Phản hồi của khách cần xử lý · Coach ${trainerName}`;
     const text = [
       "Có phản hồi cần liên hệ trong 24 giờ.",
       `Khách: ${who}`,
-      `HLV: ${trainerName}`,
+      `Coach: ${trainerName}`,
       `Lý do: ${reasons.join("; ")}`,
-      q5 ? `Câu 5: ${q5}` : "",
-      `Xử lý tại: ${appUrl}/admin/surveys`,
+      detail ? `Nội dung: ${detail}` : "",
+      `Xử lý tại: ${appUrl}/admin/surveys?tab=cases`,
     ]
       .filter(Boolean)
       .join("\n");
     const html = `
       <p><strong>Có phản hồi cần liên hệ trong 24 giờ.</strong></p>
-      <p>Khách: ${escapeHtml(who)}<br/>HLV: ${escapeHtml(trainerName)}</p>
+      <p>Khách: ${escapeHtml(who)}<br/>Coach: ${escapeHtml(trainerName)}</p>
       <ul>${reasons.map((reason) => `<li>${escapeHtml(reason)}</li>`).join("")}</ul>
-      ${q5 ? `<p>Câu 5: “${escapeHtml(q5)}”</p>` : ""}
-      <p><a href="${escapeHtml(`${appUrl}/admin/surveys`)}">Mở danh sách cờ đỏ</a></p>`;
+      ${detail ? `<p>Nội dung: “${escapeHtml(detail)}”</p>` : ""}
+      <p><a href="${escapeHtml(`${appUrl}/admin/surveys?tab=cases`)}">Mở danh sách cần xử lý</a></p>`;
 
     const response = await fetch("https://api.resend.com/emails", {
       method: "POST",

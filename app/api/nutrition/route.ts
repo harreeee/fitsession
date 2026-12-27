@@ -93,8 +93,10 @@ async function requireActiveClient(admin: SupabaseClient, clientId: string) {
 async function getEffectiveNutritionCoachId(
   admin: SupabaseClient,
   clientId: string,
-  fallbackCoachId: string | null,
+  assignedCoachId: string | null,
 ) {
+  // The client's assignment is the source; the follow-up record only fills in for old clients.
+  if (assignedCoachId) return assignedCoachId;
   const { data, error } = await admin
     .from("nutrition_client_status")
     .select("nutrition_coach_id")
@@ -102,7 +104,7 @@ async function getEffectiveNutritionCoachId(
     .maybeSingle();
 
   if (error) throw error;
-  return (data?.nutrition_coach_id as string | null) || fallbackCoachId || null;
+  return (data?.nutrition_coach_id as string | null) || null;
 }
 
 /** Follow-up records follow the active assignment; management sees every client. */
