@@ -1,4 +1,5 @@
 "use client";
+import AccountCurrency from "@/components/admin/AccountCurrency";
 import { allRows } from "@/lib/dataIntegrity";
 import { businessDate, currentPackage as selectCurrentPackage } from "@/lib/businessTime";
 
@@ -1925,7 +1926,12 @@ export default function RevenuePage() {
                                 <div className="flex items-start justify-between gap-3"><div><h3 className="font-semibold">{account.name}</h3><p className="mt-1 text-xs text-zinc-500">{ACCOUNT_TYPES.find((item) => item.value === account.account_type)?.label} · {normalizeCurrency(account.currency)}</p></div><span className={`rounded-full px-2 py-1 text-[10px] uppercase ${account.is_active ? "bg-emerald-400/10 text-emerald-300" : "bg-zinc-700 text-zinc-300"}`}>{account.is_active ? "Active" : "Inactive"}</span></div>
                                 <p className={`mt-4 text-2xl font-semibold tabular-nums ${(accountBalances.get(account.id) || 0) < 0 ? "text-rose-300" : "text-yellow-300"}`}>{money(accountBalances.get(account.id) || 0, account.currency)}</p>
                                 <p className="mt-1 text-xs text-zinc-500">Số dư đầu kỳ: {money(account.opening_balance, account.currency)}</p>
-                                {isAdmin ? <button type="button" onClick={() => void toggleAccount(account)} className="mt-4 text-xs text-zinc-400 hover:text-yellow-300">{account.is_active ? "Ngừng sử dụng" : "Kích hoạt lại"}</button> : null}
+                                {isAdmin ? (
+                                  <div className="mt-2 flex flex-wrap items-center gap-x-5">
+                                    {account.is_active ? <AccountCurrency account={account} balance={accountBalances.get(account.id) || 0} used={transactions.some((row) => row.account_id === account.id)} onDone={(text) => { setMessage(text); void fetchData(); }} /> : null}
+                                    <button type="button" onClick={() => void toggleAccount(account)} className="min-h-11 text-sm text-zinc-300 hover:text-yellow-300">{account.is_active ? "Ngừng sử dụng" : "Kích hoạt lại"}</button>
+                                  </div>
+                                ) : null}
                               </div>
                             ))}
                           </div>
@@ -1939,7 +1945,7 @@ export default function RevenuePage() {
                       <form onSubmit={addAccount} className="grid gap-3 sm:grid-cols-2">
                         <label className="grid gap-1 sm:col-span-2"><span className="text-xs text-zinc-400">Tên tài khoản</span><input value={accountName} onChange={(event) => setAccountName(event.target.value)} placeholder="Ví dụ: Vietcombank" disabled={!isAdmin} className={inputClass()} required /></label>
                         <label className="grid gap-1"><span className="text-xs text-zinc-400">Loại</span><select value={accountType} onChange={(event) => setAccountType(event.target.value as AccountType)} disabled={!isAdmin} className={selectClass()}>{ACCOUNT_TYPES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
-                        <label className="grid gap-1"><span className="text-xs text-zinc-400">Tiền tệ (không đổi được sau khi có giao dịch)</span><select value={accountCurrencyInput} onChange={(event) => setAccountCurrencyInput(normalizeCurrency(event.target.value))} disabled={!isAdmin} className={selectClass()}>{FINANCE_CURRENCIES.map((code) => <option key={code} value={code}>{CURRENCY_LABELS[code]}</option>)}</select></label>
+                        <label className="grid gap-1"><span className="text-xs text-zinc-400">Tiền tệ</span><select value={accountCurrencyInput} onChange={(event) => setAccountCurrencyInput(normalizeCurrency(event.target.value))} disabled={!isAdmin} className={selectClass()}>{FINANCE_CURRENCIES.map((code) => <option key={code} value={code}>{CURRENCY_LABELS[code]}</option>)}</select></label>
                         <label className="grid gap-1 sm:col-span-2"><span className="text-xs text-zinc-400">Số dư đầu kỳ ({accountCurrencyInput})</span><input type="number" step={currencyStep(accountCurrencyInput)} value={accountOpeningBalance} onChange={(event) => setAccountOpeningBalance(event.target.value)} disabled={!isAdmin} className={inputClass()} /></label>
                         <label className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/30 px-3 py-2 sm:col-span-2"><input type="checkbox" checked={accountAllowNegative} onChange={(event) => setAccountAllowNegative(event.target.checked)} disabled={!isAdmin} /><span className="text-sm text-zinc-300">Cho phép số dư âm, phù hợp thẻ tín dụng / hạn mức</span></label>
                         <textarea value={accountNotes} onChange={(event) => setAccountNotes(event.target.value)} placeholder="Ghi chú" aria-label="Ghi chú" disabled={!isAdmin} className={`${inputClass()} min-h-20 sm:col-span-2`} />
