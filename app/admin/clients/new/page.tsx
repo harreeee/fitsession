@@ -1,5 +1,6 @@
 "use client";
 
+import { businessDate } from "@/lib/businessTime";
 import GenderSelect from "@/components/admin/GenderSelect";
 import ClientModePicker from "@/components/admin/ClientModePicker";
 import type { ClientMode } from "@/lib/sessionMode";
@@ -75,6 +76,7 @@ export default function AdminNewClientPage() {
   const [packageValue, setPackageValue] = useState("");
   const [amountPaid, setAmountPaid] = useState("");
   const [startDate, setStartDate] = useState("");
+  const [purchaseDate, setPurchaseDate] = useState(() => businessDate());
   const [expireDate, setExpireDate] = useState("");
   const [purchaseType, setPurchaseType] = useState<"new" | "renew">("new");
   const [financeAccounts, setFinanceAccounts] = useState<
@@ -132,7 +134,7 @@ export default function AdminNewClientPage() {
     if(count>0&&paid>0&&!accountId){alert("Select which account receives this payment.");return;}
     createLock.current=true;setSaving(true);createRequest.current ||= crypto.randomUUID();
     try{
-      const {data,error}=await supabase.rpc("fxa_create_client",{p_request_id:createRequest.current,p_client:{client_code:clientCode.trim()||createClientCode(),full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),gender,date_of_birth:dateOfBirth,client_source:clientSource,client_source_other:clientSource==="other"?clientSourceOther:"",session_mode:sessionMode},p_package:{name:packageName,sessions:count,value,paid,starts_at:startDate,expires_at:expireDate,purchase_type:purchaseType,account_id:count>0&&paid>0?accountId:""}});
+      const {data,error}=await supabase.rpc("fxa_create_client",{p_request_id:createRequest.current,p_client:{client_code:clientCode.trim()||createClientCode(),full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),gender,date_of_birth:dateOfBirth,client_source:clientSource,client_source_other:clientSource==="other"?clientSourceOther:"",session_mode:sessionMode},p_package:{name:packageName,sessions:count,value,paid,purchased_on:purchaseDate,starts_at:startDate,expires_at:expireDate,purchase_type:purchaseType,account_id:count>0&&paid>0?accountId:""}});
       if(error)throw error;if(typeof data!=="string")throw new Error("Could not verify the saved client. Retry the same form.");
       createRequest.current="";alert("Client added successfully.");router.push(`/admin/clients/${data}`);
     }catch(error){alert(error instanceof Error?error.message:(error as {message?:string}).message||"Client could not be saved.");}
@@ -383,6 +385,18 @@ export default function AdminNewClientPage() {
                     Required when the amount paid is greater than 0.
                   </span>
                 </label>
+
+                  <label>
+                    <span className="mb-2 block text-sm font-semibold text-yellow-200">Ngày mua / Purchase date</span>
+                    <input
+                      type="date"
+                      required
+                      max={businessDate()}
+                      value={purchaseDate}
+                      onChange={(event) => setPurchaseDate(event.target.value)}
+                      className="w-full rounded-2xl border border-yellow-400 bg-black/60 px-4 py-3 text-base font-normal text-white outline-none focus:border-yellow-300 disabled:opacity-70"
+                    />
+                  </label>
 
                 <label>
                   <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">
