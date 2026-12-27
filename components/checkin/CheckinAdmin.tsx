@@ -1,5 +1,6 @@
 "use client";
 
+import OnlineReport from "@/components/checkin/OnlineReport";
 import ClientPicker from "@/components/ClientPicker";
 import ClientEmail from "@/components/ClientEmail";
 import { useCallback, useEffect, useState } from "react";
@@ -148,6 +149,7 @@ export default function CheckinAdmin({ view, role }: { view: "checkin" | "rating
             })}
           </ul>
         </section>
+        <OnlineReport />
 
         <section className={card}>
           <h2 className="text-lg font-semibold">{t("policy.groupTitle")} · {group.length}</h2>

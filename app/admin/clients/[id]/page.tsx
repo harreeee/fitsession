@@ -1,5 +1,6 @@
 "use client";
 
+import PackageSplit from "@/components/admin/PackageSplit";
 import { useI18n } from "@/lib/i18n";
 import ClientStatusLog from "@/components/admin/ClientStatusLog";
 import ClientQuickPanel from "@/components/admin/ClientQuickPanel";
@@ -399,6 +400,8 @@ function AdminClientDetailPageContent() {
   const [debtPayAccounts, setDebtPayAccounts] = useState<Record<string, string>>({});
   const [debtFixAccountId, setDebtFixAccountId] = useState("");
   const [packageStartDate, setPackageStartDate] = useState("");
+  const [renewOnline, setRenewOnline] = useState("");
+  const [renewOffline, setRenewOffline] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(() => businessDate());
   const [packageExpireDate, setPackageExpireDate] = useState("");
 
@@ -821,11 +824,11 @@ function AdminClientDetailPageContent() {
 
   async function saveNewRenewPackage(event:FormEvent<HTMLFormElement>){
     event.preventDefault();if(!client||!allowPackageEdit||mutationLock.current)return;
-    const n=Number(packageTotalSessions),value=Number(packageValue||0),paid=packageAmountPaid.trim()?Number(packageAmountPaid):value;
-    if(!Number.isInteger(n)||n<=0||!Number.isFinite(value)||!Number.isFinite(paid)||paid<0||paid>value){alert("Check sessions and payment amounts.");return;}
+    const mix=client.session_mode==="mix",n=mix?Number(renewOnline||0)+Number(renewOffline||0):Number(packageTotalSessions),value=Number(packageValue||0),paid=packageAmountPaid.trim()?Number(packageAmountPaid):value;
+    if(!Number.isInteger(n)||n<=0||(mix&&(Number(renewOnline||0)<0||Number(renewOffline||0)<0||!Number.isInteger(Number(renewOnline||0))))||!Number.isFinite(value)||!Number.isFinite(paid)||paid<0||paid>value){alert("Check sessions and payment amounts.");return;}
     if(paid>0&&!renewAccountId){alert("Select which account receives this payment.");return;}
     mutationLock.current=true;setSavingPackage(true);
-    try{const {error}=await supabase.rpc("fxa_renew_package",{p_request_id:requestKey("renew"),p_client_id:client.id,p_package:{name:packageName,sessions:n,value,paid,purchased_on:purchaseDate,starts_at:packageStartDate,expires_at:packageExpireDate,account_id:paid>0?renewAccountId:""}});if(error)throw error;
+    try{const {error}=await supabase.rpc("fxa_renew_package",{p_request_id:requestKey("renew"),p_client_id:client.id,p_package:{name:packageName,sessions:n,...(mix?{online_sessions:Number(renewOnline||0)}:{}),value,paid,purchased_on:purchaseDate,starts_at:packageStartDate,expires_at:packageExpireDate,account_id:paid>0?renewAccountId:""}});if(error)throw error;
       delete operationKeys.current.renew;alert(`Renew completed. Added ${n} sessions.`);await fetchClientDetail();setRenewPackageMode(false);window.dispatchEvent(new Event("fxa:finance-updated"));
     }catch(e){alert(errorText(e));}finally{mutationLock.current=false;setSavingPackage(false);}
   }
@@ -1256,6 +1259,7 @@ function AdminClientDetailPageContent() {
             onChanged={async () => { await fetchClientDetail(); setStatusTick((n) => n + 1); }}
           />
 
+          {client.session_mode === "mix" ? <PackageSplit clientId={clientId} isAdmin={isAdmin} refresh={(activePackage?.remaining_sessions ?? 0) + (activePackage?.total_sessions ?? 0) * 1000} /> : null}
           <Link
             href={`/coaching/clients/${clientId}`}
             className="mb-4 inline-flex min-h-11 items-center rounded-xl border border-yellow-400/40 bg-yellow-400/10 px-4 text-sm font-bold text-yellow-300 hover:bg-yellow-400 hover:text-black"
@@ -2064,6 +2068,16 @@ function AdminClientDetailPageContent() {
                     />
                   </label>
 
+                {client.session_mode === "mix" ? (
+                  <div className="grid grid-cols-2 gap-3">
+                    {([["split.online", renewOnline, setRenewOnline], ["split.offline", renewOffline, setRenewOffline]] as const).map(([label, value, change]) => (
+                      <label key={label} className="text-sm font-semibold text-green-200">{t(label)}
+                        <input type="number" min="0" step="1" value={value} onChange={(event) => change(event.target.value)} disabled={!allowPackageEdit} className="mt-2 w-full rounded-2xl border border-green-400/50 bg-black/60 px-4 py-3 text-base font-normal text-white outline-none focus:border-green-300 disabled:opacity-70" />
+                      </label>
+                    ))}
+                    <p className="col-span-2 text-sm text-zinc-300">{t("split.total", { count: Number(renewOnline || 0) + Number(renewOffline || 0) })}</p>
+                  </div>
+                ) : (
                   <label>
                     <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-green-300">
                       Sessions to Add
@@ -2081,6 +2095,7 @@ function AdminClientDetailPageContent() {
                       placeholder="Example: 10"
                     />
                   </label>
+                )}
 
                   <label>
                     <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">

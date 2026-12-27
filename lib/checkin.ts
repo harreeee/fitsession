@@ -63,6 +63,9 @@ const ERRORS: Record<string, MessageKey> = {
   not_verified: "checkin.err.not_verified",
   dual_off: "checkin.err.dual_off",
   closed: "checkin.err.closed",
+  split_online: "checkin.err.split_online",
+  split_offline: "checkin.err.split_offline",
+  on_hold: "checkin.err.on_hold",
   already_open: "checkin.err.already_open",
 };
 export type DbError = { message: string; hint?: string | null; code?: string };

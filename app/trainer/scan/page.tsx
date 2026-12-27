@@ -14,6 +14,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { fetchClientNames } from "@/lib/staffNames";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
+import OnlineClients from "@/components/checkin/OnlineClients";
 import AbsencePicker from "@/components/checkin/AbsencePicker";
 import OpenCheckins from "@/components/checkin/OpenCheckins";
 import NutritionAlerts from "@/components/goals/NutritionAlerts";
@@ -345,10 +346,14 @@ function getLeadSourceLabel(source: string | null, detail: string | null) {
 }
 
 export default function TrainerScanPage() {
-  const { t, time } = useI18n();
+  const { t, date, time } = useI18n();
   // Staff may pick the follow type first. Untouched, the client's setting decides, then the role.
   const [scanType, setScanType] = useState<SessionType>("training");
+  // Online is a list to tap, offline is a scan. This device remembers the last one used.
   const [pickedMode, setPickedMode] = useState<SessionMode | null>(null);
+  const [onlineRecord, setOnlineRecord] = useState(false);
+  const [showExtras, setShowExtras] = useState(false);
+  const [copiedFrom, setCopiedFrom] = useState<string | null>(null);
   const [recordMode, setRecordMode] = useState<SessionMode>("offline");
   const [clientMode, setClientMode] = useState<ClientMode | null>(null);
   const router = useRouter();
@@ -357,7 +362,7 @@ export default function TrainerScanPage() {
   const cameraStartRef = useRef(false);
   const cameraGenerationRef = useRef(0);
   const saveLockRef = useRef(false);
-  const pendingScanRef = useRef<{qr:string;requestId:string;photoPath:string|null;bookingId:string|null;checkinId?:string}|null>(null);
+  const pendingScanRef = useRef<{qr:string;requestId:string;photoPath:string|null;bookingId:string|null;checkinId?:string;online?:boolean}|null>(null);
   // Two-way check-in: waiting for the client to scan, or writing the record of a verified one.
   const [waiting, setWaiting] = useState<Checkin | null>(null);
   const [recordDue, setRecordDue] = useState<{ id: string; at: string } | null>(null);
@@ -1166,7 +1171,7 @@ export default function TrainerScanPage() {
       if(pending.checkinId&&(hint==="record_late"||hint==="closed")){
         // Too late, or no longer open: nothing was charged and there is nothing left to retry.
         closeRecord();setLastScannedClientName("");setResult({type:"error",message:checkinError(error as DbError,t)});toScanTop();
-      }else setNoteMessage(pending.checkinId?`${getErrorMessage(error)} ${t("checkin.retryKept")}`:`${getErrorMessage(error)} Your form is retained. Retry Save & Finish with the same details.`);
+      }else setNoteMessage(pending.checkinId?`${getErrorMessage(error)} ${t("checkin.retryKept")}`:hint?checkinError(error as DbError,t):`${getErrorMessage(error)} Your form is retained. Retry Save & Finish with the same details.`);
     }
     finally{saveLockRef.current=false;setSavingNote(false);}
   }
@@ -1176,7 +1181,7 @@ export default function TrainerScanPage() {
     window.sessionStorage.removeItem(`fxa-session-draft:${trainerId}`);
     setShowNoteBox(false);setSessionTopic("");setSessionContent("");setTrainerNote("");clearSessionPhoto();setLastScannedHistoryId(null);setNoteMessage("");
     setRecordDue(null);setCheckinTick((n)=>n+1);
-    setPickedMode(null);setScanType("training");
+    setScanType("training");setOnlineRecord(false);setCopiedFrom(null);setShowExtras(false);
   }
 
   // The next step replaces a long form: bring its start into view.
@@ -1388,35 +1393,20 @@ export default function TrainerScanPage() {
     }catch{return null;}
   }
 
-  async function mayRecordOnline(clientId:string){
-    const {data}=await supabase.rpc("online_session_allowed",{p_client_id:clientId});
-    return data===true;
-  }
-
-  async function markSession(qrToken:string,sessionType:SessionType,sessionStatus:SessionStatus) {
+  async function markSession(qrToken:string,sessionType:SessionType,sessionStatus:SessionStatus,online=false) {
     if(pendingScanRef.current)return;
     try {
-      // Online needs no scan back: a code the client sent only tells who it is.
-      const code=qrToken.startsWith(CLIENT_CODE)?qrToken:"";
-      if(code&&sessionType==="training"&&sessionStatus==="success"&&(pickedMode??defaultMode(trainerRole))==="online"){
-        const {data:token,error:codeError}=await supabase.rpc("resolve_client_code",{p_token:code});
-        if(codeError)throw new Error(checkinError(codeError,t));
-        const {data:seen,error:seenError}=await supabase.rpc("fxa_preview_session",{p_qr_token:String(token),p_session_type:"training",p_session_status:"success"});
-        if(seenError)throw new Error(checkinError(seenError,t));
-        if(startMode(pickedMode,seen?.client_mode,trainerRole)==="online"&&await mayRecordOnline(seen?.client_id))qrToken=String(token);
-      }
       if(qrToken.startsWith(CLIENT_CODE)){
         if(sessionType==="training"){
           if(sessionStatus!=="success")throw new Error(t("checkin.absentHint"));
           const {data,error}=await startCheckin(qrToken,new URLSearchParams(window.location.search).get("bookingId"));
           if(error)throw new Error(checkinError(error,t));
           const checkin=data as Checkin;
-          if(pickedMode){
-            const {error:modeError}=await supabase.rpc("set_checkin_mode",{p_id:checkin.id,p_mode:pickedMode});
+          // A scan means the client is here. The form can still correct it.
+          if(!checkin.session_mode){
+            const {error:modeError}=await supabase.rpc("set_checkin_mode",{p_id:checkin.id,p_mode:"offline"});
             if(modeError)throw modeError;
-            checkin.session_mode=pickedMode;
-            // Kept with the check-in now; the next client starts from the default again.
-            setPickedMode(null);
+            checkin.session_mode="offline";
           }
           setCheckinTick((n)=>n+1);
           if(checkin.status==="verified")openRecord(checkin);else{setWaiting(checkin);toScanTop();}
@@ -1431,25 +1421,34 @@ export default function TrainerScanPage() {
       if(error)throw new Error(checkinError(error,t));
       if(!isValidUuid(data?.client_id))throw new Error("Invalid scan response.");
       if(sessionType==="training"&&sessionStatus==="success"){
-        // An old code of a client who now checks in with the app: say so before anything is typed.
-        const {data:required}=await supabase.rpc("checkin_required",{p_client_id:data.client_id});
-        if(required===true){
-          const online=startMode(pickedMode,data.client_mode,trainerRole)==="online";
-          if(!online)throw new Error(t("checkin.err.needs_checkin"));
-          if(!await mayRecordOnline(data.client_id))throw new Error(t("checkin.err.online_not_allowed"));
+        if(online){
+          const {data:allowed}=await supabase.rpc("online_session_allowed",{p_client_id:data.client_id});
+          if(allowed!==true)throw new Error(t("checkin.err.online_not_allowed"));
+        }else{
+          // An old code of a client who now checks in with the app: say so before anything is typed.
+          const {data:required}=await supabase.rpc("checkin_required",{p_client_id:data.client_id});
+          if(required===true)throw new Error(t("checkin.err.needs_checkin"));
         }
       }
-      showMode(pickedMode,data.client_mode);
+      showMode(online?"online":"offline",data.client_mode);
       const id=crypto.randomUUID();
       const bookingId=new URLSearchParams(window.location.search).get("bookingId");
-      pendingScanRef.current={qr:qrToken.trim(),requestId:id,photoPath:null,bookingId};
+      pendingScanRef.current={qr:qrToken.trim(),requestId:id,photoPath:null,bookingId,online};setOnlineRecord(online);setCopiedFrom(null);
       setLastScannedHistoryId(id);setLastScannedType(sessionType);setLastScannedStatus(sessionType==="nutrition_follow_up"?"success":sessionStatus);
       setLastScannedClientId(data.client_id);setLastScannedClientName(data.client_name);setLastScannedRemaining(data.remaining_after);setLastScannedAt(new Date().toISOString());
-      setSessionTopic("");setSessionContent("");setTrainerNote("");setNoteMessage("");setShowNoteBox(true);
-      setResult({type:"success",message:`QR VERIFIED - ${data.client_name}. No session has been deducted. Add Topic and Content, then tap Save & Finish.`});
+      setSessionTopic("");setSessionContent("");setTrainerNote("");setNoteMessage("");setShowNoteBox(true);if(online)toScanTop();
+      setResult(online?{type:"",message:""}:{type:"success",message:`QR VERIFIED - ${data.client_name}. No session has been deducted. Add Topic and Content, then tap Save & Finish.`});
       if(sessionType==="training"){
         // The PT recorded the workout before scanning: reuse it as the session record.
-        const prefill=await todaysWorkoutRecord(data.client_id);
+        let prefill=await todaysWorkoutRecord(data.client_id);
+        if(online&&sessionStatus!=="success"){
+          const text=t(sessionStatus==="no_show"?"scan.noShow":"scan.lateCancel");
+          prefill={topic:text,content:text};
+        }else if(online&&!prefill){
+          const {data:last}=await supabase.rpc("online_prefill",{p_client_id:data.client_id});
+          const row=(last as {topic:string;content:string;at:string}[]|null)?.[0];
+          if(row&&pendingScanRef.current?.requestId===id){prefill=row;setCopiedFrom(row.at);}
+        }
         if(prefill){setSessionTopic(current=>current||prefill.topic);setSessionContent(current=>current||prefill.content);}
       }
     }catch(error){setResult({type:"error",message:`${getErrorMessage(error)} No session was deducted.`});}
@@ -1459,7 +1458,7 @@ export default function TrainerScanPage() {
     if(!trainerId || pendingScanRef.current)return;
     let alive=true;Promise.resolve().then(()=>{if(!alive)return;try{const raw=window.sessionStorage.getItem(`fxa-session-draft:${trainerId}`);if(!raw)return;const d=JSON.parse(raw);
       if(!isValidUuid(d.pending?.requestId)||!isValidUuid(d.clientId))return;
-      pendingScanRef.current=d.pending;setLastScannedHistoryId(d.pending.requestId);setLastScannedClientId(d.clientId);setLastScannedClientName(d.name);setLastScannedType(d.type);setLastScannedStatus(d.status);if(d.mode)setRecordMode(d.mode);setClientMode(d.clientMode||null);setSessionTopic(d.topic||"");setSessionContent(d.content||"");setTrainerNote(d.note||"");setLastScannedRemaining(d.remaining);setLastScannedAt(d.at||null);if(d.pending.checkinId&&d.due)setRecordDue({id:d.pending.checkinId,at:d.due});setShowNoteBox(true);setActiveMobileTab("scan");
+      pendingScanRef.current=d.pending;setLastScannedHistoryId(d.pending.requestId);setLastScannedClientId(d.clientId);setLastScannedClientName(d.name);setLastScannedType(d.type);setLastScannedStatus(d.status);if(d.mode)setRecordMode(d.mode);setOnlineRecord(Boolean(d.pending.online));setClientMode(d.clientMode||null);setSessionTopic(d.topic||"");setSessionContent(d.content||"");setTrainerNote(d.note||"");setLastScannedRemaining(d.remaining);setLastScannedAt(d.at||null);if(d.pending.checkinId&&d.due)setRecordDue({id:d.pending.checkinId,at:d.due});setShowNoteBox(true);setActiveMobileTab("scan");
     }catch{window.sessionStorage.removeItem(`fxa-session-draft:${trainerId}`);}});return()=>{alive=false;};
   },[trainerId]);
   useEffect(()=>{
@@ -1467,6 +1466,15 @@ export default function TrainerScanPage() {
     const draft={pending:pendingScanRef.current,clientId:lastScannedClientId,name:lastScannedClientName,type:lastScannedType,status:lastScannedStatus,mode:recordMode,clientMode,topic:sessionTopic,content:sessionContent,note:trainerNote,remaining:lastScannedRemaining,at:lastScannedAt,due:recordDue?.at||null};
     try { window.sessionStorage.setItem(`fxa-session-draft:${trainerId}`,JSON.stringify(draft)); } catch { /* Restricted storage must not crash the scanner. */ }
   },[trainerId,showNoteBox,lastScannedClientId,lastScannedClientName,lastScannedType,lastScannedStatus,recordMode,clientMode,sessionTopic,sessionContent,trainerNote,lastScannedRemaining,lastScannedAt,recordDue]);
+  useEffect(()=>{
+    if(!trainerId)return;
+    let alive=true;
+    void Promise.resolve().then(()=>{
+      if(!alive)return;
+      try{const last=window.localStorage.getItem(`fxa-follow-mode:${trainerId}`);if(last==="online"||last==="offline")setPickedMode((now)=>now??last);}catch{ /* Only a convenience. */ }
+    });
+    return()=>{alive=false;};
+  },[trainerId]);
   // Opened from the list of open check-ins on another screen.
   const openFromLink=useRef(showCheckin);
   useEffect(()=>{openFromLink.current=showCheckin;});
@@ -1612,6 +1620,8 @@ export default function TrainerScanPage() {
     );
   }
 
+
+  const onlineList = scanType === "training" && (pickedMode ?? defaultMode(trainerRole)) === "online";
 
   return (
     <main className="min-h-screen bg-black pb-24 text-white md:pb-8">
@@ -1961,15 +1971,16 @@ export default function TrainerScanPage() {
 
                 <FollowTypePicker
                   value={scanType === "nutrition_follow_up" ? "nutrition" : pickedMode ?? defaultMode(trainerRole)}
-                  auto={scanType === "training" && !pickedMode}
                   onChange={(next) => {
                     setScanType(next === "nutrition" ? "nutrition_follow_up" : "training");
-                    setPickedMode(next === "nutrition" ? null : next);
+                    if (next === "nutrition") return;
+                    setPickedMode(next);
+                    try { window.localStorage.setItem(`fxa-follow-mode:${trainerId}`, next); } catch { /* Only a convenience. */ }
                   }}
                 />
 
                 <p className="mx-auto mt-4 max-w-md text-center text-sm leading-6 text-zinc-400">
-                  {scanType === "nutrition_follow_up" ? t("scan.nutritionBody") : t("scan.trainingBody")}
+                  {scanType === "nutrition_follow_up" ? t("scan.nutritionBody") : onlineList ? null : t("scan.trainingBody")}
                 </p>
 
                 {scanType === "nutrition_follow_up" ? (
@@ -1981,6 +1992,15 @@ export default function TrainerScanPage() {
                     <span className="text-xl">⌗</span>
                     {t("scan.startNutrition")}
                   </button>
+                ) : onlineList ? (
+                  <>
+                    <div role="radiogroup" aria-label={t("scan.resultLabel")} className="mt-2 grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.08] p-1">
+                      {([["success", "scan.success"], ["no_show", "scan.noShow"], ["late_cancel", "scan.lateCancel"]] as const).map(([status, label]) => (
+                        <button key={status} type="button" role="radio" aria-checked={selectedSessionStatus === status} onClick={() => setSelectedSessionStatus(status)} className={`min-h-12 rounded-xl px-1 text-sm font-bold ${selectedSessionStatus === status ? "bg-white text-black" : "text-zinc-200"}`}>{t(label)}</button>
+                      ))}
+                    </div>
+                    <OnlineClients refresh={checkinTick} onPick={(qr) => markSession(qr, "training", selectedSessionStatus, true)} />
+                  </>
                 ) : (
                 <div className="mt-6">
                   <p className="mb-3 text-xs font-black uppercase tracking-[0.13em] text-zinc-400">
@@ -2078,9 +2098,7 @@ export default function TrainerScanPage() {
                     <span className="text-xl">⌗</span>
                     {t("scan.start")}
                   </button>
-                  {selectedSessionStatus !== "success" || (pickedMode ?? defaultMode(trainerRole)) === "online" ? (
-                    <AbsencePicker key={selectedSessionStatus === "success" ? "online" : "absent"} online={selectedSessionStatus === "success"} onPick={(qr) => void markSession(qr, "training", selectedSessionStatus)} />
-                  ) : null}
+                  {selectedSessionStatus !== "success" ? <AbsencePicker onPick={(qr) => void markSession(qr, "training", selectedSessionStatus)} /> : null}
                 </div>
                 )}
               </div>
@@ -2272,7 +2290,13 @@ export default function TrainerScanPage() {
                   </span>
                 </div>
 
-                {lastScannedType === "training" ? (
+                {onlineRecord ? (
+                  <div className="mb-4 rounded-2xl border border-sky-300/40 bg-sky-300/10 p-3">
+                    <p className="text-base font-semibold text-white">{lastScannedClientName}</p>
+                    <p className="text-sm text-sky-100">{t("mode.online")} · {t(lastScannedStatus === "no_show" ? "scan.noShow" : lastScannedStatus === "late_cancel" ? "scan.lateCancel" : "scan.success")} · {t("online.notYet")}</p>
+                    {copiedFrom ? <p className="mt-2 text-sm font-semibold text-amber-200">{t("online.copied", { date: date(copiedFrom, { day: "numeric", month: "short" }) })}</p> : null}
+                  </div>
+                ) : lastScannedType === "training" ? (
                   <SessionModePicker value={recordMode} clientMode={clientMode} disabled={savingNote} onChange={setRecordMode} />
                 ) : (
                   <p className="mb-4"><SessionTypeBadge type="nutrition_follow_up" /></p>
@@ -2311,7 +2335,10 @@ export default function TrainerScanPage() {
                     />
                   </div>
 
-                  <div>
+                  {onlineRecord && !showExtras ? (
+                    <button type="button" onClick={() => setShowExtras(true)} className="min-h-11 text-sm font-semibold text-yellow-300">{t("online.extras")}</button>
+                  ) : null}
+                  <div className={onlineRecord && !showExtras ? "hidden" : ""}>
                     <div className="mb-2 flex items-center justify-between gap-3">
                       <label className="text-[11px] font-black uppercase tracking-[0.1em] text-yellow-400">
                         Add Note
@@ -2328,7 +2355,7 @@ export default function TrainerScanPage() {
                     />
                   </div>
 
-                  <div className="rounded-2xl border border-white/10 bg-[#0e0e0e] p-4">
+                  <div className={`rounded-2xl border border-white/10 bg-[#0e0e0e] p-4 ${onlineRecord && !showExtras ? "hidden" : ""}`}>
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <p className="text-xs font-bold text-white">Session Photo</p>
@@ -2386,6 +2413,7 @@ export default function TrainerScanPage() {
                 >
                   {savingNote ? "Saving..." : "Save & Finish"}
                 </button>
+                {onlineRecord ? <button type="button" onClick={() => { closeRecord(); setLastScannedClientName(""); toScanTop(); }} disabled={savingNote} className="mt-3 min-h-12 w-full rounded-2xl border border-white/20 text-sm font-bold text-white disabled:opacity-40">{t("online.cancel")}</button> : null}
                 {recordDue ? (
                   <>
                     <button type="button" onClick={finishLater} disabled={savingNote} className="mt-3 min-h-14 w-full rounded-2xl border border-white/20 text-sm font-bold text-white disabled:opacity-40">{t("checkin.finishLater")}</button>
