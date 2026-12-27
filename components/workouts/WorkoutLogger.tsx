@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
-import { describeSets, recordedName, sortItems, type ClientWorkout, type SavedSet, type SetLog } from "@/lib/workouts";
+import { describeSets, inLanguage, recordedName, sortItems, type ClientWorkout, type SavedSet, type SetLog } from "@/lib/workouts";
 import {
   clearLocal,
   currentUserId,
@@ -282,7 +282,7 @@ export default function WorkoutLogger({
     <section className="rounded-3xl border border-yellow-400/30 bg-[#101010] p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-white">{workout.title}</h2>
+          <h2 className="text-lg font-semibold text-white">{inLanguage(lang, workout.title, workout.title_en)}</h2>
           <p className="mt-1 text-xs text-zinc-400">{t("workout.recordHint")}</p>
         </div>
         <button type="button" onClick={close} disabled={saving} className="min-h-11 shrink-0 rounded-xl border border-white/10 px-3 text-sm text-zinc-300">

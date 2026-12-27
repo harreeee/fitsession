@@ -9,12 +9,15 @@ export default function WorkoutHistory({
   titles,
   names,
   own,
+  program,
 }: {
   sessions: WorkoutSession[];
   titles: Map<string, string>;
   names?: Map<string, string>;
   /** For the client: change, repeat or remove a workout they recorded themselves. */
   own?: { onEdit: (session: WorkoutSession) => void; onRepeat: (session: WorkoutSession) => void; onDelete: (session: WorkoutSession) => void };
+  /** Workouts that move a program forward; coaches can correct whether one record counts. */
+  program?: { main: Set<string>; onCount?: (session: WorkoutSession, counted: boolean) => void };
 }) {
   const { t, lang, date: formatDay, time: formatClock } = useI18n();
 
@@ -27,6 +30,7 @@ export default function WorkoutHistory({
       {sessions.map((session) => {
         const groups = setsByExercise(session);
         const alone = !session.client_workout_id;
+        const inProgram = Boolean(session.program_cycle && session.client_workout_id && program?.main.has(session.client_workout_id));
         const recorder = session.logged_by ? names?.get(session.logged_by) : undefined;
         return (
           <li key={session.id} className="rounded-2xl border border-white/[0.08] bg-black/30 p-3">
@@ -39,6 +43,7 @@ export default function WorkoutHistory({
             <p className="text-[11px] text-zinc-500">
               {alone ? t("own.label") : session.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
               {recorder ? ` · ${t("workout.by", { name: recorder })}` : ""}
+              {inProgram ? ` · ${session.program_counted ? t("prog.cycle", { count: session.program_cycle! }) : t("prog.notCounted")}` : ""}
             </p>
             <ul className="mt-2 space-y-1 text-sm text-zinc-300">
               {[...groups.entries()].map(([name, logs]) => (
@@ -48,6 +53,7 @@ export default function WorkoutHistory({
               ))}
             </ul>
             {session.notes ? <p className={`mt-2 whitespace-pre-line ${alone ? "text-sm text-zinc-300" : "text-xs text-zinc-400"}`}>{session.notes}</p> : null}
+            {inProgram && program?.onCount ? <button type="button" onClick={() => program.onCount!(session, !session.program_counted)} className="min-h-11 text-sm text-zinc-300 underline">{t(session.program_counted ? "prog.uncount" : "prog.recount")}</button> : null}
             {own && alone ? (
               <div className="mt-1 flex gap-x-6 text-sm font-semibold">
                 <button type="button" onClick={() => own.onEdit(session)} className="min-h-12 text-yellow-300">{t("workout.edit")}</button>

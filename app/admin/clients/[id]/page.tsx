@@ -1,5 +1,6 @@
 "use client";
 
+import OverviewProgramCard from "@/components/programs/OverviewProgramCard";
 import AccountSelect from "../../../../components/AccountSelect";
 import { SessionHistoryFilterBar, SessionHistoryFooter, SessionHistorySummary } from "../../../../components/SessionHistoryControls";
 import { useSessionHistory } from "../../../../lib/useSessionHistory";
@@ -1327,6 +1328,8 @@ function AdminClientDetailPageContent() {
           </nav>
 
           <div role="tabpanel" hidden={activeTab !== "overview"}>
+          <OverviewProgramCard clientId={String(clientId)} readOnly={!isAdmin} />
+
           <section className="mb-6 grid gap-4 md:grid-cols-5">
             <div className="rounded-[2rem] border border-yellow-500/30 bg-white/[0.07] p-5 text-center shadow-2xl backdrop-blur">
               <p className="text-xs font-semibold uppercase tracking-widest text-gray-400">

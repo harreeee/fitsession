@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useI18n, type MessageKey } from "@/lib/i18n";
-import { supabase } from "@/lib/supabaseClient";
+import { assignWorkouts, newRequestId, programError } from "@/lib/programApi";
 import { inLanguage, isSupportWork, libraryName, sortItems, type Exercise, type Template, type WorkoutMode } from "@/lib/workouts";
 
 type Client = { id: string; full_name: string };
@@ -10,12 +10,13 @@ const button = "min-h-11 rounded-xl border border-white/20 px-4 text-sm font-sem
 const field = "mt-1 min-h-12 w-full rounded-xl border border-white/15 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
 
 /** One library workout: what it is for, its exercises, and giving it to a client. `clients` is null for readers. */
-export default function TemplateCard({ template, program, exercises, clients, onEdit, onDuplicate, onAssigned }: { template: Template; program?: string; exercises: Map<string, Exercise>; clients: Client[] | null; onEdit: () => void; onDuplicate: () => void; onAssigned: (client: Client) => void }) {
+export default function TemplateCard({ template, program, exercises, clients, onEdit, onDuplicate, onAssigned }: { template: Template; program?: string; exercises: Map<string, Exercise>; clients: Client[] | null; onEdit?: () => void; onDuplicate?: () => void; onAssigned: (client: Client) => void }) {
   const { t, lang } = useI18n();
   const [open, setOpen] = useState(false);
   const [assigning, setAssigning] = useState(false);
   const [clientId, setClientId] = useState("");
   const [mode, setMode] = useState<WorkoutMode>("pt");
+  const [requestId, setRequestId] = useState(newRequestId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const items = sortItems(template.workout_template_items);
@@ -30,9 +31,14 @@ export default function TemplateCard({ template, program, exercises, clients, on
     if (!client) return;
     setBusy(true);
     setError("");
-    const { error: failure } = await supabase.rpc("assign_workout_template", { p_client_id: client.id, p_template_id: template.id, p_mode: mode, p_title: null });
+    const { ids, error: failure } = await assignWorkouts({ requestId, clientId: client.id, items: [{ template_id: template.id, mode }], confirmDuplicate: (titles) => window.confirm(t("prog.duplicate", { titles })) });
     setBusy(false);
-    if (failure) return setError(/not assigned/.test(failure.message) ? t("session.notAssigned") : failure.message);
+    if (failure) {
+      const said = programError(failure);
+      return setError("key" in said ? t(said.key) : said.text);
+    }
+    if (!ids) return;
+    setRequestId(newRequestId());
     setAssigning(false);
     setClientId("");
     onAssigned(client);
@@ -65,8 +71,8 @@ export default function TemplateCard({ template, program, exercises, clients, on
       <div className="mt-3 flex flex-wrap gap-2">
         {clients ? <button type="button" aria-expanded={assigning} onClick={() => setAssigning(!assigning)} className="min-h-11 rounded-xl bg-yellow-400 px-4 text-sm font-bold text-black">{t("lib.assign")}</button> : null}
         <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={button}>{t(open ? "lib.hideList" : "lib.view")}</button>
-        <button type="button" onClick={onEdit} className={`${button} text-zinc-300`}>{t("workout.edit")}</button>
-        <button type="button" onClick={onDuplicate} className={`${button} text-zinc-300`}>{t("workout.duplicate")}</button>
+        {onEdit ? <button type="button" onClick={onEdit} className={`${button} text-zinc-300`}>{t("workout.edit")}</button> : null}
+        {onDuplicate ? <button type="button" onClick={onDuplicate} className={`${button} text-zinc-300`}>{t("workout.duplicate")}</button> : null}
       </div>
 
       {assigning && clients ? (
@@ -74,7 +80,7 @@ export default function TemplateCard({ template, program, exercises, clients, on
           {clients.length ? (
             <>
               <label className="block text-sm text-zinc-300">{t("lib.assignTo", { title })}
-                <select value={clientId} onChange={(e) => setClientId(e.target.value)} className={field}>
+                <select value={clientId} onChange={(e) => { setClientId(e.target.value); setRequestId(newRequestId()); }} className={field}>
                   <option value="">{t("common.client")}…</option>
                   {clients.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
                 </select>

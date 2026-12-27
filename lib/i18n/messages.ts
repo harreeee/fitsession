@@ -2,10 +2,12 @@
 // Vietnamese is the source of truth: every key must exist in `en` too, and
 // TypeScript fails the build if one is missing. Use {name} for values.
 
+import { trainingProgramsEn, trainingProgramsVi } from "./trainingPrograms";
 import { adminRefreshEn, adminRefreshVi } from "./adminRefresh";
 
 const vi = {
   ...adminRefreshVi,
+  ...trainingProgramsVi,
   // Sign-in screens
   "auth.title": "Đăng nhập",
   "auth.email": "Email",
@@ -1168,6 +1170,7 @@ export type MessageKey = keyof typeof vi;
 
 const en: Record<MessageKey, string> = {
   ...adminRefreshEn,
+  ...trainingProgramsEn,
   // Sign-in screens
   "auth.title": "Sign in",
   "auth.email": "Email",

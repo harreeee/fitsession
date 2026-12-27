@@ -37,6 +37,9 @@ export type Template = {
   goal_en?: string | null;
   minutes?: number | null;
   source?: { original_title?: string } | null;
+  /** Order in the source file, and work outside the main cycle. Missing until migration 20261230100000. */
+  program_day?: number | null;
+  program_extra?: boolean;
   is_active: boolean;
   updated_at: string;
   workout_template_items: (TemplateItem & { position: number })[];
@@ -65,6 +68,12 @@ export type ClientWorkout = {
   status: "active" | "archived";
   created_at: string;
   updated_at: string;
+  template_id?: string | null;
+  /** Missing until migration 20261230100000 has run. A position means it is one of its program's workouts. */
+  title_en?: string | null;
+  client_program_id?: string | null;
+  program_position?: number | null;
+  program_counts?: boolean;
   client_workout_items: ClientWorkoutItem[];
 };
 
@@ -88,6 +97,9 @@ export type WorkoutSession = {
   performed_at: string;
   logged_by: string | null;
   notes: string | null;
+  client_program_id?: string | null;
+  program_cycle?: number | null;
+  program_counted?: boolean;
   workout_set_logs: SetLog[];
 };
 
@@ -126,7 +138,7 @@ export const sortItems = <T extends { position: number }>(items: T[]) => [...ite
 export async function loadClientWorkouts(clientId: string) {
   return supabase
     .from("client_workouts")
-    .select("id, client_id, title, mode, notes, status, created_at, updated_at, client_workout_items(id, position, exercise_id, exercise_name, exercise_name_en, video_url, sets, reps, rest_seconds, target_kg, notes)")
+    .select("*, client_workout_items(id, position, exercise_id, exercise_name, exercise_name_en, video_url, sets, reps, rest_seconds, target_kg, notes)")
     .eq("client_id", clientId)
     .order("status")
     .order("created_at", { ascending: false });

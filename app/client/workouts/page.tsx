@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import OwnWorkoutForm, { fromSession, newOwnWorkout, readOwnDraft, type OwnWorkout } from "@/components/workouts/OwnWorkoutForm";
+import ProgramDayList from "@/components/programs/ProgramDayList";
+import ProgramHistory from "@/components/programs/ProgramHistory";
+import ProgramSummary from "@/components/programs/ProgramSummary";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -11,9 +14,12 @@ import { supabase } from "@/lib/supabaseClient";
 import { fetchStaffNames } from "@/lib/staffNames";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
+import { loadTrainingOverview, programResult } from "@/lib/programApi";
+import type { ClientProgram } from "@/lib/programs";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
 import {
   describeSets,
+  inLanguage,
   isMissingWorkoutSchema,
   lastSetsByItem,
   lastSetsByName,
@@ -36,6 +42,8 @@ export default function ClientWorkoutsPage() {
   const [clientId, setClientId] = useState<string | null>(null);
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  const [program, setProgram] = useState<ClientProgram | null>(null);
+  const [version, setVersion] = useState(0);
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -46,7 +54,7 @@ export default function ClientWorkoutsPage() {
   const [hasDraft, setHasDraft] = useState(false);
 
   const load = useCallback(async (id: string) => {
-    const [workoutRes, sessionRes, bookingRes] = await Promise.all([
+    const [workoutRes, sessionRes, bookingRes, overviewRes] = await Promise.all([
       loadClientWorkouts(id),
       loadWorkoutSessions(id, 20),
       supabase
@@ -57,6 +65,7 @@ export default function ClientWorkoutsPage() {
         .gte("starts_at", new Date().toISOString())
         .order("starts_at")
         .limit(5),
+      loadTrainingOverview([id]),
     ]);
     const bookingRows = (bookingRes.data || []) as { id: string; trainer_id: string | null; starts_at: string; ends_at: string }[];
     const failure = workoutRes.error || sessionRes.error;
@@ -67,6 +76,8 @@ export default function ClientWorkoutsPage() {
     }
     const workoutRows = (workoutRes.data || []) as ClientWorkout[];
     setWorkouts(workoutRows);
+    setProgram(overviewRes.data[0]?.program || null);
+    setVersion((n) => n + 1);
     const sessionRows = (sessionRes.data || []) as WorkoutSession[];
     setSessions(sessionRows);
     const staffIds = [
@@ -115,7 +126,7 @@ export default function ClientWorkoutsPage() {
   }, [router, load, t]);
 
   const lastSets = useMemo(() => lastSetsByItem(sessions), [sessions]);
-  const titles = useMemo(() => new Map(workouts.map((w) => [w.id, w.title])), [workouts]);
+  const titles = useMemo(() => new Map(workouts.map((w) => [w.id, inLanguage(lang, w.title, w.title_en)])), [workouts, lang]);
   const lastByName = useMemo(() => lastSetsByName(sessions), [sessions]);
   const recent = useMemo(() => [...lastByName.values()].map(([log]) => ({ name: log.exercise_name, name_en: log.exercise_name_en })), [lastByName]);
 
@@ -135,7 +146,34 @@ export default function ClientWorkoutsPage() {
     void load(clientId);
   }
 
-  const activeWorkouts = workouts.filter((w) => w.status === "active");
+  // Workouts with a place are shown in the program; the rest below it.
+  const activeWorkouts = workouts.filter((w) => w.status === "active" && w.program_position == null);
+  const nextWorkout = program?.status === "active" ? workouts.find((w) => w.id === program.next_id) : undefined;
+  const start = (workout: ClientWorkout) => { setMessage(""); setLogging(workout); window.scrollTo({ top: 0 }); };
+  const exerciseList = (workout: ClientWorkout) => (
+    <ol className="mt-3 space-y-2">
+      {sortItems(workout.client_workout_items).map((item) => {
+        const last = lastSets.get(item.id);
+        return (
+          <li key={item.id} className="rounded-2xl bg-black/40 p-3">
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-medium text-white">{recordedName(item, lang)}</p>
+              {item.video_url ? (
+                <a href={item.video_url} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-semibold text-yellow-300 underline">{t("workout.watch")}</a>
+              ) : null}
+            </div>
+            <p className="text-xs text-zinc-400">
+              {item.sets} × {item.reps}
+              {item.target_kg !== null ? ` · ${item.target_kg} ${t("workout.kg")}` : ""}
+              {item.rest_seconds ? ` · ${item.rest_seconds}s` : ""}
+            </p>
+            {item.notes ? <p className="text-xs text-zinc-500">{item.notes}</p> : null}
+            {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
+          </li>
+        );
+      })}
+    </ol>
+  );
 
   return (
     <div>
@@ -169,17 +207,44 @@ export default function ClientWorkoutsPage() {
               lastSets={lastSets}
               onCancel={() => setLogging(null)}
               onSaved={(sets, sessionId) => {
+                const saved = logging;
                 setLogging(null);
                 setMessage(t("workout.finished"));
                 void load(clientId);
+                void programResult({ clientId, workout: saved, t, lang }).then((text) => { if (text) setMessage(text); });
                 void celebrateWorkout({ clientId, sets, sessionId, t, lang });
               }}
             />
           </div>
         ) : (
           <>
+            {program ? (
+              <div className="mt-4">
+                <ProgramSummary program={program} staff={false}>
+                  {nextWorkout?.mode === "self" ? <button type="button" onClick={() => start(nextWorkout)} className="mt-4 min-h-14 w-full rounded-2xl bg-yellow-400 px-4 text-base font-bold text-black">{t("prog.startNext")}</button>
+                    : nextWorkout ? <p className="mt-3 text-sm text-zinc-300">{t("prog.waitForPt")}</p> : null}
+                </ProgramSummary>
+                <ProgramDayList
+                  program={program}
+                  details={(day) => {
+                    const workout = workouts.find((w) => w.id === day.id);
+                    return workout ? (
+                      <details>
+                        <summary className="flex min-h-11 cursor-pointer items-center text-sm text-zinc-300 underline">{t("prog.exercises", { count: workout.client_workout_items.length })}</summary>
+                        {workout.notes ? <p className="whitespace-pre-line text-sm leading-6 text-zinc-300">{workout.notes}</p> : null}
+                        {exerciseList(workout)}
+                      </details>
+                    ) : null;
+                  }}
+                  actions={(day) => {
+                    const workout = workouts.find((w) => w.id === day.id);
+                    return workout?.mode === "self" && day.id !== nextWorkout?.id ? <button type="button" onClick={() => start(workout)} className="min-h-11 text-sm font-bold text-yellow-300">{t("prog.start")}</button> : null;
+                  }}
+                />
+              </div>
+            ) : null}
             {clientId && !error ? (
-              <button type="button" onClick={() => openOwn(readOwnDraft(userId) || newOwnWorkout())} className="mb-4 mt-4 min-h-14 w-full rounded-2xl bg-yellow-400 px-4 text-base font-black text-black">
+              <button type="button" onClick={() => openOwn(readOwnDraft(userId) || newOwnWorkout())} className={`mb-4 mt-4 min-h-14 w-full rounded-2xl px-4 text-base font-black ${program ? "border border-yellow-400/60 text-yellow-300" : "bg-yellow-400 text-black"}`}>
                 {hasDraft ? t("own.continue") : `+ ${t("own.start")}`}
               </button>
             ) : null}
@@ -211,41 +276,20 @@ export default function ClientWorkoutsPage() {
               )}
             </section>
 
-            {activeWorkouts.length === 0 && !error ? (
+            {activeWorkouts.length === 0 && !program && !error ? (
               <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm text-zinc-400">{t("own.noPlan")}</p>
             ) : null}
             <ul className="mt-5 space-y-3">
               {activeWorkouts.map((workout) => (
                 <li key={workout.id} className="rounded-3xl border border-white/[0.08] bg-[#0e0e0e] p-4">
                   <div className="flex items-start justify-between gap-2">
-                    <h2 className="text-lg font-semibold">{workout.title}</h2>
+                    <h2 className="text-lg font-semibold">{inLanguage(lang, workout.title, workout.title_en)}</h2>
                     <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${workout.mode === "pt" ? "bg-yellow-400/10 text-yellow-300" : "bg-emerald-400/10 text-emerald-300"}`}>
                       {workout.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
                     </span>
                   </div>
                   {workout.notes ? <p className="mt-1 text-sm text-zinc-400">{workout.notes}</p> : null}
-                  <ol className="mt-3 space-y-2">
-                    {sortItems(workout.client_workout_items).map((item) => {
-                      const last = lastSets.get(item.id);
-                      return (
-                        <li key={item.id} className="rounded-2xl bg-black/40 p-3">
-                          <div className="flex items-start justify-between gap-2">
-                            <p className="font-medium text-white">{recordedName(item, lang)}</p>
-                            {item.video_url ? (
-                              <a href={item.video_url} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-semibold text-yellow-300 underline">{t("workout.watch")}</a>
-                            ) : null}
-                          </div>
-                          <p className="text-xs text-zinc-400">
-                            {item.sets} × {item.reps}
-                            {item.target_kg !== null ? ` · ${item.target_kg} ${t("workout.kg")}` : ""}
-                            {item.rest_seconds ? ` · ${item.rest_seconds}s` : ""}
-                          </p>
-                          {item.notes ? <p className="text-xs text-zinc-500">{item.notes}</p> : null}
-                          {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
-                        </li>
-                      );
-                    })}
-                  </ol>
+                  {exerciseList(workout)}
                   {workout.mode === "self" ? (
                     <button type="button" onClick={() => { setMessage(""); setLogging(workout); }} className="mt-3 min-h-12 w-full rounded-2xl bg-emerald-400 text-sm font-bold text-black">
                       {t("workout.startSelf")}
@@ -256,6 +300,8 @@ export default function ClientWorkoutsPage() {
                 </li>
               ))}
             </ul>
+
+            {clientId ? <ProgramHistory clientId={clientId} version={version} /> : null}
 
             <div className="mt-8 flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold">{t("workout.history")}</h2>

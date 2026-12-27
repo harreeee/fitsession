@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import StaffLibraryTabs from "@/components/library/StaffLibraryTabs";
 import TrainerNav from "@/components/TrainerNav";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { fetchMyClients } from "@/lib/staffNames";
-import { NO_FILTER, type Program, type ProgramFilter } from "@/lib/programs";
+import { inTrainingOrder, NO_FILTER, type Program, type ProgramFilter } from "@/lib/programs";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import ProgramFinder, { useProgramFacts } from "@/components/library/ProgramFinder";
 import ProgramForm from "@/components/library/ProgramForm";
@@ -22,6 +23,7 @@ const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 t
 
 export default function WorkoutLibraryPage() {
   const access = useCoachingAccess();
+  const router = useRouter();
   const { t, lang } = useI18n();
   const [clients, setClients] = useState<{ id: string; full_name: string }[]>([]);
   const [view, setView] = useState<"templates" | "exercises">("templates");
@@ -187,6 +189,8 @@ export default function WorkoutLibraryPage() {
     return <main className="flex min-h-screen items-center justify-center bg-black text-sm text-zinc-400">{t("common.checkingAccess")}</main>;
   }
 
+  // Managers read the library; coaches and admins change it. The database refuses it too.
+  const canWrite = access.role !== "manager";
   const isAdminSide = access.role === "admin" || access.role === "manager";
   const programTitle = (name: string | null) => { const info = programs.find((p) => p.name === name); return inLanguage(lang, info?.title, info?.title_en) || name || ""; };
   const card = (template: Template) => (
@@ -197,8 +201,8 @@ export default function WorkoutLibraryPage() {
       exercises={exerciseById}
       // Managers read the library; assigning is for coaches and admins.
       clients={access.role === "manager" ? null : clients}
-      onEdit={() => editTemplate(template)}
-      onDuplicate={() => duplicateTemplate(template)}
+      onEdit={canWrite ? () => editTemplate(template) : undefined}
+      onDuplicate={canWrite ? () => duplicateTemplate(template) : undefined}
       onAssigned={(client) => { setMessage(""); setAssignedTo({ id: client.id, name: client.full_name, title: inLanguage(lang, template.title, template.title_en) }); window.scrollTo({ top: 0, behavior: "smooth" }); }}
     />
   );
@@ -321,7 +325,7 @@ export default function WorkoutLibraryPage() {
                       <ol className="list-decimal space-y-1 pb-3 pl-5 text-sm leading-6 text-zinc-300"><li>{t("lib.how1")}</li><li>{t("lib.how2")}</li><li>{t("lib.how3")}</li></ol>
                     </details>
                     <ProgramFinder programs={programs} counts={new Map(groups.map(([name, group]) => [name || "", group.length]))} filter={filter} onFilter={setFilter} onOpen={(name) => { setOpenProgram(name); setEditingProgram(false); setMessage(""); window.scrollTo({ top: 0 }); }} />
-                    <button type="button" onClick={() => { setMessage(""); setDraft(emptyDraft()); }} className="mt-4 min-h-11 rounded-xl border border-yellow-400/60 px-4 text-sm font-bold text-yellow-300">{t("workout.newTemplate")}</button>
+                    {canWrite ? <button type="button" onClick={() => { setMessage(""); setDraft(emptyDraft()); }} className="mt-4 min-h-11 rounded-xl border border-yellow-400/60 px-4 text-sm font-bold text-yellow-300">{t("workout.newTemplate")}</button> : null}
                   </>
                 ) : (
                   <>
@@ -333,18 +337,26 @@ export default function WorkoutLibraryPage() {
                         {programFacts(program) ? <p className="mt-1 text-sm text-zinc-300">{programFacts(program)}</p> : null}
                         {program.best_for ? <p className="mt-2 text-sm leading-6 text-zinc-300"><b>{t("lib.bestFor")}:</b> {inLanguage(lang, program.best_for, program.best_for_en)}</p> : null}
                         <p className="mt-2 text-sm leading-6 text-zinc-300"><b>{t("lib.howProgram")}:</b> {inLanguage(lang, program.how_to, program.how_to_en)}</p>
-                        <button type="button" aria-expanded={editingProgram} onClick={() => setEditingProgram(!editingProgram)} className="min-h-11 text-sm text-zinc-300 underline">{t("lib.editProgram")}</button>
+                        {canWrite && clients.length ? (
+                          <label className="mt-3 block text-sm text-zinc-200">{t("prog.assignFromLibrary")}
+                            <select value="" onChange={(e) => { if (e.target.value) router.push(`/coaching/clients/${e.target.value}?assign=${encodeURIComponent(program.name)}`); }} className={`${input} mt-1`}>
+                              <option value="">{t("common.client")}…</option>
+                              {clients.map((client) => <option key={client.id} value={client.id}>{client.full_name}</option>)}
+                            </select>
+                          </label>
+                        ) : null}
+                        {canWrite ? <button type="button" aria-expanded={editingProgram} onClick={() => setEditingProgram(!editingProgram)} className="min-h-11 text-sm text-zinc-300 underline">{t("lib.editProgram")}</button> : null}
                         {editingProgram ? <ProgramForm key={program.name} program={program} onSaved={() => { setEditingProgram(false); setMessage(t("workout.saved")); void load(); }} onCancel={() => setEditingProgram(false)} /> : null}
                       </>
                     ) : null}
-                    <ul className="mt-4 space-y-3">{(groups.find(([name]) => (name || "") === openProgram)?.[1] || []).map(card)}</ul>
-                    <button type="button" onClick={() => { setMessage(""); setDraft({ ...emptyDraft(), program: openProgram }); }} className="mt-4 min-h-11 rounded-xl border border-yellow-400/60 px-4 text-sm font-bold text-yellow-300">{t("workout.newTemplate")}</button>
+                    <ul className="mt-4 space-y-3">{inTrainingOrder(groups.find(([name]) => (name || "") === openProgram)?.[1] || []).map(card)}</ul>
+                    {canWrite ? <button type="button" onClick={() => { setMessage(""); setDraft({ ...emptyDraft(), program: openProgram }); }} className="mt-4 min-h-11 rounded-xl border border-yellow-400/60 px-4 text-sm font-bold text-yellow-300">{t("workout.newTemplate")}</button> : null}
                   </>
                 )}
               </section>
             ) : (
               <section className="mt-4">
-                <div className="rounded-2xl border border-white/[0.08] bg-[#111] p-4">
+                {canWrite ? <div className="rounded-2xl border border-white/[0.08] bg-[#111] p-4">
                   <p className="text-sm font-semibold">{newExercise.id ? t("workout.editExercise") : t("workout.newExercise")}</p>
                   <div className="mt-2 grid gap-2 md:grid-cols-2">
                     <input placeholder={t("workout.exerciseName")} aria-label={t("workout.exerciseName")} value={newExercise.name} onChange={(e) => setNewExercise({ ...newExercise, name: e.target.value.slice(0, 120) })} className={input} />
@@ -359,7 +371,7 @@ export default function WorkoutLibraryPage() {
                       <button type="button" onClick={() => setNewExercise({ id: null, name: "", name_en: "", category: "", equipment: "", video_url: "" })} className="min-h-11 rounded-xl border border-white/10 px-4 text-sm text-zinc-300">{t("workout.cancel")}</button>
                     ) : null}
                   </div>
-                </div>
+                </div> : null}
                 <ul className="mt-4 divide-y divide-white/[0.06] rounded-2xl border border-white/[0.08] bg-[#111]">
                   {shownExercises.map((exercise) => (
                     <li key={exercise.id} className={`flex items-center justify-between gap-3 p-3 ${exercise.is_active ? "" : "opacity-50"}`}>
@@ -369,8 +381,10 @@ export default function WorkoutLibraryPage() {
                       </div>
                       <div className="flex shrink-0 items-center gap-3 text-xs font-semibold">
                         {exercise.video_url ? <a href={exercise.video_url} target="_blank" rel="noreferrer" className="text-yellow-300 underline">{t("workout.watch")}</a> : null}
+                        {canWrite ? <>
                         <button type="button" onClick={() => editExercise(exercise)} className="min-h-11 text-yellow-300">{t("workout.edit")}</button>
                         <button type="button" onClick={() => toggleExercise(exercise)} className="min-h-11 text-zinc-300">{exercise.is_active ? t("workout.hide") : t("workout.restore")}</button>
+                        </> : null}
                       </div>
                     </li>
                   ))}

@@ -11,9 +11,12 @@ import { useI18n } from "@/lib/i18n";
 import { fetchMyClients, type MyClient } from "@/lib/staffNames";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import { addDays, businessDate, torontoInstant } from "@/lib/businessTime";
+import { assignWorkouts, loadTrainingOverview, newRequestId, programError, programResult } from "@/lib/programApi";
+import { inTrainingOrder, type ClientProgram } from "@/lib/programs";
 import { loadOpenDraftIds } from "@/lib/workoutDraft";
 import {
   byProgram,
+  inLanguage,
   isMissingWorkoutSchema,
   lastSetsByItem,
   loadClientWorkouts,
@@ -21,6 +24,7 @@ import {
   recordedName,
   sortItems,
   type ClientWorkout,
+  type Template,
   type WorkoutSession,
 } from "@/lib/workouts";
 
@@ -41,7 +45,11 @@ export default function StartSessionPage() {
   const [client, setClient] = useState<ClientRow | null>(null);
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
-  const [templates, setTemplates] = useState<{ id: string; title: string; program: string | null }[]>([]);
+  const [templates, setTemplates] = useState<Pick<Template, "id" | "title" | "title_en" | "program" | "program_day" | "program_extra">[]>([]);
+  const [programNames, setProgramNames] = useState<{ name: string; title: string; title_en: string | null }[]>([]);
+  const [program, setProgram] = useState<ClientProgram | null>(null);
+  const [result, setResult] = useState("");
+  const [requestId, setRequestId] = useState(newRequestId);
   const [templateId, setTemplateId] = useState("");
   const [workout, setWorkout] = useState<ClientWorkout | null>(null);
   const [error, setError] = useState("");
@@ -52,8 +60,10 @@ export default function StartSessionPage() {
     setClient(picked);
     setWorkout(null);
     setError("");
+    setResult("");
     setBusy(true);
-    const [workoutRes, sessionRes, drafts] = await Promise.all([loadClientWorkouts(picked.id), loadWorkoutSessions(picked.id, 20), loadOpenDraftIds()]);
+    const [workoutRes, sessionRes, drafts, overview] = await Promise.all([loadClientWorkouts(picked.id), loadWorkoutSessions(picked.id, 20), loadOpenDraftIds(), loadTrainingOverview([picked.id])]);
+    setProgram(overview.data[0]?.program || null);
     setOpenDrafts(drafts);
     setBusy(false);
     const failure = workoutRes.error || sessionRes.error;
@@ -80,12 +90,14 @@ export default function StartSessionPage() {
         .gte("starts_at", torontoInstant(today)!)
         .lt("starts_at", torontoInstant(addDays(today, 1))!)
         .order("starts_at"),
-      supabase.from("workout_templates").select("id, title, program").eq("is_active", true).order("title"),
-    ]).then(([clientRes, bookingRes, templateRes]) => {
+      supabase.from("workout_templates").select("*").eq("is_active", true).order("title"),
+      supabase.from("workout_programs").select("name, title, title_en"),
+    ]).then(([clientRes, bookingRes, templateRes, programRes]) => {
+      setProgramNames(programRes.data || []);
       if (templateRes.error && isMissingWorkoutSchema(templateRes.error)) setError(t("workout.migrationMissing"));
       setClients((clientRes.data || []) as ClientRow[]);
       setBooked((bookingRes.data || []) as { client_id: string; starts_at: string }[]);
-      setTemplates((templateRes.data || []) as { id: string; title: string; program: string | null }[]);
+      setTemplates((templateRes.data || []) as Template[]);
       // Opened from another screen with ?client=<id>: skip to the workout step.
       const preset = new URLSearchParams(window.location.search).get("client");
       const found = ((clientRes.data || []) as ClientRow[]).find((c) => c.id === preset);
@@ -97,22 +109,28 @@ export default function StartSessionPage() {
   async function assignAndStart() {
     if (!client || !templateId) return;
     setBusy(true);
-    const { data, error: rpcError } = await supabase.rpc("assign_workout_template", { p_client_id: client.id, p_template_id: templateId, p_mode: "pt", p_title: null });
-    if (rpcError) {
+    const { ids, error: rpcError } = await assignWorkouts({ requestId, clientId: client.id, items: [{ template_id: templateId, mode: "pt" }], confirmDuplicate: (titles) => window.confirm(t("prog.duplicate", { titles })) });
+    if (rpcError || !ids) {
       setBusy(false);
-      setError(/not assigned/.test(rpcError.message) ? t("session.notAssigned") : rpcError.message);
+      const said = rpcError ? programError(rpcError) : null;
+      setError(said ? ("key" in said ? t(said.key) : said.text) : "");
       return;
     }
+    setRequestId(newRequestId());
     const { data: rows } = await loadClientWorkouts(client.id);
     setBusy(false);
     const active = ((rows || []) as ClientWorkout[]).filter((w) => w.status === "active");
     setWorkouts(active);
-    const created = active.find((w) => w.id === data);
+    const created = active.find((w) => w.id === ids[0]);
     if (created) {
       setWorkout(created);
       setStep("log");
     }
   }
+
+  const nextWorkout = program?.status === "active" ? workouts.find((w) => w.id === program.next_id) : undefined;
+  // The rest of the program in its order, then single workouts.
+  const otherWorkouts = workouts.filter((w) => w.id !== nextWorkout?.id).sort((a, b) => (a.program_position ?? 99) - (b.program_position ?? 99));
 
   const lastSets = useMemo(() => lastSetsByItem(sessions), [sessions]);
   const query = search.trim().toLowerCase();
@@ -208,13 +226,22 @@ export default function StartSessionPage() {
 
         {step === "workout" && client ? (
           <section className="mt-4 space-y-3">
-            {workouts.length ? (
+            {program && nextWorkout ? (
+              <div className="rounded-3xl border border-yellow-400/60 bg-yellow-400/[0.06] p-4">
+                <p className="text-sm text-zinc-200">{inLanguage(lang, program.title, program.title_en)} · {t("prog.cycle", { count: program.cycle })} · {t("prog.progress", { done: program.done, total: program.total })}</p>
+                <p className="mt-1 text-xl font-semibold leading-7">{inLanguage(lang, nextWorkout.title, nextWorkout.title_en)}</p>
+                <p className="mt-1 text-sm leading-6 text-zinc-300">{sortItems(nextWorkout.client_workout_items).map((i) => recordedName(i, lang)).join(" · ")}</p>
+                <button type="button" onClick={() => { setWorkout(nextWorkout); setStep("log"); }} className="mt-3 min-h-14 w-full rounded-2xl bg-yellow-400 px-4 text-base font-bold text-black">{t(openDrafts.has(nextWorkout.id) ? "prog.continueDraft" : "prog.startNext")}</button>
+              </div>
+            ) : program?.status === "paused" ? <p className="rounded-2xl border border-white/15 p-3 text-sm text-zinc-300">{t("prog.pausedHint")}</p> : null}
+            {nextWorkout && otherWorkouts.length ? <h2 className="pt-2 font-semibold">{t("prog.other")}</h2> : null}
+            {otherWorkouts.length ? (
               <ul className="space-y-2">
-                {workouts.map((w) => (
+                {otherWorkouts.map((w) => (
                   <li key={w.id}>
                     <button type="button" onClick={() => { setWorkout(w); setStep("log"); }} className="w-full rounded-2xl border border-white/10 bg-[#111] p-4 text-left hover:border-yellow-400/50">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="font-semibold">{w.title}</span>
+                        <span className="font-semibold">{inLanguage(lang, w.title, w.title_en)}</span>
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${w.mode === "pt" ? "bg-yellow-400/10 text-yellow-300" : "bg-emerald-400/10 text-emerald-300"}`}>
                           {w.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
                         </span>
@@ -231,9 +258,10 @@ export default function StartSessionPage() {
               <p className="text-sm text-zinc-300">{t(workouts.length ? "session.otherTemplate" : "session.noWorkout")}</p>
               <select aria-label={t("workout.assignFrom")} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${input} mt-3`}>
                 <option value="">{t("workout.assignFrom")}…</option>
-                {byProgram(templates).map(([program, group]) => {
-                  const options = group.map((tpl) => <option key={tpl.id} value={tpl.id}>{tpl.title}</option>);
-                  return program ? <optgroup key={program} label={program}>{options}</optgroup> : options;
+                {byProgram(templates).map(([code, group]) => {
+                  const options = inTrainingOrder(group).map((tpl) => <option key={tpl.id} value={tpl.id}>{inLanguage(lang, tpl.title, tpl.title_en)}</option>);
+                  const info = programNames.find((p) => p.name === code);
+                  return code ? <optgroup key={code} label={inLanguage(lang, info?.title, info?.title_en) || code}>{options}</optgroup> : options;
                 })}
               </select>
               <button type="button" onClick={assignAndStart} disabled={!templateId || busy} className="mt-3 min-h-12 w-full rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-40">
@@ -249,13 +277,14 @@ export default function StartSessionPage() {
 
         {step === "log" && workout ? (
           <div className="mt-4">
-            <WorkoutLogger workout={workout} lastSets={lastSets} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={(sets, sessionId) => { setStep("done"); if (client) void celebrateWorkout({ clientId: client.id, clientName: client.full_name, sets, sessionId, staff: true, t, lang }); }} />
+            <WorkoutLogger workout={workout} lastSets={lastSets} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={(sets, sessionId) => { setStep("done"); if (client) void programResult({ clientId: client.id, workout, t, lang }).then(setResult); if (client) void celebrateWorkout({ clientId: client.id, clientName: client.full_name, sets, sessionId, staff: true, t, lang }); }} />
           </div>
         ) : null}
 
         {step === "done" && client ? (
           <section className="mt-6 rounded-3xl border border-emerald-400/30 bg-emerald-400/[0.07] p-5 text-center">
             <p className="text-xl font-semibold text-emerald-200">{t("session.doneTitle", { name: client.full_name })}</p>
+            {result ? <p role="status" className="mt-2 text-base font-semibold text-white">{result}</p> : null}
             <p className="mt-2 text-sm text-zinc-300">{t("session.doneBody")}</p>
             <Link href="/trainer/scan?tab=scan" className="mt-5 flex min-h-14 items-center justify-center rounded-2xl bg-yellow-400 text-base font-black text-black">
               {t("session.scanNow")}
