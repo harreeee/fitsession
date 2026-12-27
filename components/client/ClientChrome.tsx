@@ -1,6 +1,9 @@
 "use client";
 
-import { Suspense } from "react";
+import { pausedAccount } from "@/lib/clientStatus";
+import PausedAccount from "@/components/client/PausedAccount";
+import ChatLink from "@/components/chat/ChatLink";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import FXABrandLogo from "@/components/FXABrandLogo";
@@ -56,7 +59,17 @@ function BottomNav() {
 export default function ClientChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { t } = useI18n();
-  if (BARE_PATHS.some((path) => pathname.startsWith(path))) return <>{children}</>;
+  const bare = BARE_PATHS.some((path) => pathname.startsWith(path));
+  const [paused, setPaused] = useState<{ since: string | null } | null>(null);
+  // A client paused while the app was open. The database has already closed their data.
+  useEffect(() => {
+    if (bare) return;
+    let alive = true;
+    void pausedAccount().then((state) => { if (alive) setPaused(state); });
+    return () => { alive = false; };
+  }, [bare, pathname]);
+  if (bare) return <>{children}</>;
+  if (paused) return <PausedAccount since={paused.since} />;
 
   return (
     <div className="min-h-screen bg-fxa-ink text-white">
@@ -65,7 +78,7 @@ export default function ClientChrome({ children }: { children: React.ReactNode }
           <Link href="/client" className="flex min-h-12 items-center" aria-label={t("nav.home")}>
             <FXABrandLogo className="h-[30px]" />
           </Link>
-          <LanguageToggle inline />
+          <div className="flex items-center gap-1"><ChatLink href="/client/chat" look="icon" /><LanguageToggle inline /></div>
         </div>
       </header>
       <div key={pathname} className="fxa-page mx-auto max-w-xl px-4 pb-36 pt-5">{children}</div>

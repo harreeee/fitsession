@@ -1,5 +1,6 @@
 "use client";
 
+import ChatLink from "@/components/chat/ChatLink";
 import ClientPicker from "@/components/ClientPicker";
 import ClientEmail from "@/components/ClientEmail";
 import { splitSessionText } from "@/lib/sessionRecord";
@@ -1670,7 +1671,7 @@ export default function TrainerScanPage() {
             </div>
           </div>
 
-          <div className="mt-5"><NutritionAlerts compact /></div>
+          <div className="mt-5"><ChatLink href="/coaching/chat" look="row" /><NutritionAlerts compact /></div>
           <div className="mt-7 grid gap-5 lg:grid-cols-[1fr_230px] lg:items-end">
             <div>
               <p className="text-xl font-medium text-zinc-400 md:text-2xl">

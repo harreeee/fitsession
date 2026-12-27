@@ -8,12 +8,17 @@ export async function bookingContext(request: Request, roles = ['admin', 'manage
   const admin = createServiceSupabaseClient();
   const { data: profile, error } = await admin.from('profiles').select('id,role,full_name').eq('id', user.id).single();
   if (error || !profile || !roles.includes(profile.role)) throw new BookingError('Access denied.', 403);
+  // The service role skips the database rule that locks out paused clients.
+  if (profile.role === 'client') {
+    const { data: paused } = await admin.from('clients').select('id').eq('profile_id', user.id).eq('status', 'inactive').limit(1);
+    if (paused?.length) throw new BookingError('Your account is paused. Please contact the studio.', 403);
+  }
   const db = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } });
   return { user, profile, db, admin };
 }
 export function fail(error: unknown) {
   const message = error instanceof Error ? error.message : typeof error === 'object' && error && 'message' in error ? String(error.message) : 'Request failed.';
-  const status = error instanceof BookingError ? error.status : /conflict|already booked|remaining|8 hours|overlap|request key/i.test(message) ? 409 : /permission|access denied|not allowed/i.test(message) ? 403 : /invalid|required|not found|unavailable|expired/i.test(message) ? 400 : 503;
+  const status = error instanceof BookingError ? error.status : /on hold|conflict|already booked|remaining|8 hours|overlap|request key/i.test(message) ? 409 : /permission|access denied|not allowed/i.test(message) ? 403 : /invalid|required|not found|unavailable|expired/i.test(message) ? 400 : 503;
   console.error('[booking]', status, message.replace(/Bearer\s+\S+/g, 'Bearer [redacted]'));
   return Response.json({ error: status === 503 ? 'The service is temporarily unavailable. Please retry.' : message }, { status, headers: { 'Cache-Control': 'no-store' } });
 }

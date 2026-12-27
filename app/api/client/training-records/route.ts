@@ -99,7 +99,8 @@ export async function GET(request: NextRequest) {
     const { data: clientsData, error: clientsError } = await supabaseAdmin
       .from("clients")
       .select("id, full_name, email, profile_id")
-      .eq("profile_id", userId);
+      .eq("profile_id", userId)
+      .or("status.is.null,status.neq.inactive");
 
     if (clientsError) {
       return NextResponse.json(

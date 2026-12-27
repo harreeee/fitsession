@@ -1,5 +1,6 @@
 "use client";
 
+import { loadOpenHolds, type PackageHold } from "@/lib/clientStatus";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -97,6 +98,7 @@ export default function PackageExpiryAdminPage() {
   const [loading, setLoading] = useState(true);
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [packages, setPackages] = useState<PackageRow[]>([]);
+  const [holds, setHolds] = useState<Map<string, PackageHold>>(new Map());
   const [search, setSearch] = useState("");
   const [showOnlyNeedsAction, setShowOnlyNeedsAction] = useState(true);
   const [editingClientId, setEditingClientId] = useState<string | null>(null);
@@ -141,6 +143,7 @@ export default function PackageExpiryAdminPage() {
       return;
     }
 
+    setHolds(await loadOpenHolds());
     setClients((clientResult.data || []) as ClientRow[]);
     setPackages((packageResult.data || []) as PackageRow[]);
     setLoading(false);
@@ -203,11 +206,11 @@ export default function PackageExpiryAdminPage() {
         client,
         packageRow,
         remaining,
-        expired: Boolean(packageRow?.status === "active" && expiry && expiry < today),
+        expired: !holds.has(client.id) && Boolean(packageRow?.status === "active" && expiry && expiry < today),
         notStarted: Boolean(packageRow?.status === "active" && start && start > today),
       };
     });
-  }, [clients, packages, today]);
+  }, [clients, packages, today, holds]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -375,6 +378,7 @@ export default function PackageExpiryAdminPage() {
                         <h2 className="text-lg font-semibold text-white">{row.client.full_name}</h2>
                         {row.client.email ? <span className="min-w-0 truncate text-sm text-gray-400">{row.client.email}</span> : null}
                         <span className="rounded-full border border-white/10 px-2 py-1 text-xs text-gray-400">{row.client.client_code || "No code"}</span>
+                        {holds.has(row.client.id) ? <span className="rounded-full bg-sky-300 px-2 py-1 text-xs font-bold text-black">ĐANG BẢO LƯU / ON HOLD</span> : null}
                         {row.expired && row.remaining > 0 ? <span className="rounded-full bg-red-400 px-2 py-1 text-xs font-bold text-black">EXPIRED - SESSIONS LEFT</span> : null}
                       </div>
                       <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-400">

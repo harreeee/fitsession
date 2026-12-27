@@ -148,6 +148,7 @@ function MealReview() {
                 actions={
                   readOnly || (access.role !== "admin" && !mine.includes(meal.client_id)) ? null : (
                     <div className="w-full space-y-2">
+                      {meal.photo_path ? <Link href={`/coaching/chat/${meal.client_id}?meal=${meal.id}`} className="flex min-h-11 items-center text-sm font-bold text-yellow-300">{t("chat.replyInChat")} →</Link> : null}
                       <label className="block text-xs text-zinc-400">
                         {t("meal.feedback")}
                         <textarea

@@ -1,5 +1,6 @@
 "use client";
 
+import { pausedAccount } from "@/lib/clientStatus";
 import { type FormEvent, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,7 +16,8 @@ const never = () => () => {};
 
 /** One sign-in for clients and staff: the role on the profile decides where each person goes. */
 export default function LoginPage() {
-  const { t } = useI18n();
+  const { t, date } = useI18n();
+  const [paused, setPaused] = useState<{ since: string | null } | null>(null);
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -80,6 +82,7 @@ export default function LoginPage() {
     event.preventDefault();
     setBusy(true);
     setError(null);
+    setPaused(null);
 
     try {
       setRememberLoginPreference(remember);
@@ -102,6 +105,15 @@ export default function LoginPage() {
         await supabase.auth.signOut();
         setError(profileError ? "auth.failed" : "auth.noRole");
         return setBusy(false);
+      }
+
+      if (profile?.role === "client") {
+        const paused = await pausedAccount();
+        if (paused) {
+          await supabase.auth.signOut();
+          setPaused(paused);
+          return setBusy(false);
+        }
       }
 
       if (WELCOME_ROLES.includes(profile?.role)) {
@@ -127,6 +139,7 @@ export default function LoginPage() {
         </p>
       ) : (
         <form onSubmit={handleSignIn}>
+          {paused ? <p role="alert" className="mt-3 rounded-2xl border border-amber-300/40 bg-amber-300/10 p-4 text-base leading-6 text-amber-50"><b className="block">{t("paused.title")}</b>{t("paused.body")}{paused.since ? ` ${t("paused.since", { date: date(paused.since, { day: "numeric", month: "long", year: "numeric" }) })}` : ""}</p> : null}
           {activated && !error ? <p className="mt-3 text-base leading-6 text-yellow-300">{t("auth.activated")}</p> : null}
           <AuthField
             name="email"

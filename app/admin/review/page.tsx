@@ -1,5 +1,6 @@
 "use client";
 
+import { loadOpenHolds } from "@/lib/clientStatus";
 import ClientPicker from "@/components/ClientPicker";
 import ClientEmail from "@/components/ClientEmail";
 import { canBePt } from "@/lib/role";
@@ -91,7 +92,8 @@ export default function OperationsReviewPage() {
     }
     setBookings((bookingRes.data || []) as BookingRow[]);
     // Packages of deactivated clients need no follow-up.
-    setPackages(((packageRes.data || []) as unknown as PackageRow[]).filter((row) => row.clients?.status !== "inactive"));
+    const holds = await loadOpenHolds();
+    setPackages(((packageRes.data || []) as unknown as PackageRow[]).filter((row) => row.clients?.status !== "inactive" && !holds.has(row.client_id)));
     setStaff(staffRes.data || []);
     setReady(true);
   }, []);

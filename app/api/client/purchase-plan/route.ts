@@ -51,6 +51,7 @@ export async function POST(request: Request) {
       .from("clients")
       .select("id")
       .eq("profile_id", authData.user.id)
+      .or("status.is.null,status.neq.inactive")
       .single();
 
     if (!client) {

@@ -1,4 +1,5 @@
 "use client";
+import { loadOpenHolds, type PackageHold } from "@/lib/clientStatus";
 import ClientAvatar from "@/components/ClientAvatar";
 import { plainText } from "@/lib/clientCards";
 import type { ClientMode } from "@/lib/sessionMode";
@@ -315,6 +316,7 @@ export default function AdminClientsPage() {
 
   const { t, lang, date } = useI18n();
   const showDate = (value: string | null) => (value ? date(value, { day: "numeric", month: "short", year: "numeric" }) : "-");
+  const [holds, setHolds] = useState<Map<string, PackageHold>>(new Map());
   const [quick, setQuick] = useState<Quick>("all");
   const [openRow, setOpenRow] = useState("");
   // null until loaded; the program columns and filter stay hidden before migration 20261230100000.
@@ -405,6 +407,7 @@ export default function AdminClientsPage() {
     setPackages((packagesResult.data || []) as SessionPackageRow[]);
     setPurchases((purchasesResult.data || []) as PurchaseRow[]);
     setStaffProfiles((staffResult.data || []) as StaffProfileRow[]);
+    void loadOpenHolds().then(setHolds);
     setLoading(false);
   }
 
@@ -806,7 +809,7 @@ export default function AdminClientsPage() {
                           <div className="min-w-0 text-sm">
                             <p className={`text-base font-semibold tabular-nums ${row.remainingSessions <= 0 ? "text-rose-300" : low ? "text-amber-300" : "text-white"}`}>{t("dir.left", { left: row.remainingSessions, total: row.totalSessions })}</p>
                             <div className="my-1.5 h-1.5 max-w-56 overflow-hidden rounded-full bg-white/15"><div className={`h-full ${low ? "bg-amber-400" : "bg-emerald-400"}`} style={{ width: `${left}%` }} /></div>
-                            {row.expireDate ? <p className={late ? "font-semibold text-rose-300" : "text-zinc-300"}>{t(late ? "dir.expiredOn" : "dir.until", { date: showDate(row.expireDate) })}</p> : null}
+                            {holds.has(row.id) ? <p className="font-semibold text-sky-200">{t("hold.badge", { date: showDate(holds.get(row.id)!.starts_on) })}</p> : row.expireDate ? <p className={late ? "font-semibold text-rose-300" : "text-zinc-300"}>{t(late ? "dir.expiredOn" : "dir.until", { date: showDate(row.expireDate) })}</p> : null}
                           </div>
                           {overview ? (
                             <div className="min-w-0 text-sm">

@@ -1,5 +1,6 @@
 "use client";
 
+import { loadOpenHolds, type PackageHold } from "@/lib/clientStatus";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import FXABrandLogo from "@/components/FXABrandLogo";
@@ -115,6 +116,7 @@ export default function AdminDashboardPage() {
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [packages, setPackages] = useState<SessionPackageRow[]>([]);
   const [purchases, setPurchases] = useState<PurchaseRow[]>([]);
+  const [holds, setHolds] = useState<Map<string, PackageHold>>(new Map());
   const [loading, setLoading] = useState(true);
   const [checkingRole, setCheckingRole] = useState(true);
   const [checkingMsg, setCheckingMsg] = useState("");
@@ -143,6 +145,7 @@ export default function AdminDashboardPage() {
     setClients((clientResult.data || []) as ClientRow[]);
     setPackages((packageResult.data || []) as SessionPackageRow[]);
     setPurchases((purchaseResult.data || []) as PurchaseRow[]);
+    setHolds(await loadOpenHolds());
     setLoading(false);
   }
 
@@ -180,7 +183,7 @@ export default function AdminDashboardPage() {
     const lowSessionRows: LowSessionSummary[] = current
       .map((client) => {
         const latestPackage = getLatestByDate(packages.filter((packageRow) => packageRow.client_id === client.id));
-        if (!latestPackage) return null;
+        if (!latestPackage || holds.has(client.id)) return null;
         const total = toNumber(latestPackage.total_sessions) ?? 0;
         const used = toNumber(latestPackage.used_sessions) ?? 0;
         const savedRemaining = toNumber(latestPackage.remaining_sessions);
@@ -222,7 +225,7 @@ export default function AdminDashboardPage() {
       dueSoonDebt,
       noDeadlineDebt,
     };
-  }, [clients, packages, purchases]);
+  }, [clients, packages, purchases, holds]);
 
   useEffect(() => {
     async function init() {
@@ -263,6 +266,7 @@ export default function AdminDashboardPage() {
     { href: "/admin/review", label: "review.title", icon: "🔎", adminOnly: false },
     { href: "/coaching/library", label: "nav.library", icon: "🏋️‍♀️", adminOnly: false },
     { href: "/nutrition", label: "admin.navNutrition", icon: "🥗", adminOnly: false },
+    { href: "/coaching/chat", label: "chat.staffTitle", icon: "✉️", adminOnly: true },
     { href: "/admin/package-expiry", label: "admin.navExpiry", icon: "📅", adminOnly: false },
     { href: "/admin/leads", label: "admin.navLeads", icon: "🎯", adminOnly: false },
     { href: "/admin/revenue", label: "admin.navRevenue", icon: "💰", adminOnly: false },

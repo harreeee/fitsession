@@ -1,5 +1,8 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n";
+import ClientStatusLog from "@/components/admin/ClientStatusLog";
+import ClientQuickPanel from "@/components/admin/ClientQuickPanel";
 import GenderSelect from "@/components/admin/GenderSelect";
 import { canBePt } from "@/lib/role";
 import type { SessionMode } from "@/lib/sessionMode";
@@ -314,6 +317,8 @@ function AdminClientDetailPageContent() {
     catch(e){return {error:{message:errorText(e)}};}
   }
 
+  const [statusTick, setStatusTick] = useState(0);
+  const { t } = useI18n();
   const searchParams = useSearchParams();
   const [activeTab, setActiveTab] = useState<ClientTab>(() => {
     const requested = searchParams.get("tab") as ClientTab | null;
@@ -958,29 +963,6 @@ function AdminClientDetailPageContent() {
     }catch(e){alert(errorText(e));}finally{mutationLock.current=false;setSavingSessionHistoryId(null);}
   }
 
-  async function toggleClientStatus() {
-    if (!client) return;
-
-    if (!allowBasicInfoEdit) {
-      alert("You do not have permission to change client status.");
-      return;
-    }
-
-    const newStatus = client.status === "active" ? "inactive" : "active";
-
-    const { error } = await checkedClientUpdate({
-        status: newStatus,
-      });
-
-    if (error) {
-      alert(error.message);
-      return;
-    }
-
-    alert(`Client is now ${newStatus}.`);
-    await fetchClientDetail();
-  }
-
   useEffect(() => {
     async function protectPage() {
       const { user, role, hasManagerAccess } = await getCurrentUserRole();
@@ -1201,16 +1183,6 @@ function AdminClientDetailPageContent() {
                 </button>
               )}
 
-              {allowBasicInfoEdit && (
-                <button
-                  type="button"
-                  onClick={toggleClientStatus}
-                  className="rounded-2xl border border-yellow-400 px-5 py-3 text-center text-sm font-semibold uppercase tracking-wide text-yellow-400 transition hover:bg-yellow-400 hover:text-black"
-                >
-                  {client.status === "active" ? "Deactivate" : "Reactivate"}
-                </button>
-              )}
-
               <Link
                 href="/admin/clients"
                 className="rounded-2xl bg-yellow-400 px-5 py-3 text-center text-sm font-semibold uppercase tracking-wide text-black transition hover:bg-yellow-300"
@@ -1245,19 +1217,6 @@ function AdminClientDetailPageContent() {
                   </span>
                 </p>
 
-                <p className="mt-2 text-sm font-normal text-gray-400">
-                  Personal Trainer:{" "}
-                  <span className="text-purple-300">
-                    {selectedTrainer?.full_name || "Not assigned"}
-                  </span>
-                </p>
-
-                <p className="mt-2 text-sm font-normal text-gray-400">
-                  Nutrition Coach:{" "}
-                  <span className="text-green-300">
-                    {selectedNutritionCoach?.full_name || "Not assigned"}
-                  </span>
-                </p>
               </div>
 
               <div className="flex flex-col items-start gap-2 md:items-end">
@@ -1283,6 +1242,18 @@ function AdminClientDetailPageContent() {
               </div>
             </div>
           </section>
+
+          <ClientQuickPanel
+            key={`${client.assigned_trainer_id}-${client.assigned_nutrition_coach_id}-${client.email}-${client.phone}`}
+            client={client}
+            trainers={trainerOptions}
+            coaches={nutritionCoachOptions}
+            expiresAt={activePackage?.expires_at || null}
+            canEdit={allowBasicInfoEdit}
+            isAdmin={isAdmin}
+            update={checkedClientUpdate}
+            onChanged={async () => { await fetchClientDetail(); setStatusTick((n) => n + 1); }}
+          />
 
           <Link
             href={`/coaching/clients/${clientId}`}
@@ -1572,6 +1543,10 @@ function AdminClientDetailPageContent() {
           </div>
 
           <div role="tabpanel" hidden={activeTab !== "sessions"}>
+          <section className="mb-6 rounded-3xl border border-white/20 bg-[#121212] p-5">
+            <h2 className="mb-4 text-xl font-semibold text-white">{t("status.log")}</h2>
+            <ClientStatusLog clientId={clientId} status={client.status} refresh={statusTick} />
+          </section>
           <section
             id="session-control-section"
             className="mb-6 rounded-[2rem] border border-cyan-400/40 bg-cyan-400/10 p-6 shadow-2xl backdrop-blur"

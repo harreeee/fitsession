@@ -1,5 +1,7 @@
 "use client";
 
+import { loadOpenHolds } from "@/lib/clientStatus";
+import ChatLink from "@/components/chat/ChatLink";
 import ClientAvatar from "@/components/ClientAvatar";
 import ClientEmail from "@/components/ClientEmail";
 import { sessionTypeKey } from "@/lib/sessionMode";
@@ -109,7 +111,9 @@ export default function TrainerTodayPage() {
         const last = new Map<string, string>();
         for (const r of (lastRes.data || []) as { client_id: string; created_at: string }[]) if (!last.has(r.client_id)) last.set(r.client_id, r.created_at);
         const rows: AttentionRow[] = [];
+        const holds = await loadOpenHolds();
         for (const c of clients) {
+          if (holds.has(c.id)) continue;
           const pkg = currentPackage(pkgs.filter((p) => p.client_id === c.id));
           if (!pkg) continue;
           const remaining = Number(pkg.remaining_sessions ?? 0);
@@ -191,6 +195,7 @@ export default function TrainerTodayPage() {
           <p className="mb-4 rounded-2xl border border-red-400/35 bg-red-400/10 px-4 py-3 text-sm text-red-200">{t("trainer.syncProblems", { count: syncProblems })}</p>
         ) : null}
 
+        <ChatLink href="/coaching/chat" look="row" />
         <NutritionAlerts compact />
         {userId ? <OpenCheckins userId={userId} /> : null}
         <section className="mb-4 rounded-3xl border border-white/10 bg-[#141414] p-4">
