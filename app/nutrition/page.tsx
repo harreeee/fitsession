@@ -522,6 +522,7 @@ export default function NutritionPage() {
                       </dl>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Link href={`/coaching/meals?client=${row.client.id}`} className={small}>{t("nut.openMeals")}</Link>
+                        <Link href={`/coaching/clients/${row.client.id}/meal-plan`} className={small}>{t("mealPlan.title")}</Link>
                         <Link href={`/coaching/clients/${row.client.id}/goals`} className={small}>{t("nut.goals")}</Link>
                         <Link href={`/coaching/clients/${row.client.id}/progress`} className={small}>{t("nut.progress")}</Link>
                         <button type="button" onClick={() => { setSelectedClientId(row.client.id); setShowFollowForm(false); setEditing4RLogId(null); }} className={small}>{t("nut.followPanel")}</button>

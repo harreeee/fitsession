@@ -13,6 +13,8 @@ export default function ClientChatPage() {
   const { t } = useI18n();
   const [ids, setIds] = useState<{ clientId: string; userId: string } | null>(null);
   const [error, setError] = useState("");
+  // Opened from a meal of the plan: the message starts with that meal.
+  const [about] = useState(() => (typeof window === "undefined" ? "" : (new URLSearchParams(window.location.search).get("ask") || "").slice(0, 100)));
 
   useEffect(() => {
     let alive = true;
@@ -31,7 +33,7 @@ export default function ClientChatPage() {
   return (
     <div>
       <PageTitle title={t("chat.title")} />
-      {error ? <p className="text-base text-rose-200">{error}</p> : ids ? <ChatThread {...ids} viewer="client" /> : <PageSkeleton />}
+      {error ? <p className="text-base text-rose-200">{error}</p> : ids ? <ChatThread {...ids} viewer="client" startText={about ? `${t("mealPlan.askStart", { meal: about })} ` : ""} /> : <PageSkeleton />}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import MealCard from "@/components/meals/MealCard";
+import PlanLink from "@/components/mealplan/PlanLink";
 import DayGoal from "@/components/goals/DayGoal";
 import MealForm from "@/components/meals/MealForm";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -148,6 +149,8 @@ export default function ClientNutritionPage() {
   return (
     <div className="space-y-4">
       <PageTitle eyebrow={t("nav.nutrition")} title={t("meal.pageTitle")} subtitle={t("meal.pageSubtitle")} />
+
+      <PlanLink clientId={ids.clientId} />
 
       <Link href="/client/library" prefetch className="flex min-h-12 items-center justify-between rounded-2xl border border-yellow-400/40 px-4 text-sm font-bold text-yellow-200">
         {t("library.openFromNutrition")} <span aria-hidden="true">→</span>

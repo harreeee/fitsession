@@ -4,9 +4,9 @@ import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { useI18n, type Language } from "@/lib/i18n";
 
-// The sign-in screens and the client header place the toggle in their own layout, so it never
+// The sign-in screens, the client header and screens with their own button bar place the toggle in their own layout, so it never
 // covers a button.
-const hasOwnToggle = (path: string) => path === "/login" || path.startsWith("/client") || path.startsWith("/coaching/chat/");
+const hasOwnToggle = (path: string) => path === "/login" || path.startsWith("/client") || path.startsWith("/coaching/chat/") || path.endsWith("/meal-plan");
 
 export default function LanguageToggle({ inline = false }: { inline?: boolean }) {
   const pathname = usePathname();
