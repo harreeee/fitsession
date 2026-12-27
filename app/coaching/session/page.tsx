@@ -127,7 +127,10 @@ export default function StartSessionPage() {
     const { data: rows } = rpcError ? { data: null } : await loadClientWorkouts(client.id);
     setBusy(false);
     const found = ((rows || []) as ClientWorkout[]).find((w) => w.id === id);
-    if (!found) return setError(rpcError ? checkinError(rpcError, t) : t("common.unavailable"));
+    if (!found) {
+      const said = rpcError && !rpcError.hint ? programError(rpcError) : null;
+      return setError(!rpcError ? t("common.unavailable") : said && "key" in said ? t(said.key) : checkinError(rpcError, t));
+    }
     setWorkouts(((rows || []) as ClientWorkout[]).filter((w) => w.status === "active"));
     setWorkout(found);
     setStep("log");
