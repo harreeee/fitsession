@@ -399,6 +399,7 @@ function AdminClientDetailPageContent() {
   const [debtPayAccounts, setDebtPayAccounts] = useState<Record<string, string>>({});
   const [debtFixAccountId, setDebtFixAccountId] = useState("");
   const [packageStartDate, setPackageStartDate] = useState("");
+  const [purchaseDate, setPurchaseDate] = useState(() => businessDate());
   const [packageExpireDate, setPackageExpireDate] = useState("");
 
   const [uploadedPurchaseType, setUploadedPurchaseType] = useState("");
@@ -824,7 +825,7 @@ function AdminClientDetailPageContent() {
     if(!Number.isInteger(n)||n<=0||!Number.isFinite(value)||!Number.isFinite(paid)||paid<0||paid>value){alert("Check sessions and payment amounts.");return;}
     if(paid>0&&!renewAccountId){alert("Select which account receives this payment.");return;}
     mutationLock.current=true;setSavingPackage(true);
-    try{const {error}=await supabase.rpc("fxa_renew_package",{p_request_id:requestKey("renew"),p_client_id:client.id,p_package:{name:packageName,sessions:n,value,paid,starts_at:packageStartDate,expires_at:packageExpireDate,account_id:paid>0?renewAccountId:""}});if(error)throw error;
+    try{const {error}=await supabase.rpc("fxa_renew_package",{p_request_id:requestKey("renew"),p_client_id:client.id,p_package:{name:packageName,sessions:n,value,paid,purchased_on:purchaseDate,starts_at:packageStartDate,expires_at:packageExpireDate,account_id:paid>0?renewAccountId:""}});if(error)throw error;
       delete operationKeys.current.renew;alert(`Renew completed. Added ${n} sessions.`);await fetchClientDetail();setRenewPackageMode(false);window.dispatchEvent(new Event("fxa:finance-updated"));
     }catch(e){alert(errorText(e));}finally{mutationLock.current=false;setSavingPackage(false);}
   }
@@ -2120,6 +2121,19 @@ function AdminClientDetailPageContent() {
                     onChange={setRenewAccountId}
                     disabled={!allowPackageEdit}
                   />
+
+                  <label>
+                    <span className="mb-2 block text-sm font-semibold text-yellow-200">Ngày mua / Purchase date</span>
+                    <input
+                      type="date"
+                      required
+                      max={businessDate()}
+                      value={purchaseDate}
+                      onChange={(event) => setPurchaseDate(event.target.value)}
+                      disabled={!allowPackageEdit}
+                      className="w-full rounded-2xl border border-yellow-400 bg-black/60 px-4 py-3 text-base font-normal text-white outline-none focus:border-yellow-300 disabled:opacity-70"
+                    />
+                  </label>
 
                   <label>
                     <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">

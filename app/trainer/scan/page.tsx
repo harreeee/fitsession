@@ -1388,9 +1388,23 @@ export default function TrainerScanPage() {
     }catch{return null;}
   }
 
+  async function mayRecordOnline(clientId:string){
+    const {data}=await supabase.rpc("online_session_allowed",{p_client_id:clientId});
+    return data===true;
+  }
+
   async function markSession(qrToken:string,sessionType:SessionType,sessionStatus:SessionStatus) {
     if(pendingScanRef.current)return;
     try {
+      // Online needs no scan back: a code the client sent only tells who it is.
+      const code=qrToken.startsWith(CLIENT_CODE)?qrToken:"";
+      if(code&&sessionType==="training"&&sessionStatus==="success"&&(pickedMode??defaultMode(trainerRole))==="online"){
+        const {data:token,error:codeError}=await supabase.rpc("resolve_client_code",{p_token:code});
+        if(codeError)throw new Error(checkinError(codeError,t));
+        const {data:seen,error:seenError}=await supabase.rpc("fxa_preview_session",{p_qr_token:String(token),p_session_type:"training",p_session_status:"success"});
+        if(seenError)throw new Error(checkinError(seenError,t));
+        if(startMode(pickedMode,seen?.client_mode,trainerRole)==="online"&&await mayRecordOnline(seen?.client_id))qrToken=String(token);
+      }
       if(qrToken.startsWith(CLIENT_CODE)){
         if(sessionType==="training"){
           if(sessionStatus!=="success")throw new Error(t("checkin.absentHint"));
@@ -1419,7 +1433,11 @@ export default function TrainerScanPage() {
       if(sessionType==="training"&&sessionStatus==="success"){
         // An old code of a client who now checks in with the app: say so before anything is typed.
         const {data:required}=await supabase.rpc("checkin_required",{p_client_id:data.client_id});
-        if(required===true)throw new Error(t("checkin.err.needs_checkin"));
+        if(required===true){
+          const online=startMode(pickedMode,data.client_mode,trainerRole)==="online";
+          if(!online)throw new Error(t("checkin.err.needs_checkin"));
+          if(!await mayRecordOnline(data.client_id))throw new Error(t("checkin.err.online_not_allowed"));
+        }
       }
       showMode(pickedMode,data.client_mode);
       const id=crypto.randomUUID();
@@ -2060,7 +2078,9 @@ export default function TrainerScanPage() {
                     <span className="text-xl">⌗</span>
                     {t("scan.start")}
                   </button>
-                  {selectedSessionStatus !== "success" ? <AbsencePicker onPick={(qr) => void markSession(qr, "training", selectedSessionStatus)} /> : null}
+                  {selectedSessionStatus !== "success" || (pickedMode ?? defaultMode(trainerRole)) === "online" ? (
+                    <AbsencePicker key={selectedSessionStatus === "success" ? "online" : "absent"} online={selectedSessionStatus === "success"} onPick={(qr) => void markSession(qr, "training", selectedSessionStatus)} />
+                  ) : null}
                 </div>
                 )}
               </div>
