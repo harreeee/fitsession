@@ -1,5 +1,7 @@
 "use client";
 
+import { useClientEmails } from "@/lib/clientCards";
+import ClientEmail from "@/components/ClientEmail";
 import FXABrandLogo from "@/components/FXABrandLogo";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -448,6 +450,7 @@ function TrainerClientsPageContent() {
       });
   }, [clients, packages, staffNameMap, bookings, lastSessions]);
 
+  const emailOf = useClientEmails(tableRows.map((row) => row.clientId));
   const filteredAndSortedRows = useMemo(() => {
     const searchText = search.trim().toLowerCase();
 
@@ -461,6 +464,7 @@ function TrainerClientsPageContent() {
       return [
         row.clientCode,
         row.name,
+        emailOf(row.clientId),
         row.assignedTrainer,
         row.assignedNutritionCoach,
         row.status,
@@ -506,7 +510,7 @@ function TrainerClientsPageContent() {
 
       return sortDirection === "asc" ? result : -result;
     });
-  }, [tableRows, search, sortKey, sortDirection, filter]);
+  }, [tableRows, search, sortKey, sortDirection, filter, emailOf]);
 
   const counts = {
     attention: tableRows.filter((r) => NEEDS_ATTENTION.includes(r.state)).length,
@@ -702,8 +706,9 @@ function TrainerClientsPageContent() {
                       href={`/trainer/clients/${row.clientId}`}
                       className="grid items-center gap-3 rounded-2xl border border-white/10 bg-[#0b0b0b] p-4 transition hover:border-yellow-400/40 md:grid-cols-[2.2fr_1.4fr_.8fr_1fr_1fr_1fr_1fr]"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-sm font-semibold text-white">{row.name}</p>
+                        <ClientEmail id={row.clientId} />
                         <p className="text-xs text-gray-400">{row.clientCode}</p>
                       </div>
                       <div>

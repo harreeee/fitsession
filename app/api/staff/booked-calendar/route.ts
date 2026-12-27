@@ -29,7 +29,7 @@ export async function GET(request: Request) {
 
     const { data, error } = await admin
       .from("bookings")
-      .select("id, client_name, trainer_id, starts_at, ends_at, status, google_sync_status")
+      .select("id, client_name, clients(email), trainer_id, starts_at, ends_at, status, google_sync_status")
       .eq("status", "booked")
       .gte("starts_at", range.startsAt)
       .lt("starts_at", range.endsAt)
@@ -55,8 +55,9 @@ export async function GET(request: Request) {
       {
         weekStart: range.weekStart,
         weekEnd: range.weekEnd,
-        bookings: (data || []).map((booking) => ({
+        bookings: (data || []).map(({ clients, ...booking }) => ({
           ...booking,
+          client_email: (clients as unknown as { email: string | null } | null)?.email || null,
           trainer_name: trainerNames.get(booking.trainer_id) || "Trainer",
         })),
       },

@@ -12,6 +12,7 @@ type Role = "admin" | "manager";
 type ClientRow = {
   id: string;
   client_code: string | null;
+  email: string | null;
   full_name: string;
   status: string | null;
 };
@@ -117,7 +118,9 @@ export default function PackageExpiryAdminPage() {
     const [clientResult, packageResult] = await Promise.all([
       supabase
         .from("clients")
-        .select("id, client_code, full_name, status")
+        .select("id, client_code, full_name, email, status")
+        // Deactivated clients have nothing to renew; their packages stay on the client page.
+        .or("status.is.null,status.neq.inactive")
         .order("full_name", { ascending: true }),
       supabase
         .from("session_packages")
@@ -214,6 +217,7 @@ export default function PackageExpiryAdminPage() {
         if (!q) return true;
         return (
           row.client.full_name.toLowerCase().includes(q) ||
+          String(row.client.email || "").toLowerCase().includes(q) ||
           String(row.client.client_code || "").toLowerCase().includes(q)
         );
       })
@@ -369,6 +373,7 @@ export default function PackageExpiryAdminPage() {
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-lg font-semibold text-white">{row.client.full_name}</h2>
+                        {row.client.email ? <span className="min-w-0 truncate text-sm text-gray-400">{row.client.email}</span> : null}
                         <span className="rounded-full border border-white/10 px-2 py-1 text-xs text-gray-400">{row.client.client_code || "No code"}</span>
                         {row.expired && row.remaining > 0 ? <span className="rounded-full bg-red-400 px-2 py-1 text-xs font-bold text-black">EXPIRED - SESSIONS LEFT</span> : null}
                       </div>

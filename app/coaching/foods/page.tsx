@@ -1,5 +1,6 @@
 "use client";
 
+import ClientEmail from "@/components/ClientEmail";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageSkeleton } from "@/components/ui/PageTitle";
@@ -158,7 +159,7 @@ export default function FoodsPage() {
         {draft ? (
           <section aria-label={t(draft.id ? "food.edit" : "food.add")} className="mt-4 rounded-3xl border border-yellow-400/40 bg-white/[0.05] p-4">
             <h2 className="text-xl font-black">{t(draft.id ? "food.edit" : "food.add")}</h2>
-            {draft.request ? <p className="mt-1 text-sm text-yellow-200">{t("food.requestedBy", { name: names.get(draft.request.client_id) || "—" })}</p> : null}
+            {draft.request ? <p className="mt-1 text-sm text-yellow-200">{t("food.requestedBy", { name: names.get(draft.request.client_id) || "—" })}<ClientEmail id={draft.request.client_id} /></p> : null}
             <div className="mt-3 grid gap-3 md:grid-cols-2">
               <label className="text-xs text-zinc-400">{t("food.nameVi")}<input maxLength={120} value={draft.name_vi} onChange={(e) => setDraft({ ...draft, name_vi: e.target.value })} className={`mt-1 ${input}`} /></label>
               <label className="text-xs text-zinc-400">{t("food.nameEn")}<input maxLength={120} value={draft.name_en} onChange={(e) => setDraft({ ...draft, name_en: e.target.value })} className={`mt-1 ${input}`} /></label>
@@ -252,6 +253,7 @@ export default function FoodsPage() {
                     <li key={request.id} className="rounded-2xl border border-white/10 bg-white/[0.04] p-3">
                       <p className="font-bold">{request.name}</p>
                       <p className="text-xs text-zinc-400">{names.get(request.client_id) || "—"} · {date(request.created_at)}</p>
+                      <ClientEmail id={request.client_id} />
                       {canEdit ? (
                         <>
                           <button type="button" onClick={() => { setMessage(""); setDraft({ ...blank(), name_vi: request.name, name_en: "", request }); window.scrollTo({ top: 0 }); }} className="mt-2 min-h-11 w-full rounded-xl bg-yellow-400 px-4 text-sm font-black text-black">{t("food.addRequested")}</button>

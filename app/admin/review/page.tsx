@@ -1,5 +1,7 @@
 "use client";
 
+import ClientPicker from "@/components/ClientPicker";
+import ClientEmail from "@/components/ClientEmail";
 import { canBePt } from "@/lib/role";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
@@ -14,7 +16,7 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 
 type ClientRow = { id: string; full_name: string; profile_id: string | null; assigned_trainer_id: string | null; assigned_nutrition_coach_id: string | null };
 type BookingRow = { id: string; client_id: string | null; client_name: string; trainer_id: string | null; starts_at: string };
-type PackageRow = { id: string; client_id: string; package_name: string | null; remaining_sessions: number | null; expires_at: string; clients: { full_name: string } | null };
+type PackageRow = { id: string; client_id: string; package_name: string | null; remaining_sessions: number | null; expires_at: string; clients: { full_name: string; status: string | null } | null };
 type Tab = "unassigned" | "covering" | "bookings" | "packages";
 type Mismatch = { client_id: string; full_name: string; assigned_coach_id: string | null; follow_up_coach_id: string };
 type Grant = { id: string; client_id: string; user_id: string; starts_at: string; ends_at: string; note: string | null; clients: { full_name: string } | null };
@@ -55,7 +57,7 @@ export default function OperationsReviewPage() {
       supabase.from("bookings").select("id, client_id, client_name, trainer_id, starts_at").eq("status", "booked").lt("ends_at", new Date().toISOString()).order("starts_at", { ascending: false }).limit(200),
       supabase
         .from("session_packages")
-        .select("id, client_id, package_name, remaining_sessions, expires_at, clients(full_name)")
+        .select("id, client_id, package_name, remaining_sessions, expires_at, clients(full_name, status)")
         .eq("status", "active")
         .lt("expires_at", businessDate())
         .order("expires_at"),
@@ -88,7 +90,8 @@ export default function OperationsReviewPage() {
       setSessions((sessionRows || []) as SessionRow[]);
     }
     setBookings((bookingRes.data || []) as BookingRow[]);
-    setPackages((packageRes.data || []) as unknown as PackageRow[]);
+    // Packages of deactivated clients need no follow-up.
+    setPackages(((packageRes.data || []) as unknown as PackageRow[]).filter((row) => row.clients?.status !== "inactive"));
     setStaff(staffRes.data || []);
     setReady(true);
   }, []);
@@ -160,12 +163,7 @@ export default function OperationsReviewPage() {
         <p className="mt-4 text-sm text-zinc-400">{t(`review.hint.${tab}` as MessageKey)}</p>
         {tab === "covering" ? (
           <section className="mt-3 grid gap-2 rounded-2xl border border-yellow-400/30 bg-[#111] p-4 sm:grid-cols-2">
-            <label className="text-xs text-zinc-400">{t("common.client")}
-              <select value={cover.clientId} onChange={(e) => setCover({ ...cover, clientId: e.target.value })} className={select}>
-                <option value="">{t("review.choose")}</option>
-                {allClients.map((c) => <option key={c.id} value={c.id}>{c.full_name}</option>)}
-              </select>
-            </label>
+            <ClientPicker label={t("common.client")} clients={allClients} value={cover.clientId} onChange={(id) => setCover((current) => ({ ...current, clientId: id }))} />
             <label className="text-xs text-zinc-400">{t("review.coverBy")}
               <select value={cover.userId} onChange={(e) => setCover({ ...cover, userId: e.target.value })} className={select}>
                 <option value="">{t("review.choose")}</option>
@@ -192,7 +190,7 @@ export default function OperationsReviewPage() {
           {tab === "unassigned"
             ? sorted.map((client) => (
                 <li key={client.id} className="rounded-2xl border border-white/10 bg-[#111] p-4">
-                  <Link href={`/admin/clients/${client.id}`} className="text-base font-bold hover:text-yellow-300">{client.full_name}</Link>
+                  <Link href={`/admin/clients/${client.id}`} className="text-base font-bold hover:text-yellow-300">{client.full_name}<ClientEmail id={client.id} /></Link>
                   {!client.assigned_trainer_id && !client.assigned_nutrition_coach_id ? <p className="text-xs font-semibold text-amber-200">{t("review.noCoach")}{client.profile_id ? ` · ${t("review.usesApp")}` : ""}</p> : null}
                   {mismatches.filter((m) => m.client_id === client.id).map((m) => (
                     <div key={m.client_id} className="mt-1">
@@ -231,7 +229,7 @@ export default function OperationsReviewPage() {
             ? grants.map((g) => (
                 <li key={g.id} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] p-4">
                   <div>
-                    <p className="font-bold">{g.clients?.full_name || "—"} · {nameOf(g.user_id)}</p>
+                    <p className="font-bold">{g.clients?.full_name || "—"} · {nameOf(g.user_id)}<ClientEmail id={g.client_id} /></p>
                     <p className="text-sm text-zinc-400">{date(g.starts_at)} {time(g.starts_at)} – {date(g.ends_at)} {time(g.ends_at)}</p>
                     {g.note ? <p className="text-sm text-zinc-300">{g.note}</p> : null}
                   </div>
@@ -242,7 +240,7 @@ export default function OperationsReviewPage() {
           {tab === "bookings"
             ? bookings.map((booking) => (
                 <li key={booking.id} className="rounded-2xl border border-white/10 bg-[#111] p-4">
-                  <Link href={booking.client_id ? `/admin/clients/${booking.client_id}` : "/admin/clients"} className="font-bold hover:text-yellow-300">{booking.client_name}</Link>
+                  <Link href={booking.client_id ? `/admin/clients/${booking.client_id}` : "/admin/clients"} className="font-bold hover:text-yellow-300">{booking.client_name}<ClientEmail id={booking.client_id} /></Link>
                   <p className="text-sm text-zinc-400">{date(booking.starts_at, { day: "numeric", month: "short", year: "numeric" })} · {time(booking.starts_at)} · {nameOf(booking.trainer_id)}</p>
                   <div className="mt-3 flex flex-wrap gap-2">
                     {sameDay(booking).map((session) => (
@@ -269,7 +267,7 @@ export default function OperationsReviewPage() {
             ? packages.map((row) => (
                 <li key={row.id} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] p-4">
                   <div>
-                    <Link href={`/admin/clients/${row.client_id}`} className="font-bold hover:text-yellow-300">{row.clients?.full_name || "—"}</Link>
+                    <Link href={`/admin/clients/${row.client_id}`} className="font-bold hover:text-yellow-300">{row.clients?.full_name || "—"}<ClientEmail id={row.client_id} /></Link>
                     <p className="text-sm text-zinc-400">{t("trainer.expiresOn", { date: date(row.expires_at, { day: "numeric", month: "short", year: "numeric" }) })} · {t("trainer.remaining", { count: row.remaining_sessions ?? 0 })}</p>
                   </div>
                   <Link href="/admin/package-expiry" className="shrink-0 text-sm font-semibold text-yellow-300">{t("review.editExpiry")}</Link>

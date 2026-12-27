@@ -1,5 +1,6 @@
 "use client";
 
+import ClientEmail from "@/components/ClientEmail";
 import { useCallback, useEffect, useState } from "react";
 import SurveyComposer from "@/components/feedback/SurveyComposer";
 import { PageSkeleton } from "@/components/ui/PageTitle";
@@ -90,7 +91,7 @@ function ResultView({ id }: { id: string }) {
   return (
     <div className="mt-4 space-y-5 border-t border-white/10 pt-4">
       {data.responses.length === 0 ? <p className="text-sm text-zinc-300">{t("fbAdmin.noAnswers")}</p> : data.questions.map((q, index) => {
-        const given = data.responses.map((r) => ({ value: r.answers[index], who: r.client_name })).filter((a) => a.value !== null && a.value !== "");
+        const given = data.responses.map((r) => ({ value: r.answers[index], who: r.client_name, id: r.client_id })).filter((a) => a.value !== null && a.value !== "");
         const sum = summarizeAnswers(q, data.responses.map((r) => r.answers[index]));
         return (
           <section key={index}>
@@ -106,11 +107,11 @@ function ResultView({ id }: { id: string }) {
                 ))}
               </ul>
             ) : null}
-            {q.type === "text" ? <ul className="mt-2 space-y-2">{given.map((a, n) => <li key={n} className="rounded-2xl bg-white/[0.05] p-3 text-sm leading-6"><span className="whitespace-pre-wrap">{a.value}</span>{a.who ? <span className="mt-1 block text-zinc-400">{a.who}</span> : null}</li>)}</ul> : null}
+            {q.type === "text" ? <ul className="mt-2 space-y-2">{given.map((a, n) => <li key={n} className="rounded-2xl bg-white/[0.05] p-3 text-sm leading-6"><span className="whitespace-pre-wrap">{a.value}</span>{a.who ? <span className="mt-1 block text-zinc-400">{a.who}<ClientEmail id={a.id} /></span> : null}</li>)}</ul> : null}
             {given.length && given[0].who && q.type !== "text" ? (
               <details className="mt-1 text-sm text-zinc-300">
                 <summary className="flex min-h-11 cursor-pointer items-center">{t("common.seeAll")}</summary>
-                <ul className="space-y-1">{given.map((a, n) => <li key={n} className="flex justify-between gap-3"><span>{a.who}</span><span className="text-right">{q.type === "choice" ? questionOptions(q, lang)[Number(a.value)] : a.value}</span></li>)}</ul>
+                <ul className="space-y-1">{given.map((a, n) => <li key={n} className="flex justify-between gap-3"><span className="min-w-0">{a.who}<ClientEmail id={a.id} /></span><span className="text-right">{q.type === "choice" ? questionOptions(q, lang)[Number(a.value)] : a.value}</span></li>)}</ul>
               </details>
             ) : null}
           </section>

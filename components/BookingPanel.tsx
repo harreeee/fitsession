@@ -1,4 +1,5 @@
 'use client';
+import ClientPicker from "@/components/ClientPicker";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { bookingFetch } from '@/lib/booking/client';
@@ -35,7 +36,7 @@ export default function BookingPanel({adminMode=false}:{adminMode?:boolean}){
   <PageTitle eyebrow={t('nav.book')} title={t('book.title')} subtitle={t('book.subtitle')}/>
   {message&&<p role="status" className="mb-4 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p>}
   <section className="rounded-3xl border border-white/[0.08] bg-[#0e0e0e] p-4">
-   {adminMode&&<label className="mb-4 block text-sm font-semibold text-zinc-300">{t('book.client')}<select aria-label={t('book.client')} value={clientId} disabled={saving} onChange={e=>{setClientId(e.target.value);setSelected('');setSlots([]);setMessage('');}} className={field}>{clients.map(c=><option key={c.id} value={c.id}>{c.full_name}</option>)}</select></label>}
+   {adminMode&&<div className="mb-4"><ClientPicker label={t('book.client')} clients={clients} value={clientId} disabled={saving} onChange={id=>{setClientId(id);setSelected('');setSlots([]);setMessage('');}}/></div>}
    <label className="block text-sm font-semibold text-zinc-300">{t('book.trainer')}<select aria-label={t('book.trainer')} value={trainer} disabled={saving} onChange={e=>{setTrainer(e.target.value);setSelected('');setSlots([]);setLoading(true);requestId.current='';setMessage('');}} className={field}>{staff.map(s=><option key={s.id} value={s.id}>{s.full_name}{s.is_main?` · ${t('book.main')}`:''}</option>)}</select></label>
    <label className="mt-4 block text-sm font-semibold text-zinc-300">{t('book.date')}<input aria-label={t('book.date')} type="date" value={date} min={businessDate()} max={addDays(businessDate(),13)} disabled={saving} onChange={e=>{setDate(e.target.value);setSelected('');setSlots([]);setLoading(true);requestId.current='';setMessage('');}} className={`${field} [color-scheme:dark]`}/></label>
    <h2 className="mt-5 text-sm font-semibold text-white">{t('book.times')}</h2><p className="mt-0.5 text-xs text-zinc-500">{t('book.timesHint')}</p>

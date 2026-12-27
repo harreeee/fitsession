@@ -1,5 +1,6 @@
 "use client";
 
+import ClientEmail from "@/components/ClientEmail";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { CHECKIN_COLUMNS, checkinState, timeLeft, type CheckinRow } from "@/lib/checkin";
@@ -52,6 +53,7 @@ export default function OpenCheckins({ userId, refresh = 0, hideId, onOpen }: { 
             <li key={r.id} className="flex items-center justify-between gap-3 py-3">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-white">{names.get(r.client_id) || "—"}</p>
+                <ClientEmail id={r.client_id} />
                 <p className={`mt-0.5 text-sm ${r.state === "lapsed" || soon ? "text-rose-200" : "text-zinc-300"}`}>
                   {r.state === "verified" ? t("checkin.dueIn", { left: timeLeft(r.record_due_at, t, now), time: time(r.record_due_at) })
                     : r.state === "lapsed" ? t("checkin.lapsed", { time: time(r.record_due_at) }) : t("checkin.waiting")}

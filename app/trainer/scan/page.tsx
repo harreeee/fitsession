@@ -1,5 +1,7 @@
 "use client";
 
+import ClientPicker from "@/components/ClientPicker";
+import ClientEmail from "@/components/ClientEmail";
 import { splitSessionText } from "@/lib/sessionRecord";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -437,7 +439,6 @@ export default function TrainerScanPage() {
   const [updatingDemoId, setUpdatingDemoId] = useState<string | null>(null);
 
   const [noteClients, setNoteClients] = useState<ClientInfo[]>([]);
-  const [clientHistorySearch, setClientHistorySearch] = useState("");
   const [selectedNoteClientId, setSelectedNoteClientId] = useState("");
   const [selectedClientHistory, setSelectedClientHistory] = useState<
     TrainerHistoryLog[]
@@ -449,17 +450,6 @@ export default function TrainerScanPage() {
   const greeting = useMemo(() => getGreeting(), []);
   const performanceLabel = getPerformanceLabel(sessionsToday);
   const performanceMessage = getPerformanceMessage(sessionsToday);
-  const filteredNoteClients = useMemo(() => {
-    const query = clientHistorySearch.trim().toLowerCase();
-    if (!query) return noteClients;
-
-    return noteClients.filter((client) => {
-      return (
-        client.full_name.toLowerCase().includes(query) ||
-        String(client.email || "").toLowerCase().includes(query)
-      );
-    });
-  }, [clientHistorySearch, noteClients]);
 
 
   async function openMobileTab(tab: MobileTab) {
@@ -2168,6 +2158,7 @@ export default function TrainerScanPage() {
                       <p className="truncate text-base font-black text-white">
                         {lastScannedClientName}
                       </p>
+                      <ClientEmail id={lastScannedClientId} />
                       <p className="mt-1 text-xs text-zinc-500">
                         {lastScannedClientId
                           ? `Client ID: ${lastScannedClientId.slice(0, 8)}…`
@@ -2244,6 +2235,7 @@ export default function TrainerScanPage() {
                 {recordDue ? (
                   <div className="mb-5 rounded-2xl border border-white/15 bg-[#141414] p-4">
                     <p className="text-lg font-semibold text-white">{lastScannedClientName}</p>
+                    <ClientEmail id={lastScannedClientId} />
                     <p className="mt-0.5 text-sm text-emerald-200">{t("checkin.done")}{lastScannedAt ? ` · ${time(lastScannedAt)}` : ""}</p>
                   </div>
                 ) : null}
@@ -2418,51 +2410,12 @@ export default function TrainerScanPage() {
             </p>
 
             <div className="mt-5 space-y-3">
-              <div>
-                <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.12em] text-zinc-500">
-                  Find Client
-                </label>
-                <input
-                  value={clientHistorySearch}
-                  onChange={(event) => {
-                    setClientHistorySearch(event.target.value);
-                    setSelectedNoteClientId("");
-                    setSelectedClientHistory([]);
-                    setClientHistoryMessage("");
-                  }}
-                  type="search"
-                  placeholder="Search name or email..."
-                  className="min-h-12 w-full rounded-xl border border-white/15 bg-black px-4 py-3 text-base text-white outline-none placeholder:text-zinc-700 focus:border-yellow-400"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-[10px] font-black uppercase tracking-[0.12em] text-zinc-500">
-                  Client
-                </label>
-                <select
-                  value={selectedNoteClientId}
-                  onChange={async (event) => {
-                    const clientId = event.target.value;
-                    setSelectedNoteClientId(clientId);
-                    setSelectedClientHistory([]);
-                    if (clientId) await fetchClientLessonHistory(clientId);
-                  }}
-                  className="min-h-12 w-full rounded-xl border border-white/15 bg-black px-4 py-3 text-base text-white outline-none focus:border-yellow-400"
-                >
-                  <option value="">
-                    {filteredNoteClients.length
-                      ? `Choose a client (${filteredNoteClients.length})...`
-                      : "No matching clients"}
-                  </option>
-                  {filteredNoteClients.map((client) => (
-                    <option key={client.id} value={client.id}>
-                      {client.full_name}
-                      {client.email ? ` — ${client.email}` : ""}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <ClientPicker label={t("common.client")} clients={noteClients} value={selectedNoteClientId} onChange={(clientId) => {
+                setSelectedNoteClientId(clientId);
+                setSelectedClientHistory([]);
+                setClientHistoryMessage("");
+                void fetchClientLessonHistory(clientId);
+              }} />
             </div>
 
             {loadingClientHistory ? (
@@ -2580,6 +2533,7 @@ export default function TrainerScanPage() {
                         <p className="mt-1 truncate text-xs text-zinc-400">
                           {client?.full_name || "Unknown Client"}
                         </p>
+                        <ClientEmail id={log.client_id} />
                         <p className="mt-1 text-[10px] text-zinc-600">
                           {log.session_type === "nutrition_follow_up"
                             ? "No training session deducted"

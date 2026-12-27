@@ -52,6 +52,7 @@ type ClientRelation = {
   id: string;
   full_name: string | null;
   client_code: string | null;
+  email: string | null;
 };
 
 type ClientPurchase = {
@@ -163,7 +164,7 @@ export default function RevenueInlineEditControls() {
         supabase
           .from("client_purchases")
           .select(
-            "id, plan_name, price, amount_paid, balance_due, clients(id, full_name, client_code)",
+            "id, plan_name, price, amount_paid, balance_due, clients(id, full_name, client_code, email)",
           )
           .order("created_at", { ascending: false })
           .limit(1000),
@@ -248,7 +249,7 @@ export default function RevenueInlineEditControls() {
     if (!cleanSearch) return clientPurchases;
     return clientPurchases.filter((row) => {
       const client = getClient(row.clients);
-      return [client?.full_name || "", client?.client_code || "", row.plan_name || ""]
+      return [client?.full_name || "", client?.client_code || "", client?.email || "", row.plan_name || ""]
         .join(" ")
         .toLowerCase()
         .includes(cleanSearch);
@@ -774,7 +775,7 @@ export default function RevenueInlineEditControls() {
                           <tr key={row.id} className="border-b border-white/10">
                             <td className="px-3 py-3">
                               <p className="font-medium">{client?.full_name || "Không rõ"}</p>
-                              <p className="text-xs text-zinc-500">{client?.client_code || "-"}</p>
+                              <p className="text-xs text-zinc-400">{[client?.client_code, client?.email].filter(Boolean).join(" · ") || "-"}</p>
                             </td>
                             <td className="px-3 py-3">{row.plan_name || "Client purchase"}</td>
                             <td className="px-3 py-3 text-yellow-300">{money(row.price)}</td>

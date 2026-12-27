@@ -1,5 +1,8 @@
 "use client";
 
+import ClientAvatar from "@/components/ClientAvatar";
+import ClientEmail from "@/components/ClientEmail";
+import { useClientEmails } from "@/lib/clientCards";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
@@ -138,7 +141,8 @@ export default function StartSessionPage() {
   const todayClients = clients.filter((c) => bookedIds.has(c.id));
   const isManagement = access.role === "admin" || access.role === "manager";
   const mine = isManagement ? [] : clients.filter((c) => c.relation !== "other" && !bookedIds.has(c.id));
-  const matches = query ? clients.filter((c) => c.full_name.toLowerCase().includes(query)).slice(0, 30) : [];
+  const emailOf = useClientEmails(clients.map((c) => c.id));
+  const matches = query ? clients.filter((c) => `${c.full_name} ${emailOf(c.id)}`.toLowerCase().includes(query)).slice(0, 30) : [];
 
   const steps: { id: Step; label: string }[] = [
     { id: "client", label: t("session.step1") },
@@ -153,7 +157,8 @@ export default function StartSessionPage() {
     return (
       <li key={row.id}>
         <button type="button" onClick={() => chooseClient(row)} disabled={busy} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] px-4 text-left disabled:opacity-50">
-          <span className="font-semibold text-white">{row.full_name}</span>
+          <ClientAvatar id={row.id} name={row.full_name} />
+          <span className="min-w-0 flex-1 font-semibold text-white">{row.full_name}<ClientEmail id={row.id} /></span>
           {row.relation === "substitute" ? <span className="text-xs font-semibold text-sky-300">{t("session.covering")}</span> : row.relation === "other" ? <span className="text-xs font-semibold text-zinc-400">{t("session.other")}</span> : null}
           {startsAt ? <span className="text-sm text-yellow-300">{formatClock(startsAt)}</span> : null}
         </button>
@@ -188,6 +193,7 @@ export default function StartSessionPage() {
         {client && step !== "client" ? (
           <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] px-4 py-3">
             <p className="truncate text-lg font-semibold">{client.full_name}</p>
+            <ClientEmail id={client.id} />
             {step !== "done" ? (
               <button type="button" onClick={() => { setStep("client"); setClient(null); setWorkout(null); }} className="shrink-0 text-sm text-zinc-300 underline">
                 {t("session.changeClient")}

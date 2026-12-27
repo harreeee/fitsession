@@ -176,8 +176,8 @@ export default function StudioOverview({ base, isAdmin }: { base: OverviewBase; 
   const green = "text-emerald-300";
 
   const alerts: { text: string; href: string; tone: "red" | "amber" }[] = [];
-  if (base.overdueCount > 0) alerts.push({ text: t("admin.alertOverdue", { count: base.overdueCount, amount: money(base.overdueAmount) }), href: "/admin/clients", tone: "red" });
-  if (base.dueTodayCount > 0) alerts.push({ text: t("admin.alertDueToday", { count: base.dueTodayCount }), href: "/admin/clients", tone: "amber" });
+  if (base.overdueCount > 0) alerts.push({ text: t("admin.alertOverdue", { count: base.overdueCount, amount: money(base.overdueAmount) }), href: "/admin/revenue?tab=payables", tone: "red" });
+  if (base.dueTodayCount > 0) alerts.push({ text: t("admin.alertDueToday", { count: base.dueTodayCount }), href: "/admin/revenue?tab=payables", tone: "amber" });
   if (live?.openCases) alerts.push({ text: t("admin.alertRedFlags", { count: live.openCases }), href: "/admin/surveys?tab=cases", tone: "red" });
   // Only once the studio uses staff check-in, otherwise every day would raise this.
   if (live && live.staffCheckedIn && live.staffTotal && live.staffCheckedIn < live.staffTotal) {

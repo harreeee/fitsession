@@ -1,5 +1,8 @@
 "use client";
 
+import ClientAvatar from "@/components/ClientAvatar";
+import ClientEmail from "@/components/ClientEmail";
+import { useClientEmails } from "@/lib/clientCards";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import DocumentReader from "@/components/library/DocumentReader";
@@ -28,6 +31,7 @@ export default function DocumentsPage() {
   const [documents, setDocuments] = useState<LibraryDocument[] | null>(null);
   const [shares, setShares] = useState<DocumentShare[]>([]);
   const [clients, setClients] = useState<MyClient[]>([]);
+  const emailOf = useClientEmails(clients.map((client) => client.id));
   const [names, setNames] = useState<Map<string, string>>(new Map());
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -172,7 +176,7 @@ export default function DocumentsPage() {
   }
 
   const open = documents.find((doc) => doc.id === reading);
-  const shownClients = clients.filter((client) => plain(client.full_name).includes(plain(clientQuery)));
+  const shownClients = clients.filter((client) => plain(`${client.full_name} ${emailOf(client.id)}`).includes(plain(clientQuery)));
 
   return (
     <main className="min-h-screen bg-black p-3 pb-28 text-white md:p-5">
@@ -260,7 +264,7 @@ export default function DocumentsPage() {
                             <ul className="divide-y divide-white/[0.07]">
                               {sent.map((share) => (
                                 <li key={share.id} className="flex min-h-11 items-center justify-between gap-3">
-                                  <span>{names.get(share.client_id) || "—"} · {share.opened_at ? t("library.openedOn", { date: date(share.opened_at) }) : t("library.notOpened")}</span>
+                                  <span className="min-w-0">{names.get(share.client_id) || "—"} · {share.opened_at ? t("library.openedOn", { date: date(share.opened_at) }) : t("library.notOpened")}<ClientEmail id={share.client_id} /></span>
                                   {access.role === "admin" || share.sent_by === access.userId ? <button type="button" onClick={() => takeBack(share)} className="min-h-11 shrink-0 font-bold text-rose-300">{t("library.takeBack")}</button> : null}
                                 </li>
                               ))}
@@ -282,7 +286,8 @@ export default function DocumentsPage() {
                                     <li key={client.id}>
                                       <label className="flex min-h-11 items-center gap-3 text-base">
                                         <input type="checkbox" checked={chosen.includes(client.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, client.id] : chosen.filter((id) => id !== client.id))} className="h-5 w-5 accent-yellow-400" />
-                                        {client.full_name}
+                                        <ClientAvatar id={client.id} name={client.full_name} className="h-9 w-9 text-xs" />
+                                        <span className="min-w-0">{client.full_name}<ClientEmail id={client.id} /></span>
                                         {sent.some((share) => share.client_id === client.id) ? <span className="text-xs text-zinc-500">{t("library.alreadySent")}</span> : null}
                                       </label>
                                     </li>

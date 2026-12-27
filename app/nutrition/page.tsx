@@ -1,5 +1,7 @@
 "use client";
 
+import { useClientEmails } from "@/lib/clientCards";
+import ClientEmail from "@/components/ClientEmail";
 import NutritionTabs from "@/components/goals/NutritionTabs";
 import StaffBottomNav from "@/components/StaffBottomNav";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -334,10 +336,11 @@ export default function NutritionPage() {
       };
     });
   }, [data, statusesByClient, logsByClient, sessionsByClient, profilesById, goals, meals]);
+  const emailOf = useClientEmails(people.map((row) => row.client.id));
   const scoped = people.filter((row) => !coachChoice || row.coachId === coachChoice || (coachChoice === "unassigned" && !row.coachId));
   const query = search.trim().toLowerCase();
   const rows = scoped
-    .filter((row) => matchesFilter(row, filter) && (!query || `${row.client.client_code || ""} ${row.client.full_name}`.toLowerCase().includes(query)))
+    .filter((row) => matchesFilter(row, filter) && (!query || `${row.client.client_code || ""} ${row.client.full_name} ${emailOf(row.client.id)}`.toLowerCase().includes(query)))
     .sort((a, b) => b.waiting - a.waiting || Number(b.followDue) - Number(a.followDue) || a.client.full_name.localeCompare(b.client.full_name));
 
   const fourRMetrics = useMemo(() => {
@@ -500,6 +503,7 @@ export default function NutritionPage() {
                   <li key={row.client.id} className="py-4 md:grid md:grid-cols-[1.3fr_2fr] md:gap-4">
                     <div>
                       <h2 className="text-base font-semibold">{row.client.full_name}</h2>
+                      <ClientEmail id={row.client.id} />
                       {data.permissions.canManageAssignments && !row.coachId ? (
                         <label className="mt-1 block text-sm text-amber-200">{row.oldCoach ? t("nut.oldCoach", { name: row.oldCoach }) : t("nut.noCoach")}
                           <select value="" disabled={saving} onChange={(e) => e.target.value && void patchClient(row.client.id, { nutritionCoachId: e.target.value })} className="mt-1 min-h-11 w-full rounded-xl border border-white/15 bg-black px-3 text-base text-white">
@@ -545,7 +549,7 @@ export default function NutritionPage() {
 
       {selected ? <div className="fixed inset-0 z-50 flex justify-end bg-black/70" onMouseDown={() => setSelectedClientId(null)}>
         <aside className="h-full w-full max-w-3xl overflow-y-auto border-l border-yellow-400/20 bg-[#0b0b0b] p-5 shadow-2xl" onMouseDown={(e) => e.stopPropagation()}>
-          <div className="mb-5 flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-yellow-400">Nutrition Client</p><h2 className="mt-1 text-3xl font-black">{selected.full_name}</h2><p className="text-sm text-zinc-500">{selected.client_code || "No client code"} · Report {formatMonthLabel(reportMonth)}</p></div><button onClick={() => setSelectedClientId(null)} className="rounded-xl border border-white/10 px-3 py-2 text-sm text-zinc-400">Close</button></div>
+          <div className="mb-5 flex items-start justify-between gap-4"><div><p className="text-xs font-bold uppercase tracking-widest text-yellow-400">Nutrition Client</p><h2 className="mt-1 text-3xl font-black">{selected.full_name}</h2><ClientEmail id={selected.id} /><p className="text-sm text-zinc-500">{selected.client_code || "No client code"} · Report {formatMonthLabel(reportMonth)}</p></div><button onClick={() => setSelectedClientId(null)} className="rounded-xl border border-white/10 px-3 py-2 text-sm text-zinc-400">Close</button></div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="text-xs text-zinc-400">Follow Requirement<select disabled={!data?.permissions.canEditRequirement || saving} value={selectedStatus?.follow_requirement || "unreviewed"} onChange={(e) => void patchClient(selected.id, { followRequirement: e.target.value })} className="mt-1 w-full rounded-xl border border-white/10 bg-black px-3 py-2.5 text-sm text-white disabled:opacity-50">{Object.entries(FOLLOW_REQUIREMENT_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>

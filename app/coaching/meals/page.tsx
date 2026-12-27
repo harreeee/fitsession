@@ -1,5 +1,7 @@
 "use client";
 
+import ClientEmail from "@/components/ClientEmail";
+import { useClientEmails, withEmail } from "@/lib/clientCards";
 import { Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -39,6 +41,7 @@ function MealReview() {
   const dayFilter = clientFilter && dayParam && /^\d{4}-\d{2}-\d{2}$/.test(dayParam) && !Number.isNaN(Date.parse(dayParam)) ? dayParam : null;
   const [filter, setFilter] = useState<(typeof FILTERS)[number]>("pending");
   const [rows, setRows] = useState<Row[]>([]);
+  const emailOf = useClientEmails(rows.map((row) => row.client_id));
   const [photos, setPhotos] = useState<Map<string, string>>(new Map());
   const [feedback, setFeedback] = useState<Record<string, string>>({});
   const [mine, setMine] = useState<string[]>([]);
@@ -112,7 +115,7 @@ function MealReview() {
         <Link href="/coaching/foods" className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-yellow-300">{t("food.title")} →</Link>
         {clientFilter && rows[0]?.clients ? (
           <p className="mt-2 text-sm text-yellow-200">
-            {rows[0].clients.full_name} · <Link href="/coaching/meals" className="underline">{t("meal.allClients")}</Link>
+            {withEmail(rows[0].clients.full_name, emailOf(rows[0].client_id))} · <Link href="/coaching/meals" className="underline">{t("meal.allClients")}</Link>
           </p>
         ) : null}
 
@@ -136,7 +139,7 @@ function MealReview() {
           {rows.map((meal) => (
             <div key={meal.id}>
               <p className="mb-1 text-sm font-bold text-zinc-200">
-                <Link href={`/coaching/clients/${meal.client_id}`} className="hover:text-yellow-300">{meal.clients?.full_name || "—"}</Link>
+                <Link href={`/coaching/clients/${meal.client_id}`} className="hover:text-yellow-300">{meal.clients?.full_name || "—"}<ClientEmail id={meal.client_id} /></Link>
                 <span className="font-normal text-zinc-500"> · {date(meal.eaten_at)}</span>
               </p>
               <MealCard

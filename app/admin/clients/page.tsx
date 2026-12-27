@@ -1,4 +1,7 @@
 "use client";
+import ClientAvatar from "@/components/ClientAvatar";
+import { plainText } from "@/lib/clientCards";
+import type { ClientMode } from "@/lib/sessionMode";
 import FXABrandLogo from "@/components/FXABrandLogo";
 import { businessDate, currentPackage as selectCurrentPackage, toCalendarDate } from "@/lib/businessTime";
 
@@ -15,7 +18,6 @@ import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import {
   canAddClients,
   canDeleteClients,
-  getRoleDisplayName,
   isAdminOrManager,
   normalizeRole,
   type AppRole,
@@ -25,6 +27,8 @@ type ClientRow = {
   id: string;
   client_code: string | null;
   full_name: string;
+  email: string | null;
+  session_mode: ClientMode | null;
   status: string | null;
   client_source: string | null;
   client_source_other: string | null;
@@ -74,6 +78,11 @@ type ClientTableRow = {
   purchaseDate: string | null;
   expireDate: string | null;
   name: string;
+  email: string;
+  mode: ClientMode | null;
+  hasPt: boolean;
+  hasNc: boolean;
+  debtId: string;
   assignedTrainer: string;
   assignedNutritionCoach: string;
   totalSessions: number;
@@ -114,13 +123,6 @@ type SortKey =
 
 type SortDirection = "asc" | "desc";
 
-type Column = {
-  key: SortKey;
-  label: string;
-  width: string;
-  align?: "left" | "right" | "center";
-};
-
 const CLIENT_SOURCE_LABELS: Record<string, string> = {
   coach: "Coach",
   google: "Google",
@@ -137,52 +139,31 @@ const PURCHASE_TYPE_LABELS: Record<string, string> = {
   renewal: "Renew",
 };
 
-const columns: Column[] = [
-  { key: "clientCode", label: "Mã khách hàng", width: "w-[115px]" },
-  { key: "purchaseDate", label: "Ngày mua", width: "w-[115px]" },
-  { key: "expireDate", label: "Ngày hết hạn", width: "w-[125px]" },
-  { key: "name", label: "Tên khách hàng", width: "w-[210px]" },
-  { key: "assignedTrainer", label: "PT", width: "w-[170px]" },
-  { key: "assignedNutritionCoach", label: "NC", width: "w-[170px]" },
-  // Labels come from the language files.
-  { key: "program", label: "prog.col", width: "w-[260px]" },
-  { key: "nextWorkout", label: "prog.colNext", width: "w-[230px]" },
-  { key: "lastWorkout", label: "prog.colLast", width: "w-[150px]" },
-  {
-    key: "totalSessions",
-    label: "Số buổi",
-    width: "w-[95px]",
-    align: "right",
-  },
-  {
-    key: "remainingSessions",
-    label: "Buổi còn lại",
-    width: "w-[115px]",
-    align: "right",
-  },
-  { key: "status", label: "Trạng thái", width: "w-[120px]" },
-  { key: "packageType", label: "Loại gói", width: "w-[260px]" },
-  {
-    key: "packageValue",
-    label: "Giá trị HĐ",
-    width: "w-[120px]",
-    align: "right",
-  },
-  {
-    key: "amountPaid",
-    label: "Đã thanh toán",
-    width: "w-[125px]",
-    align: "right",
-  },
-  {
-    key: "balanceDue",
-    label: "Công nợ còn lại",
-    width: "w-[135px]",
-    align: "right",
-  },
-  { key: "purchaseType", label: "Gói tập", width: "w-[120px]" },
-  { key: "source", label: "Nguồn khách", width: "w-[180px]" },
+const SORTS: [SortKey, MessageKey][] = [
+  ["clientCode", "dir.code"],
+  ["name", "dir.client"],
+  ["remainingSessions", "dir.remaining"],
+  ["expireDate", "dir.expires"],
+  ["balanceDue", "dir.debtCol"],
+  ["purchaseDate", "dir.bought"],
+  ["assignedTrainer", "dir.team"],
+  ["lastWorkout", "prog.colLast"],
+  ["packageValue", "dir.value"],
+  ["source", "dir.source"],
 ];
+
+/** The questions this page is opened for, one tap each. */
+const QUICK = ["all", "debt", "low", "expired", "noPt"] as const;
+type Quick = (typeof QUICK)[number];
+const LOW = 10;
+const isExpired = (row: ClientTableRow) => Boolean(row.expireDate && row.expireDate.slice(0, 10) < businessDate());
+const matchesQuick = (row: ClientTableRow, quick: Quick) =>
+  quick === "all" ||
+  (quick === "debt" && (row.balanceDue || 0) > 0) ||
+  (quick === "low" && row.remainingSessions <= LOW) ||
+  (quick === "expired" && isExpired(row)) ||
+  (quick === "noPt" && !row.hasPt);
+
 const OVERVIEW_FILTERS: OverviewFilter[] = ["all", "active", "standalone", "none", "unlogged", "paused"];
 
 function toNumber(value: number | string | null | undefined) {
@@ -271,53 +252,8 @@ function getStatusLabel(status: string | null, remainingSessions: number) {
   return remainingSessions > 0 ? "active" : "inactive";
 }
 
-function getStatusClass(status: string) {
-  const cleanStatus = status.toLowerCase();
-
-  if (
-    cleanStatus === "active" ||
-    cleanStatus === "đang tập" ||
-    cleanStatus === "dang tap"
-  ) {
-    return "border-green-400/40 bg-green-400/10 text-green-300";
-  }
-
-  if (
-    cleanStatus === "inactive" ||
-    cleanStatus === "hết hạn" ||
-    cleanStatus === "het han" ||
-    cleanStatus === "expired"
-  ) {
-    return "border-red-400/40 bg-red-400/10 text-red-300";
-  }
-
-  return "border-gray-400/40 bg-gray-400/10 text-gray-300";
-}
-
-function getRemainingTextClass(value: number) {
-  if (value <= 0) return "text-red-300";
-  if (value <= 10) return "text-orange-300";
-  return "text-yellow-300";
-}
-
-function getDebtTextClass(value: number | null) {
-  if (!value || value <= 0) return "text-gray-300";
-  return "text-red-300";
-}
-
 function getSortValue(row: ClientTableRow, key: SortKey) {
   return row[key];
-}
-
-function renderCell(row: ClientTableRow, key: SortKey) {
-  if (key === "purchaseDate") return formatDate(row.purchaseDate);
-  if (key === "expireDate") return formatDate(row.expireDate);
-  if (key === "lastWorkout") return formatDate(row.lastWorkout);
-  if (key === "packageValue") return formatMoney(row.packageValue);
-  if (key === "amountPaid") return formatMoney(row.amountPaid);
-  if (key === "balanceDue") return formatMoney(row.balanceDue);
-
-  return String(row[key] ?? "-");
 }
 
 function calculateTotalSessions(
@@ -369,28 +305,6 @@ function calculatePackageValue(
   );
 }
 
-function calculateAmountPaid(latestPurchase: PurchaseRow | null) {
-  return toNumber(latestPurchase?.amount_paid);
-}
-
-function calculateBalanceDue(
-  latestPurchase: PurchaseRow | null,
-  packageValue: number | null,
-  amountPaid: number | null
-) {
-  const savedDebt = toNumber(latestPurchase?.balance_due);
-
-  if (savedDebt !== null) {
-    return savedDebt;
-  }
-
-  if (packageValue !== null && amountPaid !== null) {
-    return Math.max(packageValue - amountPaid, 0);
-  }
-
-  return null;
-}
-
 export default function AdminClientsPage() {
   const router = useRouter();
 
@@ -399,12 +313,13 @@ export default function AdminClientsPage() {
   const [purchases, setPurchases] = useState<PurchaseRow[]>([]);
   const [staffProfiles, setStaffProfiles] = useState<StaffProfileRow[]>([]);
 
-  const { t, lang } = useI18n();
-  const columnLabel = (label: string) => (label.startsWith("prog.") ? t(label as MessageKey) : label);
+  const { t, lang, date } = useI18n();
+  const showDate = (value: string | null) => (value ? date(value, { day: "numeric", month: "short", year: "numeric" }) : "-");
+  const [quick, setQuick] = useState<Quick>("all");
+  const [openRow, setOpenRow] = useState("");
   // null until loaded; the program columns and filter stay hidden before migration 20261230100000.
   const [overview, setOverview] = useState<Map<string, TrainingOverview> | null>(null);
   const [overviewFilter, setOverviewFilter] = useState<OverviewFilter>("all");
-  const shownColumns = overview ? columns : columns.filter((column) => !column.label.startsWith("prog."));
 
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState<SortKey>("clientCode");
@@ -416,7 +331,6 @@ export default function AdminClientsPage() {
   const [checkingMessage, setCheckingMessage] = useState("Checking access...");
   const [deletingClientId, setDeletingClientId] = useState<string | null>(null);
 
-  const roleLabel = getRoleDisplayName(userRole);
   const showDeleteButton = canDeleteClients(userRole);
   const showAddClientButton = canAddClients(userRole);
 
@@ -428,7 +342,7 @@ export default function AdminClientsPage() {
         supabase
           .from("clients")
           .select(
-            "id, client_code, full_name, status, client_source, client_source_other, assigned_trainer_id, assigned_nutrition_coach_id, created_at"
+            "id, client_code, full_name, email, session_mode, status, client_source, client_source_other, assigned_trainer_id, assigned_nutrition_coach_id, created_at"
           )
           .or("status.is.null,status.neq.inactive")
           .order("client_code", { ascending: true }),
@@ -586,16 +500,6 @@ export default function AdminClientsPage() {
     alert("Client deleted.");
   }
 
-  function handleSort(nextKey: SortKey) {
-    if (sortKey === nextKey) {
-      setSortDirection((current) => (current === "asc" ? "desc" : "asc"));
-      return;
-    }
-
-    setSortKey(nextKey);
-    setSortDirection("asc");
-  }
-
   const staffNameMap = useMemo(() => {
     const map = new Map<string, string>();
 
@@ -663,6 +567,11 @@ export default function AdminClientsPage() {
           latestPurchase?.created_at || latestPackage?.created_at || null,
         expireDate: latestPackage?.expires_at || null,
         name: client.full_name || "-",
+        email: client.email || "",
+        mode: client.session_mode,
+        hasPt: Boolean(client.assigned_trainer_id),
+        hasNc: Boolean(client.assigned_nutrition_coach_id),
+        debtId: purchaseWithDebt?.id || "",
         assignedTrainer: client.assigned_trainer_id
           ? staffNameMap.get(client.assigned_trainer_id) || "Unknown PT"
           : "Not assigned",
@@ -697,17 +606,19 @@ export default function AdminClientsPage() {
   }, [clients, packages, purchases, staffNameMap, overview, t, lang]);
 
   const filteredAndSortedRows = useMemo(() => {
-    const searchText = search.trim().toLowerCase();
+    const searchText = plainText(search.trim());
 
     const filteredRows = tableRows.filter((row) => {
       if (!matchesOverview(overview?.get(row.id), overviewFilter)) return false;
+      if (!matchesQuick(row, quick)) return false;
       if (!searchText) return true;
 
-      return [
+      const text = [
         row.clientCode,
         formatDate(row.purchaseDate),
         formatDate(row.expireDate),
         row.name,
+        row.email,
         row.assignedTrainer,
         row.assignedNutritionCoach,
         String(row.totalSessions),
@@ -722,10 +633,8 @@ export default function AdminClientsPage() {
         row.source,
         row.program,
         row.nextWorkout,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(searchText);
+      ].join(" ");
+      return plainText(text).includes(searchText);
     });
 
     return [...filteredRows].sort((a, b) => {
@@ -755,16 +664,7 @@ export default function AdminClientsPage() {
 
       return sortDirection === "asc" ? result : -result;
     });
-  }, [tableRows, search, sortKey, sortDirection, overview, overviewFilter]);
-
-  const activeClients = tableRows.filter(
-    (row) => row.status.toLowerCase() === "active"
-  ).length;
-
-  const totalSessions = tableRows.reduce(
-    (sum, row) => sum + row.totalSessions,
-    0
-  );
+  }, [tableRows, search, sortKey, sortDirection, overview, overviewFilter, quick]);
 
   const totalRemainingSessions = tableRows.reduce(
     (sum, row) => sum + row.remainingSessions,
@@ -822,384 +722,130 @@ export default function AdminClientsPage() {
     );
   }
 
+  const field = "min-h-12 w-full rounded-xl border border-white/20 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
+  const topLink = "flex min-h-11 items-center justify-center rounded-xl border border-white/20 px-4 text-sm font-semibold text-zinc-100 hover:border-yellow-400";
+  const grid = "lg:grid-cols-[minmax(0,2.2fr)_minmax(0,1.3fr)_minmax(0,1.9fr)_minmax(0,1.6fr)_minmax(0,1fr)_5.5rem]";
+
   return (
-    <main className="fxa-scrollbar min-h-screen overflow-y-auto bg-black p-3 text-white md:p-5">
-      <style jsx global>{`
-        html,
-        body {
-          scrollbar-width: thin;
-          scrollbar-color: #fcb426 #111111;
-        }
+    <main className="min-h-screen bg-[#0a0a0a] px-4 pb-28 pt-5 text-white md:px-8">
+      <div className="mx-auto max-w-[96rem]">
+        <header className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <FXABrandLogo className="mb-3 h-6" />
+            <h1 className="text-2xl font-bold md:text-3xl">{t("dir.title")}</h1>
+            <p className="mt-1 text-base text-zinc-300">{t("dir.summary", { sessions: totalRemainingSessions, debt: formatMoney(totalBalanceDue) })}</p>
+          </div>
+          <nav className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+            {showAddClientButton ? <Link href="/admin/clients/new" className="flex min-h-11 items-center justify-center rounded-xl bg-yellow-400 px-5 text-sm font-bold text-black hover:bg-yellow-300">{t("dir.add")}</Link> : null}
+            <Link href="/admin/clients/inactive" className={topLink}>{t("dir.inactive")}</Link>
+            <Link href="/trainer/clients" className={topLink}>{t("dir.staffView")}</Link>
+            <Link href="/admin" className={topLink}>{t("dir.back")}</Link>
+          </nav>
+        </header>
 
-        ::-webkit-scrollbar {
-          width: 12px;
-          height: 12px;
-        }
-
-        ::-webkit-scrollbar-track {
-          background: #111111;
-          border-radius: 999px;
-        }
-
-        ::-webkit-scrollbar-thumb {
-          background: linear-gradient(180deg, #fcb426, #b97a00);
-          border: 3px solid #111111;
-          border-radius: 999px;
-        }
-
-        ::-webkit-scrollbar-thumb:hover {
-          background: linear-gradient(180deg, #ffce73, #fcb426);
-        }
-
-        .fxa-scrollbar {
-          scrollbar-width: thin;
-          scrollbar-color: #fcb426 #111111;
-        }
-      `}</style>
-
-      <div className="min-h-screen rounded-3xl bg-[radial-gradient(circle_at_top_left,_rgba(250,180,20,0.16),_transparent_30%),linear-gradient(135deg,_#050505,_#101010_45%,_#050505)] p-4">
-        <div className="mx-auto max-w-[118rem]">
-          <header className="mb-4 rounded-3xl border border-yellow-500/25 bg-black/50 p-5 shadow-2xl">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-              <div>
-                <FXABrandLogo className="mb-4 h-7" />
-
-                <h1 className="text-3xl font-semibold md:text-5xl">
-                  Active Client Directory
-                </h1>
-
-                <p className="mt-2 text-sm font-normal text-gray-400">
-                  Shows active/current clients only. Inactive clients are moved to the separate Inactive Clients page.
-                </p>
-
-                <p className="mt-3 inline-flex rounded-full border border-yellow-400/25 bg-yellow-400/10 px-3 py-1 text-xs font-normal text-yellow-300">
-                  Signed in as {roleLabel}
-                </p>
-              </div>
-
-              <div className="flex flex-col gap-2 sm:flex-row">
-                {showAddClientButton && (
-                  <Link
-                    href="/admin/clients/new"
-                    className="rounded-xl bg-green-400 px-4 py-2 text-center text-xs font-semibold uppercase text-black transition hover:bg-green-300"
-                  >
-                    Add Client
-                  </Link>
-                )}
-
-                <Link
-                  href="/admin/clients/inactive"
-                  className="rounded-xl border border-red-400 px-4 py-2 text-center text-xs font-semibold uppercase text-red-300 transition hover:bg-red-400 hover:text-black"
-                >
-                  Inactive Clients
-                </Link>
-
-                <Link
-                  href="/admin"
-                  className="rounded-xl border border-yellow-400 px-4 py-2 text-center text-xs font-semibold uppercase text-yellow-400 transition hover:bg-yellow-400 hover:text-black"
-                >
-                  Back to Admin
-                </Link>
-
-                <Link
-                  href="/trainer/clients"
-                  className="rounded-xl bg-yellow-400 px-4 py-2 text-center text-xs font-semibold uppercase text-black transition hover:bg-yellow-300"
-                >
-                  Staff View
-                </Link>
-              </div>
-            </div>
-          </header>
-
-          <section className="mb-4 grid gap-3 md:grid-cols-5">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-              <p className="text-xs font-normal uppercase text-gray-400">
-                Active Clients
-              </p>
-              <p className="mt-1 text-3xl font-semibold text-yellow-400">
-                {tableRows.length}
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-              <p className="text-xs font-normal uppercase text-gray-400">
-                Active
-              </p>
-              <p className="mt-1 text-3xl font-semibold text-green-300">
-                {activeClients}
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-              <p className="text-xs font-normal uppercase text-gray-400">
-                Tổng số buổi
-              </p>
-              <p className="mt-1 text-3xl font-semibold text-cyan-300">
-                {totalSessions}
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-              <p className="text-xs font-normal uppercase text-gray-400">
-                Buổi còn lại
-              </p>
-              <p className="mt-1 text-3xl font-semibold text-yellow-300">
-                {totalRemainingSessions}
-              </p>
-            </div>
-
-            <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-              <p className="text-xs font-normal uppercase text-gray-400">
-                Công nợ còn lại
-              </p>
-              <p className="mt-1 text-3xl font-semibold text-red-300">
-                {formatMoney(totalBalanceDue)}
-              </p>
-            </div>
-          </section>
-
-          <section className="mb-4 rounded-2xl border border-white/10 bg-white/[0.06] p-4">
-            <div className="grid gap-3 lg:grid-cols-[1fr_260px]">
-              <div>
-                <label className="mb-1 block text-xs font-normal uppercase text-gray-400">
-                  Search
-                </label>
-
-                <input
-                  value={search}
-                  onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search mã khách hàng, tên khách, PT, NC, số buổi, công nợ, nguồn khách..."
-                  className="w-full rounded-xl border border-white/15 bg-black/70 px-4 py-3 text-sm font-normal text-white outline-none placeholder:text-gray-500 focus:border-yellow-400"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs font-normal uppercase text-gray-400">
-                  Sort
-                </label>
-
-                <div className="grid grid-cols-[1fr_74px] gap-2">
-                  <select
-                    value={sortKey}
-                    onChange={(event) =>
-                      setSortKey(event.target.value as SortKey)
-                    }
-                    className="w-full rounded-xl border border-white/15 bg-black/70 px-3 py-3 text-sm font-normal text-white outline-none focus:border-yellow-400"
-                  >
-                    {shownColumns.map((column) => (
-                      <option key={column.key} value={column.key}>
-                        {columnLabel(column.label)}
-                      </option>
-                    ))}
-                  </select>
-
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setSortDirection((current) =>
-                        current === "asc" ? "desc" : "asc"
-                      )
-                    }
-                    className="rounded-xl bg-yellow-400 px-3 py-3 text-xs font-semibold uppercase text-black transition hover:bg-yellow-300"
-                  >
-                    {sortDirection === "asc" ? "Asc" : "Desc"}
-                  </button>
-                </div>
-              </div>
-            </div>
+        <section className="mt-5 space-y-3">
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} aria-label={t("dir.search")} placeholder={t("dir.search")} className={`${field} placeholder:text-zinc-400`} />
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+            {QUICK.map((key) => (
+              <button key={key} type="button" aria-pressed={quick === key} onClick={() => setQuick(key)} className={`flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 text-sm font-semibold ${quick === key ? "border-yellow-400 bg-yellow-400 text-black" : "border-white/20 text-zinc-100"}`}>
+                {t(`dir.${key}` as MessageKey)}<span className="tabular-nums opacity-80">{tableRows.filter((row) => matchesQuick(row, key)).length}</span>
+              </button>
+            ))}
+          </div>
+          <div className="grid grid-cols-2 gap-3 lg:max-w-3xl">
+            <label className="text-sm text-zinc-300">{t("dir.sort")}
+              <span className="mt-1 flex gap-2">
+                <select value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)} className={field}>
+                  {SORTS.filter(([key]) => overview || key !== "lastWorkout").map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}
+                </select>
+                <button type="button" onClick={() => setSortDirection((current) => (current === "asc" ? "desc" : "asc"))} aria-label={t(sortDirection === "asc" ? "dir.asc" : "dir.desc")} title={t(sortDirection === "asc" ? "dir.asc" : "dir.desc")} className="min-h-12 w-12 shrink-0 rounded-xl border border-white/20 text-lg font-bold">{sortDirection === "asc" ? "↑" : "↓"}</button>
+              </span>
+            </label>
             {overview ? (
-              <div className="mt-3">
-                <label className="block text-sm text-gray-300 sm:max-w-sm">
-                  {t("prog.filter")}
-                  <select value={overviewFilter} onChange={(event) => setOverviewFilter(event.target.value as OverviewFilter)} className="mt-1 min-h-12 w-full rounded-xl border border-white/15 bg-black/70 px-3 text-base text-white outline-none focus:border-yellow-400">
-                    {OVERVIEW_FILTERS.map((filter) => <option key={filter} value={filter}>{t(`prog.filter.${filter}` as MessageKey)}</option>)}
-                  </select>
-                </label>
-                <p className="mt-1 text-sm text-gray-400">{t("prog.filterHint")}</p>
-              </div>
+              <label className="text-sm text-zinc-300">{t("prog.filter")}
+                <select value={overviewFilter} onChange={(event) => setOverviewFilter(event.target.value as OverviewFilter)} className={`${field} mt-1`}>
+                  {OVERVIEW_FILTERS.map((filter) => <option key={filter} value={filter}>{t(`prog.filter.${filter}` as MessageKey)}</option>)}
+                </select>
+              </label>
             ) : null}
-          </section>
+          </div>
+        </section>
 
-          {loading ? (
-            <section className="rounded-2xl border border-white/10 bg-white/[0.06] p-8 text-center">
-              <p className="text-sm font-normal text-yellow-400">
-                Loading clients...
-              </p>
-            </section>
-          ) : filteredAndSortedRows.length === 0 ? (
-            <section className="rounded-2xl border border-white/10 bg-white/[0.06] p-8 text-center">
-              <p className="text-sm font-normal text-yellow-400">
-                No clients found.
-              </p>
-            </section>
-          ) : (
-            <section className="overflow-hidden rounded-2xl border border-yellow-500/30 bg-black/65 shadow-2xl">
-              <div className="border-b border-yellow-500/30 bg-black px-4 py-3">
-                <p className="text-xs font-normal uppercase tracking-widest text-yellow-400">
-                  Showing {filteredAndSortedRows.length} of {tableRows.length}{" "}
-                  clients
-                </p>
-              </div>
-
-              <div className="fxa-scrollbar overflow-x-auto">
-                <table className={`w-full ${overview ? "min-w-[2820px]" : "min-w-[2180px]"} table-fixed border-collapse text-left text-xs`}>
-                  <thead>
-                    <tr className="bg-yellow-400 text-black">
-                      {shownColumns.map((column) => (
-                        <th
-                          key={column.key}
-                          className={`${column.width} border-r border-black/35 px-3 py-3 text-xs font-semibold uppercase last:border-r-0 ${
-                            column.align === "right"
-                              ? "text-right"
-                              : column.align === "center"
-                                ? "text-center"
-                                : "text-left"
-                          }`}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => handleSort(column.key)}
-                            className={`flex w-full items-center gap-1 whitespace-nowrap ${
-                              column.align === "right"
-                                ? "justify-end"
-                                : column.align === "center"
-                                  ? "justify-center"
-                                  : "justify-start"
-                            }`}
-                          >
-                            <span>{columnLabel(column.label)}</span>
-                            <span className="text-[10px]">
-                              {sortKey === column.key
-                                ? sortDirection === "asc"
-                                  ? "▲"
-                                  : "▼"
-                                : "↕"}
+        {loading ? (
+          <p className="mt-8 text-base text-zinc-300">{t("common.loading")}</p>
+        ) : (
+          <section aria-label={t("dir.title")} className="mt-6">
+            <p role="status" className="mb-2 text-sm text-zinc-300">{t("dir.showing", { shown: filteredAndSortedRows.length, total: tableRows.length })}</p>
+            {filteredAndSortedRows.length === 0 ? <p className="rounded-2xl border border-white/15 p-8 text-center text-base text-zinc-300">{t("dir.none")}</p> : (
+              <div className="lg:overflow-hidden lg:rounded-2xl lg:border lg:border-white/15 lg:bg-[#121212]">
+                <div aria-hidden="true" className={`hidden gap-5 border-b border-white/15 bg-[#1b1b1b] px-5 py-3 text-sm font-semibold text-zinc-300 lg:grid ${grid}`}>
+                  <span>{t("dir.client")}</span><span>{t("dir.team")}</span><span>{t("dir.package")}</span><span>{t("dir.training")}</span><span>{t("dir.debtCol")}</span><span />
+                </div>
+                <ul className="space-y-3 lg:space-y-0 lg:divide-y lg:divide-white/10">
+                  {filteredAndSortedRows.map((row) => {
+                    const more = openRow === row.id;
+                    const left = row.totalSessions > 0 ? Math.min(100, Math.max(0, (row.remainingSessions / row.totalSessions) * 100)) : 0;
+                    const low = row.remainingSessions <= LOW;
+                    const late = isExpired(row);
+                    const owes = (row.balanceDue || 0) > 0;
+                    return (
+                      <li key={row.id} className="rounded-2xl border border-white/15 bg-[#121212] p-4 lg:rounded-none lg:border-0 lg:bg-transparent lg:px-5 lg:py-3 lg:hover:bg-white/[0.04]">
+                        <div className={`grid gap-x-5 gap-y-3 lg:items-center ${grid}`}>
+                          <Link href={`/admin/clients/${row.id}`} className="flex min-w-0 items-center gap-3 hover:text-yellow-300">
+                            <ClientAvatar id={row.id} name={row.name} className="h-11 w-11 text-sm" />
+                            <span className="min-w-0">
+                              <span className="block truncate text-base font-bold">{row.name}</span>
+                              {row.email ? <span className="block truncate text-sm text-zinc-300">{row.email}</span> : null}
+                              <span className="block text-sm text-zinc-400">{row.clientCode}</span>
                             </span>
-                          </button>
-                        </th>
-                      ))}
-
-                      <th className="w-[150px] px-3 py-3 text-right text-xs font-semibold uppercase">
-                        Action
-                      </th>
-                    </tr>
-                  </thead>
-
-                  <tbody>
-                    {filteredAndSortedRows.map((row, index) => (
-                      <tr
-                        key={row.id}
-                        className={`border-b border-white/10 ${
-                          index % 2 === 0 ? "bg-[#101010]" : "bg-[#171717]"
-                        } hover:bg-yellow-400/10`}
-                      >
-                        {shownColumns.map((column) => {
-                          const value = renderCell(row, column.key);
-
-                          let extraClass = "text-gray-200";
-
-                          if (column.key === "clientCode") {
-                            extraClass = "text-yellow-300";
-                          }
-
-                          if (column.key === "name") {
-                            extraClass = "text-white";
-                          }
-
-                          if (column.key === "assignedTrainer") {
-                            extraClass =
-                              row.assignedTrainer === "Not assigned"
-                                ? "text-gray-500"
-                                : "text-purple-300";
-                          }
-
-                          if (column.key === "assignedNutritionCoach") {
-                            extraClass =
-                              row.assignedNutritionCoach === "Not assigned"
-                                ? "text-gray-500"
-                                : "text-green-300";
-                          }
-
-                          if (column.key === "totalSessions") {
-                            extraClass = "text-cyan-300";
-                          }
-
-                          if (column.key === "usedSessions") {
-                            extraClass = "text-blue-300";
-                          }
-
-                          if (column.key === "remainingSessions") {
-                            extraClass = getRemainingTextClass(
-                              row.remainingSessions
-                            );
-                          }
-
-                          if (
-                            column.key === "packageValue" ||
-                            column.key === "amountPaid"
-                          ) {
-                            extraClass = "text-green-300";
-                          }
-
-                          if (column.key === "balanceDue") {
-                            extraClass = getDebtTextClass(row.balanceDue);
-                          }
-
-                          return (
-                            <td
-                              key={column.key}
-                              className={`${column.width} border-r border-white/15 px-3 py-3 text-xs font-normal last:border-r-0 ${
-                                column.align === "right"
-                                  ? "text-right"
-                                  : column.align === "center"
-                                    ? "text-center"
-                                    : "text-left"
-                              } ${extraClass}`}
-                            >
-                              {column.key === "status" ? (
-                                <span
-                                  className={`inline-block rounded-md border px-2 py-1 text-xs font-normal uppercase ${getStatusClass(
-                                    row.status
-                                  )}`}
-                                >
-                                  {row.status}
-                                </span>
-                              ) : (
-                                <span className="block truncate">{value}</span>
-                              )}
-                            </td>
-                          );
-                        })}
-
-                        <td className="px-3 py-3 text-right">
-                          <div className="flex justify-end gap-2">
-                            <Link
-                              href={`/admin/clients/${row.id}`}
-                              className="rounded-md bg-yellow-400 px-3 py-1.5 text-xs font-semibold uppercase text-black transition hover:bg-yellow-300"
-                            >
-                              View
-                            </Link>
-
-                            {showDeleteButton && (
-                              <button
-                                type="button"
-                                onClick={() => deleteClient(row.id, row.name)}
-                                disabled={deletingClientId === row.id}
-                                className="rounded-md border border-red-400 px-3 py-1.5 text-xs font-semibold uppercase text-red-300 transition hover:bg-red-400 hover:text-black disabled:cursor-not-allowed disabled:opacity-60"
-                              >
-                                {deletingClientId === row.id ? "..." : "Delete"}
-                              </button>
-                            )}
+                          </Link>
+                          <div className="flex flex-wrap gap-x-4 text-sm lg:block">
+                            <p className={`truncate ${row.hasPt ? "text-zinc-100" : "text-amber-300"}`}>{row.hasPt ? `PT ${row.assignedTrainer}` : t("dir.none.pt")}</p>
+                            <p className={`truncate ${row.hasNc ? "text-zinc-100" : "text-zinc-400"}`}>{row.hasNc ? `NC ${row.assignedNutritionCoach}` : t("dir.none.nc")}</p>
                           </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+                          <div className="min-w-0 text-sm">
+                            <p className={`text-base font-semibold tabular-nums ${row.remainingSessions <= 0 ? "text-rose-300" : low ? "text-amber-300" : "text-white"}`}>{t("dir.left", { left: row.remainingSessions, total: row.totalSessions })}</p>
+                            <div className="my-1.5 h-1.5 max-w-56 overflow-hidden rounded-full bg-white/15"><div className={`h-full ${low ? "bg-amber-400" : "bg-emerald-400"}`} style={{ width: `${left}%` }} /></div>
+                            {row.expireDate ? <p className={late ? "font-semibold text-rose-300" : "text-zinc-300"}>{t(late ? "dir.expiredOn" : "dir.until", { date: showDate(row.expireDate) })}</p> : null}
+                          </div>
+                          {overview ? (
+                            <div className="min-w-0 text-sm">
+                              <p className={`truncate ${row.program === "-" ? "text-zinc-400" : "text-zinc-100"}`} title={row.program === "-" ? undefined : row.program}>{row.program === "-" ? t("dir.noProgram") : row.program}</p>
+                              {row.nextWorkout !== "-" ? <p className="truncate text-zinc-300" title={row.nextWorkout}>{t("dir.next", { name: row.nextWorkout })}</p> : null}
+                              {row.lastWorkout ? <p className="truncate text-zinc-400">{t("dir.last", { date: showDate(row.lastWorkout) })}</p> : null}
+                            </div>
+                          ) : <span className="hidden lg:block" />}
+                          <p className={owes ? "text-base font-bold tabular-nums text-rose-300" : "text-sm text-zinc-400"}>{owes ? <>{formatMoney(row.balanceDue)}<span className="ml-2 text-sm font-normal lg:hidden">{t("dir.debtCol")}</span></> : t("dir.noDebt")}</p>
+                          <button type="button" aria-expanded={more} onClick={() => setOpenRow(more ? "" : row.id)} className="min-h-11 text-left text-sm font-semibold text-yellow-300 lg:text-right">{t(more ? "dir.less" : "dir.more")}</button>
+                        </div>
+                        {more ? (
+                          <div className="mt-3 border-t border-white/10 pt-3">
+                            <dl className="grid grid-cols-2 gap-x-5 gap-y-3 text-sm sm:grid-cols-3 lg:grid-cols-6">
+                              {([
+                                ["dir.package", row.packageType],
+                                ["dir.kind", row.purchaseType],
+                                ["dir.bought", showDate(row.purchaseDate)],
+                                ["dir.value", formatMoney(row.packageValue)],
+                                ["dir.paid", formatMoney(row.amountPaid)],
+                                ["dir.source", row.source],
+                                ["dir.mode", row.mode ? t(`mode.${row.mode}`) : "-"],
+                                ["dir.status", row.status],
+                              ] as [MessageKey, string][]).map(([label, value]) => <div key={label} className="min-w-0"><dt className="text-zinc-400">{t(label)}</dt><dd className="mt-0.5 break-words text-zinc-100">{value}</dd></div>)}
+                            </dl>
+                            <div className="mt-3 flex flex-wrap gap-x-6">
+                              {owes ? <Link href={`/admin/revenue?tab=payables&debt=${row.debtId}`} className="flex min-h-11 items-center text-sm font-semibold text-yellow-300">{t("dir.collect")}</Link> : null}
+                              {showDeleteButton ? <button type="button" onClick={() => deleteClient(row.id, row.name)} disabled={deletingClientId === row.id} className="min-h-11 text-sm font-semibold text-rose-300 disabled:opacity-60">{deletingClientId === row.id ? "…" : t("dir.delete")}</button> : null}
+                            </div>
+                          </div>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
               </div>
-            </section>
-          )}
-        </div>
+            )}
+          </section>
+        )}
       </div>
     </main>
   );

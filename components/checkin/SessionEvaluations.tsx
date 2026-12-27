@@ -1,5 +1,6 @@
 "use client";
 
+import ClientEmail from "@/components/ClientEmail";
 import { useCallback, useEffect, useState } from "react";
 import { REASONS, type MissingEvaluation, type Reason } from "@/lib/checkin";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -36,6 +37,7 @@ export default function SessionEvaluations({ refresh = 0 }: { refresh?: number }
             <button type="button" aria-expanded={openId === row.id} onClick={() => setOpenId(openId === row.id ? null : row.id)} className="flex min-h-12 w-full items-center justify-between gap-3 text-left">
               <span className="min-w-0">
                 <span className="block truncate font-semibold text-white">{row.client_name}</span>
+                <ClientEmail id={row.client_id} />
                 <span className="block truncate text-sm text-zinc-400">{date(row.recorded_at, { weekday: "short", day: "numeric", month: "short" })}{row.session_topic ? ` · ${row.session_topic}` : ""}</span>
               </span>
               <span className="shrink-0 text-sm font-bold text-yellow-300">{t(openId === row.id ? "eval.later" : "eval.rate")}</span>

@@ -47,6 +47,7 @@ type ClientRelation = {
   id: string;
   full_name: string | null;
   client_code: string | null;
+  email: string | null;
 };
 
 type ClientPurchase = {
@@ -158,7 +159,7 @@ export default function AdminRevenueEditPage() {
           .limit(200),
         supabase
           .from("client_purchases")
-          .select("id, plan_name, price, amount_paid, balance_due, clients(id, full_name, client_code)")
+          .select("id, plan_name, price, amount_paid, balance_due, clients(id, full_name, client_code, email)")
           .order("created_at", { ascending: false })
           .limit(300),
         supabase
@@ -572,7 +573,7 @@ export default function AdminRevenueEditPage() {
                     const client = getClient(row.clients);
                     return (
                       <tr key={row.id} className="border-b border-white/10">
-                        <td className="px-3 py-3">{client?.full_name || "Unknown"}<p className="text-xs text-zinc-500">{client?.client_code || "-"}</p></td>
+                        <td className="px-3 py-3">{client?.full_name || "Unknown"}<p className="text-xs text-zinc-400">{[client?.client_code, client?.email].filter(Boolean).join(" · ") || "-"}</p></td>
                         <td className="px-3 py-3">{row.plan_name || "Purchase"}</td>
                         <td className="px-3 py-3 text-right">{money(row.price)}</td>
                         <td className="px-3 py-3 text-right text-emerald-300">{money(row.amount_paid)}</td>

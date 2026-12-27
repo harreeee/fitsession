@@ -15,6 +15,7 @@ type ClientRow = {
   id: string;
   client_code: string | null;
   full_name: string;
+  email: string | null;
   status: string | null;
   created_at: string | null;
 };
@@ -43,9 +44,11 @@ type PurchaseRow = {
 };
 
 type ClientDebtSummary = {
+  purchaseId: string;
   clientId: string;
   clientCode: string;
   clientName: string;
+  clientEmail: string | null;
   planName: string;
   balanceDue: number;
   debtDeadline: string | null;
@@ -56,6 +59,7 @@ type LowSessionSummary = {
   clientId: string;
   clientCode: string;
   clientName: string;
+  clientEmail: string | null;
   remainingSessions: number;
 };
 
@@ -127,7 +131,7 @@ export default function AdminDashboardPage() {
   async function fetchDashboardData() {
     setLoading(true);
     const [clientResult, packageResult, purchaseResult] = await Promise.all([
-      supabase.from("clients").select("id, client_code, full_name, status, created_at").order("created_at", { ascending: false }),
+      supabase.from("clients").select("id, client_code, full_name, email, status, created_at").order("created_at", { ascending: false }),
       supabase.from("session_packages").select("id, client_id, total_sessions, used_sessions, remaining_sessions, status, created_at").order("created_at", { ascending: false }),
       supabase.from("client_purchases").select("id, client_id, plan_name, price, amount_paid, balance_due, debt_deadline, purchase_type, status, created_at").order("created_at", { ascending: false }),
     ]);
@@ -143,8 +147,10 @@ export default function AdminDashboardPage() {
   }
 
   const dash = useMemo(() => {
+    // Deactivated clients raise no debt or renewal here; their records are untouched.
+    const current = clients.filter((client) => String(client.status || "").toLowerCase() !== "inactive");
     const activeClients = clients.filter((client) => String(client.status || "").toLowerCase() === "active").length;
-    const totalSessionsLeft = clients.reduce((sum, client) => {
+    const totalSessionsLeft = current.reduce((sum, client) => {
       const latestPackage = getLatestByDate(packages.filter((packageRow) => packageRow.client_id === client.id));
       const total = toNumber(latestPackage?.total_sessions) ?? 0;
       const used = toNumber(latestPackage?.used_sessions) ?? 0;
@@ -152,30 +158,26 @@ export default function AdminDashboardPage() {
       return sum + (savedRemaining !== null ? savedRemaining : Math.max(total - used, 0));
     }, 0);
 
-    const debtRows: ClientDebtSummary[] = clients
-      .map((client) => {
-        const clientPurchases = purchases.filter((purchase) => purchase.client_id === client.id);
-        const purchase = clientPurchases.find((purchaseRow) => Number(purchaseRow.balance_due || 0) > 0) || getLatestByDate(clientPurchases);
-        if (!purchase) return null;
-        const price = toNumber(purchase.price);
-        const paid = toNumber(purchase.amount_paid);
-        const savedBalance = toNumber(purchase.balance_due);
-        const balanceDue = savedBalance !== null ? savedBalance : price !== null && paid !== null ? Math.max(price - paid, 0) : 0;
-        if (balanceDue <= 0) return null;
-        return {
-          clientId: client.id,
-          clientCode: client.client_code || "-",
-          clientName: client.full_name,
-          planName: purchase.plan_name || "-",
-          balanceDue,
-          debtDeadline: purchase.debt_deadline,
-          daysLeft: getDaysUntil(purchase.debt_deadline),
-        };
-      })
-      .filter((row): row is ClientDebtSummary => Boolean(row))
-      .sort((a, b) => (a.daysLeft ?? 9999) - (b.daysLeft ?? 9999));
+    // One row per unpaid purchase, the same rows the revenue page lists.
+    const byId = new Map(current.map((client) => [client.id, client]));
+    const debtRows: ClientDebtSummary[] = purchases.flatMap((purchase) => {
+      const client = byId.get(purchase.client_id);
+      const balanceDue = toNumber(purchase.balance_due) ?? 0;
+      if (!client || balanceDue <= 0) return [];
+      return [{
+        purchaseId: purchase.id,
+        clientId: client.id,
+        clientCode: client.client_code || "-",
+        clientName: client.full_name,
+        clientEmail: client.email,
+        planName: purchase.plan_name || "-",
+        balanceDue,
+        debtDeadline: purchase.debt_deadline,
+        daysLeft: getDaysUntil(purchase.debt_deadline),
+      }];
+    }).sort((a, b) => (a.daysLeft ?? 9999) - (b.daysLeft ?? 9999));
 
-    const lowSessionRows: LowSessionSummary[] = clients
+    const lowSessionRows: LowSessionSummary[] = current
       .map((client) => {
         const latestPackage = getLatestByDate(packages.filter((packageRow) => packageRow.client_id === client.id));
         if (!latestPackage) return null;
@@ -188,6 +190,7 @@ export default function AdminDashboardPage() {
           clientId: client.id,
           clientCode: client.client_code || "-",
           clientName: client.full_name,
+          clientEmail: client.email,
           remainingSessions: remaining,
         };
       })
@@ -358,7 +361,7 @@ export default function AdminDashboardPage() {
                     <h2 className="text-lg font-bold text-white">{t("admin.collect")}</h2>
                     <p className="text-xs text-zinc-500">{t("admin.collectSub")}</p>
                   </div>
-                  <Link href="/admin/revenue" className="shrink-0 text-xs font-semibold text-yellow-300">{t("common.seeAll")} →</Link>
+                  <Link href="/admin/revenue?tab=payables" className="shrink-0 text-xs font-semibold text-yellow-300">{t("common.seeAll")} →</Link>
                 </div>
                 <div className="p-4">
                   {dash.debtRows.length === 0 ? (
@@ -369,9 +372,10 @@ export default function AdminDashboardPage() {
                         const urgency = getDebtUrgency(row.daysLeft);
                         const badge = getDebtBadge(row.daysLeft);
                         return (
-                          <li key={`${row.clientId}-${row.planName}`} className={`flex items-center justify-between gap-3 rounded-2xl border bg-black/25 p-3 ${urgency === "overdue" || urgency === "critical" ? "border-rose-500/25" : urgency === "warning" ? "border-amber-500/20" : "border-white/[0.06]"}`}>
+                          <li key={row.purchaseId} className={`flex items-center justify-between gap-3 rounded-2xl border bg-black/25 p-3 ${urgency === "overdue" || urgency === "critical" ? "border-rose-500/25" : urgency === "warning" ? "border-amber-500/20" : "border-white/[0.06]"}`}>
                             <div className="min-w-0">
                               <p className="truncate font-semibold text-white">{row.clientName}</p>
+                              {row.clientEmail ? <p className="truncate text-sm text-zinc-400">{row.clientEmail}</p> : null}
                               <p className="text-xs text-zinc-500">
                                 <span className="font-mono">{row.clientCode}</span> · {row.planName}
                               </p>
@@ -382,7 +386,7 @@ export default function AdminDashboardPage() {
                             </div>
                             <div className="shrink-0 text-right">
                               <p className="text-lg font-bold text-rose-300">{money(row.balanceDue)}</p>
-                              <Link href={`/admin/clients/${row.clientId}`} className="mt-1 inline-block rounded-xl bg-yellow-400 px-3 py-1.5 text-xs font-bold text-black hover:bg-yellow-300">
+                              <Link href={`/admin/revenue?tab=payables&debt=${row.purchaseId}`} className="mt-1 inline-block rounded-xl bg-yellow-400 px-3 py-1.5 text-xs font-bold text-black hover:bg-yellow-300">
                                 {t("common.open")}
                               </Link>
                             </div>
@@ -414,6 +418,7 @@ export default function AdminDashboardPage() {
                             <Link href={`/admin/clients/${row.clientId}`} className="flex items-center justify-between gap-3 rounded-2xl border border-white/[0.06] bg-black/25 p-3 hover:bg-black/40">
                               <div className="min-w-0">
                                 <p className="truncate font-semibold text-white">{row.clientName}</p>
+                                {row.clientEmail ? <p className="truncate text-sm text-zinc-400">{row.clientEmail}</p> : null}
                                 <p className="font-mono text-xs text-zinc-500">{row.clientCode}</p>
                               </div>
                               <p className={`shrink-0 text-sm font-bold tabular-nums ${tone}`}>{t("admin.left", { count: row.remainingSessions })}</p>
