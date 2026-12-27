@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/lib/supabaseClient";
 
-type Row = { week: string; staff_id: string | null; staff_name: string | null; sessions: number; clients: number; without_app: number; copied: number };
+type Row = { week: string; staff_id: string | null; staff_name: string | null; sessions: number; clients: number; without_app: number; copied: number; with_workout: number };
 
 /** Online sessions are recorded by the coach alone, so management sees the counts by coach and week. */
 export default function OnlineReport() {
@@ -26,7 +26,7 @@ export default function OnlineReport() {
           <ul className="mt-1 divide-y divide-white/10">
             {rows.filter((row) => row.week === week).map((row) => (
               <li key={row.staff_id || "none"} className="flex items-center justify-between gap-4 py-3">
-                <span className="min-w-0"><span className="block truncate text-base font-semibold">{row.staff_name || "—"}</span><span className="block text-sm text-zinc-300">{t("onlineReport.detail", { clients: row.clients, noApp: row.without_app, copied: row.copied })}</span></span>
+                <span className="min-w-0"><span className="block truncate text-base font-semibold">{row.staff_name || "—"}</span><span className="block text-sm text-zinc-300">{t("onlineReport.detail", { clients: row.clients, noApp: row.without_app, copied: row.copied, workout: row.with_workout })}</span></span>
                 <b className="text-2xl tabular-nums text-sky-300">{row.sessions}</b>
               </li>
             ))}

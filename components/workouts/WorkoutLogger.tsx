@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
 import { BlockHeader, RowNotes } from "@/components/workouts/WorkoutPlan";
+import { checkinError } from "@/lib/checkin";
+import { plannedReps, type OnlineResult } from "@/lib/onlineTeaching";
 import { SET_GRID, setBadge, setInput } from "@/components/workouts/setInputs";
 import { isTimed, prescription, toBlocks } from "@/lib/workoutPlan";
 import { describeSets, inLanguage, recordedName, sortItems, type ClientWorkout, type SavedSet, type SetLog } from "@/lib/workouts";
@@ -53,12 +55,15 @@ function mergeRows(workout: ClientWorkout, saved?: Record<string, DraftRow[]>) {
 export default function WorkoutLogger({
   workout,
   lastSets,
+  online,
   onSaved,
   onCancel,
 }: {
   workout: ClientWorkout;
   lastSets: Map<string, SetLog[]>;
-  onSaved: (sets: SavedSet[], sessionId: string | null) => void;
+  /** Set for a client who trains online: finishing also uses one online session. */
+  online?: { left: number };
+  onSaved: (sets: SavedSet[], sessionId: string | null, used: OnlineResult | null) => void;
   onCancel: () => void;
 }) {
   const { t, lang, time: formatClock } = useI18n();
@@ -82,6 +87,8 @@ export default function WorkoutLogger({
   const closed = useRef(false);
   // Lets a finished or failed save start the next one.
   const next = useRef<() => Promise<void>>(async () => {});
+  // A finish whose answer was lost may still have used the session.
+  const unsure = useRef(false);
 
   // Sends the newest numbers. One request at a time, so versions stay in order.
   const flush = useCallback((): Promise<void> => {
@@ -206,6 +213,15 @@ export default function WorkoutLogger({
     if (kg) store({ ...rows, [itemId]: rows[itemId].map((row) => (row.kg.trim() ? row : { ...row, kg })) }, notes);
   }
 
+  // Fills what is still empty with the prescribed reps and the last or planned weight; the coach corrects the rest.
+  function fillAsPlanned() {
+    store(Object.fromEntries(items.map((item) => [item.id, rows[item.id].map((row, index) => {
+      const last = lastSets.get(item.id);
+      const kg = last?.[index]?.weight_kg ?? last?.[0]?.weight_kg ?? item.target_kg;
+      return { kg: row.kg.trim() || (kg == null ? "" : String(kg)), reps: row.reps.trim() || plannedReps(item.reps, index, isTimed(item)) };
+    })])), notes);
+  }
+
   async function discard() {
     if (!window.confirm(t("draft.confirmDiscard"))) return;
     closed.current = true;
@@ -231,7 +247,7 @@ export default function WorkoutLogger({
     onCancel();
   }
 
-  async function save() {
+  async function save(deduct = false) {
     const sets = items.flatMap((item) =>
       rows[item.id]
         .map((row, index) => ({ item_id: item.id, set_no: index + 1, weight_kg: row.kg.trim() === "" ? null : Number(row.kg), reps: row.reps.trim() === "" ? null : Number(row.reps) }))
@@ -247,16 +263,22 @@ export default function WorkoutLogger({
     setSaving(true);
     setMessage("");
     await flush();
-    const { data, error } = await supabase.rpc("log_workout_session", {
+    const { data, error } = await supabase.rpc(deduct ? "finish_online_workout" : "log_workout_session", {
       p_client_workout_id: workout.id,
       p_sets: sets,
       p_notes: notes.trim() || null,
       p_request_id: requestId.current,
     });
+    let used = deduct && !error ? (data as OnlineResult) : null;
+    if (deduct && error && !error.code) unsure.current = true;
+    if (!deduct && !error && unsure.current) {
+      const { data: row } = await supabase.from("workout_sessions").select("session_history_id").eq("id", String(data)).maybeSingle();
+      if (row?.session_history_id) used = { workout_session_id: String(data), remaining: null, online_left: null, offline_left: null };
+    }
     setSaving(false);
     if (error) {
       // The draft stays; the same request id makes a second try safe.
-      setMessage(`${t("draft.notFinished")} ${error.message}`);
+      setMessage(`${t("draft.notFinished")} ${checkinError(error, t)}`);
       return;
     }
     closed.current = true;
@@ -268,7 +290,8 @@ export default function WorkoutLogger({
         const item = items.find((row) => row.id === set.item_id)!;
         return { exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, weight_kg: set.weight_kg, reps: isTimed(item) ? null : set.reps };
       }),
-      typeof data === "string" ? data : null,
+      used?.workout_session_id ?? (typeof data === "string" ? data : null),
+      used,
     );
   }
 
@@ -299,6 +322,8 @@ export default function WorkoutLogger({
           <button type="button" onClick={discard} className="min-h-11 shrink-0 font-bold text-rose-300">{t("draft.discard")}</button>
         </p>
       ) : null}
+
+      {online ? <button type="button" onClick={fillAsPlanned} className="mt-3 min-h-12 w-full rounded-2xl border border-yellow-400/50 text-sm font-bold text-yellow-200">{t("online.fill")}</button> : null}
 
       <ol className="mt-4 space-y-4">
         {toBlocks(items).flatMap(({ block, rows: inBlock }) => inBlock.map((item, n) => {
@@ -377,8 +402,14 @@ export default function WorkoutLogger({
         </p>
       ) : null}
 
-      <button type="button" onClick={save} disabled={saving || saveState === "conflict"} className="mt-4 min-h-12 w-full rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-50">
-        {saving ? t("workout.saving") : t("workout.finish")}
+      {online && online.left > 0 ? (
+        <button type="button" onClick={() => void save(true)} disabled={saving || saveState === "conflict"} className="mt-4 min-h-14 w-full rounded-2xl bg-yellow-400 px-3 text-base font-bold text-black disabled:opacity-50">
+          {saving ? t("workout.saving") : t("online.finish")}
+        </button>
+      ) : null}
+      {online ? <p className="mt-2 text-center text-sm text-zinc-300">{t(online.left > 0 ? "online.leftBefore" : "online.usedUp", { count: online.left })}</p> : null}
+      <button type="button" onClick={() => void save()} disabled={saving || saveState === "conflict"} className={`mt-3 min-h-12 w-full rounded-2xl text-sm font-bold disabled:opacity-50 ${online ? "border border-white/20 text-zinc-200" : "bg-yellow-400 text-black"}`}>
+        {saving ? t("workout.saving") : t(online ? "online.saveOnly" : "workout.finish")}
       </button>
     </section>
   );

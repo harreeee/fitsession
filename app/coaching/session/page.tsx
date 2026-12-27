@@ -17,6 +17,8 @@ import { addDays, businessDate, torontoInstant } from "@/lib/businessTime";
 import { assignWorkouts, loadTrainingOverview, newRequestId, programError, programResult } from "@/lib/programApi";
 import { inTrainingOrder, type ClientProgram } from "@/lib/programs";
 import { loadOpenDraftIds } from "@/lib/workoutDraft";
+import { checkinError } from "@/lib/checkin";
+import { onlineLeft, type OnlineClient, type OnlineResult } from "@/lib/onlineTeaching";
 import {
   byProgram,
   inLanguage,
@@ -38,6 +40,7 @@ const input = "min-h-12 w-full rounded-xl border border-white/10 bg-black px-3 t
 
 // Studio flow: client arrives -> PT picks the client and the workout ->
 // PT records the weights -> PT scans the client's QR on the scanner.
+// Online: the coach picks an online or mix client, takes any workout, and finishing uses one online session.
 export default function StartSessionPage() {
   const access = useCoachingAccess();
   const { t, lang, time: formatClock } = useI18n();
@@ -57,6 +60,8 @@ export default function StartSessionPage() {
   const [workout, setWorkout] = useState<ClientWorkout | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [online, setOnline] = useState<OnlineClient[]>([]);
+  const [used, setUsed] = useState<OnlineResult | null>(null);
   const [openDrafts, setOpenDrafts] = useState<Set<string>>(new Set());
 
   const chooseClient = useCallback(async (picked: ClientRow) => {
@@ -64,6 +69,8 @@ export default function StartSessionPage() {
     setWorkout(null);
     setError("");
     setResult("");
+    setUsed(null);
+    setTemplateId("");
     setBusy(true);
     const [workoutRes, sessionRes, drafts, overview] = await Promise.all([loadClientWorkouts(picked.id), loadWorkoutSessions(picked.id, 20), loadOpenDraftIds(), loadTrainingOverview([picked.id])]);
     setProgram(overview.data[0]?.program || null);
@@ -95,7 +102,9 @@ export default function StartSessionPage() {
         .order("starts_at"),
       supabase.from("workout_templates").select("*").eq("is_active", true).eq("status", "ready").order("title"),
       supabase.from("workout_programs").select("name, title, title_en"),
-    ]).then(([clientRes, bookingRes, templateRes, programRes]) => {
+      supabase.rpc("online_session_clients"),
+    ]).then(([clientRes, bookingRes, templateRes, programRes, onlineRes]) => {
+      setOnline((onlineRes.data || []) as OnlineClient[]);
       setProgramNames(programRes.data || []);
       if (templateRes.error && isMissingWorkoutSchema(templateRes.error)) setError(t("workout.migrationMissing"));
       setClients((clientRes.data || []) as ClientRow[]);
@@ -108,6 +117,21 @@ export default function StartSessionPage() {
     });
   }, [access.ready, access.userId, chooseClient, t]);
 
+
+  // A library workout for this online session only; the client's program stays as it is.
+  async function startOnline() {
+    if (!client || !templateId) return;
+    setBusy(true);
+    setError("");
+    const { data: id, error: rpcError } = await supabase.rpc("start_online_workout", { p_client_id: client.id, p_template_id: templateId });
+    const { data: rows } = rpcError ? { data: null } : await loadClientWorkouts(client.id);
+    setBusy(false);
+    const found = ((rows || []) as ClientWorkout[]).find((w) => w.id === id);
+    if (!found) return setError(rpcError ? checkinError(rpcError, t) : t("common.unavailable"));
+    setWorkouts(((rows || []) as ClientWorkout[]).filter((w) => w.status === "active"));
+    setWorkout(found);
+    setStep("log");
+  }
 
   async function assignAndStart() {
     if (!client || !templateId) return;
@@ -141,6 +165,10 @@ export default function StartSessionPage() {
   const todayClients = clients.filter((c) => bookedIds.has(c.id));
   const isManagement = access.role === "admin" || access.role === "manager";
   const mine = isManagement ? [] : clients.filter((c) => c.relation !== "other" && !bookedIds.has(c.id));
+  const onlineOf = new Map(online.map((row) => [row.id, row]));
+  const picked = client ? onlineOf.get(client.id) : undefined;
+  const listed = new Set([...mine, ...todayClients].map((c) => c.id));
+  const onlineOthers = online.flatMap((row) => clients.filter((c) => c.id === row.id && !listed.has(c.id)));
   const emailOf = useClientEmails(clients.map((c) => c.id));
   const matches = query ? clients.filter((c) => `${c.full_name} ${emailOf(c.id)}`.toLowerCase().includes(query)).slice(0, 30) : [];
 
@@ -148,18 +176,19 @@ export default function StartSessionPage() {
     { id: "client", label: t("session.step1") },
     { id: "workout", label: t("session.step2") },
     { id: "log", label: t("session.step3") },
-    { id: "done", label: t("session.step4") },
+    { id: "done", label: t(picked?.mode === "online" ? "online.step4" : "session.step4") },
   ];
   const stepIndex = steps.findIndex((s) => s.id === step);
 
   function clientButton(row: ClientRow) {
     const startsAt = bookedIds.get(row.id);
+    const remote = onlineOf.get(row.id);
     return (
       <li key={row.id}>
         <button type="button" onClick={() => chooseClient(row)} disabled={busy} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] px-4 text-left disabled:opacity-50">
           <ClientAvatar id={row.id} name={row.full_name} />
           <span className="min-w-0 flex-1 font-semibold text-white">{row.full_name}<ClientEmail id={row.id} /></span>
-          {row.relation === "substitute" ? <span className="text-xs font-semibold text-sky-300">{t("session.covering")}</span> : row.relation === "other" ? <span className="text-xs font-semibold text-zinc-400">{t("session.other")}</span> : null}
+          {remote ? <span className="shrink-0 text-right text-sm font-semibold text-sky-300">{remote.mode === "mix" ? "Mix" : "Online"}<span className="block font-normal text-zinc-300">{t(remote.mode === "mix" && remote.online_left !== null ? "online.countOnline" : "online.count", { count: onlineLeft(remote) })}</span></span> : row.relation === "substitute" ? <span className="text-xs font-semibold text-sky-300">{t("session.covering")}</span> : row.relation === "other" ? <span className="text-xs font-semibold text-zinc-400">{t("session.other")}</span> : null}
           {startsAt ? <span className="text-sm text-yellow-300">{formatClock(startsAt)}</span> : null}
         </button>
       </li>
@@ -225,6 +254,12 @@ export default function StartSessionPage() {
                     <ul className="space-y-2">{mine.map(clientButton)}</ul>
                   </div>
                 ) : null}
+                {onlineOthers.length ? (
+                  <div>
+                    <h2 className="mb-2 text-sm font-semibold text-zinc-400">{t("online.title")}</h2>
+                    <ul className="space-y-2">{onlineOthers.map(clientButton)}</ul>
+                  </div>
+                ) : null}
               </>
             )}
           </section>
@@ -259,9 +294,9 @@ export default function StartSessionPage() {
                 ))}
               </ul>
             ) : null}
-              {client.relation === "assigned" ? (
-<div className="rounded-2xl border border-white/10 bg-[#111] p-4">
-              <p className="text-sm text-zinc-300">{t(workouts.length ? "session.otherTemplate" : "session.noWorkout")}</p>
+            {picked || client.relation === "assigned" ? (
+              <div className="rounded-2xl border border-white/10 bg-[#111] p-4">
+              <p className="text-sm text-zinc-300">{t(picked ? "online.pickTemplate" : workouts.length ? "session.otherTemplate" : "session.noWorkout")}</p>
               <select aria-label={t("workout.assignFrom")} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${input} mt-3`}>
                 <option value="">{t("workout.assignFrom")}…</option>
                 {byProgram(templates).map(([code, group]) => {
@@ -270,8 +305,8 @@ export default function StartSessionPage() {
                   return code ? <optgroup key={code} label={inLanguage(lang, info?.title, info?.title_en) || code}>{options}</optgroup> : options;
                 })}
               </select>
-              <button type="button" onClick={assignAndStart} disabled={!templateId || busy} className="mt-3 min-h-12 w-full rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-40">
-                {t("session.assignAndStart")}
+              <button type="button" onClick={() => void (picked ? startOnline() : assignAndStart())} disabled={!templateId || busy} className="mt-3 min-h-12 w-full rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-40">
+                {t(picked ? "online.start" : "session.assignAndStart")}
               </button>
             </div>
             ) : (
@@ -283,7 +318,7 @@ export default function StartSessionPage() {
 
         {step === "log" && workout ? (
           <div className="mt-4">
-            <WorkoutLogger workout={workout} lastSets={lastSets} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={(sets, sessionId) => { setStep("done"); if (client) void programResult({ clientId: client.id, workout, t, lang }).then(setResult); if (client) void celebrateWorkout({ clientId: client.id, clientName: client.full_name, sets, sessionId, staff: true, t, lang }); }} />
+            <WorkoutLogger workout={workout} lastSets={lastSets} online={picked ? { left: onlineLeft(picked) } : undefined} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={(sets, sessionId, spent) => { setUsed(spent); if (spent) void supabase.rpc("online_session_clients").then(({ data }) => { if (data) setOnline(data as OnlineClient[]); }); setStep("done"); if (client) void programResult({ clientId: client.id, workout, t, lang }).then(setResult); if (client) void celebrateWorkout({ clientId: client.id, clientName: client.full_name, sets, sessionId, staff: true, t, lang }); }} />
           </div>
         ) : null}
 
@@ -291,10 +326,16 @@ export default function StartSessionPage() {
           <section className="mt-6 rounded-3xl border border-emerald-400/30 bg-emerald-400/[0.07] p-5 text-center">
             <p className="text-xl font-semibold text-emerald-200">{t("session.doneTitle", { name: client.full_name })}</p>
             {result ? <p role="status" className="mt-2 text-base font-semibold text-white">{result}</p> : null}
-            <p className="mt-2 text-sm text-zinc-300">{t("session.doneBody")}</p>
-            <Link href="/trainer/scan?tab=scan" className="mt-5 flex min-h-14 items-center justify-center rounded-2xl bg-yellow-400 text-base font-black text-black">
-              {t("session.scanNow")}
-            </Link>
+            {used ? <p className="mt-2 text-base font-semibold text-white">{t("online.deducted")}{(used.online_left ?? used.remaining) !== null ? ` ${t(used.online_left == null ? "online.nowLeft" : "online.nowLeftOnline", { count: used.online_left ?? used.remaining ?? 0 })}` : ""}</p> : (
+              <>
+                <p className="mt-2 text-sm text-zinc-300">{t(picked ? "online.savedOnly" : "session.doneBody")}</p>
+                {picked?.mode === "online" ? null : (
+                  <Link href="/trainer/scan?tab=scan" className="mt-5 flex min-h-14 items-center justify-center rounded-2xl bg-yellow-400 text-base font-black text-black">
+                    {t("session.scanNow")}
+                  </Link>
+                )}
+              </>
+            )}
             <button
               type="button"
               onClick={() => { setStep("client"); setClient(null); setWorkout(null); setSearch(""); }}

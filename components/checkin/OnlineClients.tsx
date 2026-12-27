@@ -1,12 +1,14 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import ClientAvatar from "@/components/ClientAvatar";
 import { plainText, useClientEmails } from "@/lib/clientCards";
 import { useI18n } from "@/lib/i18n";
+import { onlineLeft, type OnlineClient } from "@/lib/onlineTeaching";
 import { supabase } from "@/lib/supabaseClient";
 
-type Row = { id: string; full_name: string; mode: "online" | "mix"; remaining: number; online_left: number | null; offline_left: number | null; pt: string | null; nc: string | null; last_at: string | null };
+type Row = OnlineClient;
 
 /** Clients who train online: one tap opens the session record. Nothing is asked of the client. */
 export default function OnlineClients({ refresh, onPick }: { refresh: number; onPick: (qrToken: string) => Promise<void> }) {
@@ -43,12 +45,13 @@ export default function OnlineClients({ refresh, onPick }: { refresh: number; on
   return (
     <section aria-label={t("online.title")} className="mt-5">
       <h3 className="text-lg font-semibold text-white">{t("online.title")}</h3>
-      <p className="mt-1 text-sm leading-6 text-zinc-300">{t("online.hint")}</p>
+      <Link href="/coaching/session" className="mt-3 flex min-h-14 items-center justify-between rounded-2xl bg-yellow-400 px-4 text-base font-bold text-black"><span>{t("online.teach")}</span><span aria-hidden="true">→</span></Link>
+      <p className="mt-4 text-sm leading-6 text-zinc-300">{t("online.hint")}</p>
       <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} aria-label={t("picker.search")} placeholder={t("picker.search")} className="mt-3 min-h-12 w-full rounded-xl border border-white/20 bg-black px-3 text-base text-white outline-none focus:border-yellow-400" />
       {message ? <p role="alert" className="mt-3 text-sm text-rose-200">{message}</p> : null}
       <ul className="mt-3 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/15 bg-[#121212]">
         {shown.map((row) => {
-          const left = row.online_left ?? row.remaining;
+          const left = onlineLeft(row);
           const coaches = [row.pt ? `PT ${row.pt}` : "", row.nc ? `NC ${row.nc}` : ""].filter(Boolean).join(" · ");
           return (
             <li key={row.id}>

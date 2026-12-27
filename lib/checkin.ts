@@ -66,12 +66,14 @@ const ERRORS: Record<string, MessageKey> = {
   split_online: "checkin.err.split_online",
   split_offline: "checkin.err.split_offline",
   on_hold: "checkin.err.on_hold",
+  not_online: "online.notOnline",
   already_open: "checkin.err.already_open",
 };
 export type DbError = { message: string; hint?: string | null; code?: string };
 /** The database names the known problems; everything else keeps its own message. */
 export function checkinError(error: DbError, t: T) {
   const key = error.hint ? ERRORS[error.hint] : undefined;
+  if (/Duplicate scan/.test(error.message)) return t("online.duplicate");
   return key ? t(key) : error.message;
 }
 /** The database does not have this feature yet: keep the old way. */

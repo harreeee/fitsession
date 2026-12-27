@@ -2,7 +2,7 @@
 
 import ClientEmail from "@/components/ClientEmail";
 import { useClientEmails, withEmail } from "@/lib/clientCards";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useCallback, useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import TrainerNav from "@/components/TrainerNav";
@@ -48,6 +48,8 @@ function MealReview() {
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [reviews, setReviews] = useState<string[]>([]);
+  const replyIds = useRef<Record<string, string>>({});
 
   const load = useCallback(async () => {
     let query = supabase
@@ -60,6 +62,11 @@ function MealReview() {
     const isCoach = access.role === "trainer" || access.role === "nutrition_coach";
     const assigned = isCoach ? (await fetchMyClients()).data.filter((c) => c.relation === "assigned").map((c) => c.id) : [];
     setMine(assigned);
+    // A nutrition coach may also be someone's PT: only the clients they do nutrition for are theirs to review.
+    if (access.role === "nutrition_coach") {
+      const { data: own } = await supabase.from("clients").select("id").eq("assigned_nutrition_coach_id", access.userId);
+      setReviews((own || []).map((c) => c.id));
+    }
     if (clientFilter) query = query.eq("client_id", clientFilter);
     else if (isCoach) query = query.in("client_id", assigned);
     const { data, error: loadError } = await query;
@@ -70,15 +77,29 @@ function MealReview() {
     const list = (data || []) as unknown as Row[];
     setError("");
     setRows(list);
-    setFeedback(Object.fromEntries(list.map((m) => [m.id, m.coach_feedback || ""])));
+    setFeedback(Object.fromEntries(list.map((m) => [m.id, access.role === "trainer" ? "" : m.coach_feedback || ""])));
     setPhotos(await signedPhotoUrls(list.flatMap((m) => (m.photo_path ? [m.photo_path] : []))));
     return list.length;
-  }, [filter, clientFilter, dayFilter, t, access.role]);
+  }, [filter, clientFilter, dayFilter, t, access.role, access.userId]);
 
   useEffect(() => {
     if (!access.ready) return;
     void Promise.resolve().then(load);
   }, [access.ready, load]);
+
+  async function reply(meal: Row) {
+    const text = (feedback[meal.id] || "").trim();
+    if (!text) return;
+    setBusy(meal.id);
+    // The same id is used again after a failed attempt, so a reply is never sent twice.
+    replyIds.current[meal.id] ??= crypto.randomUUID();
+    const { error: replyError } = await supabase.rpc("reply_to_meal", { p_id: replyIds.current[meal.id], p_meal_id: meal.id, p_body: text });
+    setBusy(null);
+    if (replyError) return setMessage(/CHAT_PAUSED/.test(replyError.message) ? t("chat.paused") : /CHAT_SLOW/.test(replyError.message) ? t("chat.slow") : t("chat.sendFailed"));
+    delete replyIds.current[meal.id];
+    setFeedback((current) => ({ ...current, [meal.id]: "" }));
+    setMessage(t("meal.replySent", { name: meal.clients?.full_name || "" }));
+  }
 
   async function review(meal: Row, status: "reviewed" | "needs_changes") {
     const text = (feedback[meal.id] || "").trim();
@@ -146,7 +167,18 @@ function MealReview() {
                 meal={meal}
                 photoUrl={meal.photo_path ? photos.get(meal.photo_path) : null}
                 actions={
-                  readOnly || (access.role !== "admin" && !mine.includes(meal.client_id)) ? null : (
+                  access.role !== "admin" && !reviews.includes(meal.client_id) ? (mine.includes(meal.client_id) ? (
+                    <div className="w-full space-y-2">
+                      <label className="block text-sm text-zinc-300">
+                        {t("meal.replyLabel")}
+                        <textarea rows={2} maxLength={2000} value={feedback[meal.id] ?? ""} onChange={(e) => setFeedback({ ...feedback, [meal.id]: e.target.value })} className="mt-1 w-full rounded-xl border border-white/20 bg-black px-3 py-2 text-base text-white outline-none focus:border-yellow-400" />
+                      </label>
+                      <div className="flex items-center justify-between gap-3">
+                        <Link href={`/coaching/chat/${meal.client_id}`} className="flex min-h-12 items-center text-sm font-bold text-yellow-300">{t("meal.openChat")} →</Link>
+                        <button type="button" disabled={busy === meal.id || !(feedback[meal.id] || "").trim()} onClick={() => void reply(meal)} className="min-h-12 rounded-2xl bg-yellow-400 px-6 text-base font-bold text-black disabled:opacity-40">{t("chat.reply")}</button>
+                      </div>
+                    </div>
+                  ) : null) : (
                     <div className="w-full space-y-2">
                       {meal.photo_path ? <Link href={`/coaching/chat/${meal.client_id}?meal=${meal.id}`} className="flex min-h-11 items-center text-sm font-bold text-yellow-300">{t("chat.replyInChat")} →</Link> : null}
                       <label className="block text-xs text-zinc-400">

@@ -183,7 +183,7 @@ export default function ChatThread({ clientId, userId, viewer, replyToMeal, onLe
             <li key={item.id}>
               {newDay ? <p className="my-3 text-center text-sm text-zinc-400">{day}</p> : null}
               <div className={`flex flex-col ${item.mine ? "items-end" : "items-start"}`}>
-                <p className="mb-1 px-1 text-sm text-zinc-300">{who(item)}{item.sender_role === "admin" && !item.mine ? ` · ${t("chat.studio")}` : ""} · {time(item.at)}</p>
+                <p className="mb-1 px-1 text-sm text-zinc-300">{who(item)}{item.sender_role === "admin" && !item.mine ? ` · ${t("chat.studio")}` : item.sender_role === "trainer" || data?.coaches.some((c) => c.part === "pt" && c.id === item.sender_id) ? ` · ${t(item.reply?.type === "meal" ? "chat.ptComment" : "chat.pt")}` : ""} · {time(item.at)}</p>
                 <div className={`max-w-[86%] overflow-hidden rounded-2xl ${item.deleted ? "border border-white/20" : item.mine ? "bg-[#4a3a10]" : "bg-[#262626]"}`}>
                   {item.reply ? (
                     <div className="flex items-center gap-3 border-l-4 border-yellow-400 bg-black/30 p-2 pr-3">
