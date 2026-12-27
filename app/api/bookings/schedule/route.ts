@@ -1,4 +1,5 @@
 import { bookingContext, fail, jsonBody, uuid, BookingError } from '@/lib/booking/server';
+import { canBePt, PT_ROLES } from '@/lib/role';
 import { getTrainerCalendarConnection } from '@/lib/googleCalendar';
 
 type ViewerProfile = { role: string };
@@ -15,7 +16,7 @@ async function resolveTrainerId(input: {
   admin: ReturnType<typeof import('@/lib/supabaseServer').createServiceSupabaseClient>;
   requireTarget?: boolean;
 }) {
-  if (input.profile.role === 'trainer') {
+  if (canBePt(input.profile.role)) {
     if (input.rawTrainerId && input.rawTrainerId !== input.userId) {
       throw new BookingError('Access denied.', 403);
     }
@@ -33,7 +34,7 @@ async function resolveTrainerId(input: {
     .from('profiles')
     .select('id, role')
     .eq('id', trainerId)
-    .eq('role', 'trainer')
+    .in('role', PT_ROLES)
     .maybeSingle();
 
   if (error) throw error;
@@ -96,7 +97,7 @@ function parseFutureDate(value: unknown, label: string) {
 
 export async function GET(request: Request) {
   try {
-    const { admin, user, profile } = await bookingContext(request, ['trainer', 'admin', 'manager']);
+    const { admin, user, profile } = await bookingContext(request, [...PT_ROLES, 'admin', 'manager']);
     const params = new URL(request.url).searchParams;
     const trainerId = await resolveTrainerId({
       rawTrainerId: params.get('trainerId'),
@@ -149,7 +150,7 @@ export async function GET(request: Request) {
 
 export async function PUT(request: Request) {
   try {
-    const { admin, user, profile } = await bookingContext(request, ['trainer', 'admin', 'manager']);
+    const { admin, user, profile } = await bookingContext(request, [...PT_ROLES, 'admin', 'manager']);
     const body = await jsonBody(request);
     const trainerId = await resolveTrainerId({
       rawTrainerId: typeof body.trainerId === 'string' ? body.trainerId : null,
@@ -179,7 +180,7 @@ export async function PUT(request: Request) {
 
 export async function POST(request: Request) {
   try {
-    const { admin, user, profile } = await bookingContext(request, ['trainer', 'admin', 'manager']);
+    const { admin, user, profile } = await bookingContext(request, [...PT_ROLES, 'admin', 'manager']);
     const body = await jsonBody(request);
     const trainerId = await resolveTrainerId({
       rawTrainerId: typeof body.trainerId === 'string' ? body.trainerId : null,
@@ -226,7 +227,7 @@ export async function POST(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const { admin, user, profile } = await bookingContext(request, ['trainer', 'admin', 'manager']);
+    const { admin, user, profile } = await bookingContext(request, [...PT_ROLES, 'admin', 'manager']);
     const body = await jsonBody(request);
     const trainerId = await resolveTrainerId({
       rawTrainerId: typeof body.trainerId === 'string' ? body.trainerId : null,

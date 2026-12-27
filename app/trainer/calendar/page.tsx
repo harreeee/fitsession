@@ -1,5 +1,6 @@
 'use client';
 
+import { canBePt } from '@/lib/role';
 import { MouseEvent, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import TrainerNav from '@/components/TrainerNav';
@@ -201,7 +202,7 @@ export default function TrainerCalendarPage() {
   const lock = useRef(false);
 
   const managerView = canViewAll(viewer?.role);
-  const activeTrainerId = managerView ? (selectedTrainerId === 'all' ? null : selectedTrainerId) : viewer?.role === 'trainer' ? viewer.id : null;
+  const activeTrainerId = managerView ? (selectedTrainerId === 'all' ? null : selectedTrainerId) : canBePt(viewer?.role) ? viewer!.id : null;
   const selectedTrainer = staff.find((trainer) => trainer.id === activeTrainerId);
   const todayKey = businessDate();
 
@@ -230,7 +231,7 @@ export default function TrainerCalendarPage() {
       ? nextTrainerId === 'all'
         ? null
         : nextTrainerId
-      : nextViewer.role === 'trainer'
+      : canBePt(nextViewer.role)
         ? nextViewer.id
         : null;
 
@@ -247,7 +248,7 @@ export default function TrainerCalendarPage() {
     setConnection(schedule.connection);
     setCalendarTrainerId(schedule.trainerId);
 
-    if (!nextManagerView && nextViewer.role === 'trainer') {
+    if (!nextManagerView && canBePt(nextViewer.role)) {
       setSelectedTrainerId(nextViewer.id);
     }
   }

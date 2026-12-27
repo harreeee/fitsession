@@ -1,5 +1,6 @@
 "use client";
 
+import { canBePt } from "@/lib/role";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -216,7 +217,7 @@ export default function OperationsReviewPage() {
                           {client[field] ? <span className="block text-amber-200">{t("review.inactiveCoach", { name: nameOf(client[field]) })}</span> : null}
                           <select disabled={busy === client.id} value="" onChange={(e) => void assign(client, field, e.target.value)} className={select}>
                             <option value="">{t("review.choose")}</option>
-                            {staff.filter((s) => s.role === role).map((s) => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+                            {staff.filter((s) => (role === "trainer" ? canBePt(s.role) : s.role === role)).map((s) => <option key={s.id} value={s.id}>{s.full_name}{role === "trainer" && s.role !== "trainer" ? " · Nutrition Coach" : ""}</option>)}
                           </select>
                           </>
                         )}
