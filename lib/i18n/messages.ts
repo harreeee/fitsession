@@ -177,10 +177,6 @@ const vi = {
   "trainer.noClients": "Chưa có khách nào được giao cho bạn.",
   "trainer.note": "Ghi chú",
 
-  "feedback.title": "Phản hồi của khách",
-  "feedback.period": "{days} ngày gần nhất · khách tự gửi sau buổi tập",
-  "feedback.session": "Buổi tập",
-  "feedback.count": "Lượt đánh giá",
 
   // Workouts
   "workout.library": "Thư viện giáo án",
@@ -1734,10 +1730,6 @@ const en: Record<MessageKey, string> = {
   "trainer.noClients": "No clients are assigned to you yet.",
   "trainer.note": "Note",
 
-  "feedback.title": "Client feedback",
-  "feedback.period": "Last {days} days · sent by clients after sessions",
-  "feedback.session": "Session",
-  "feedback.count": "Check-ins",
 
   "workout.library": "Workout library",
   "workout.libraryHint": "Shared by PTs and coaches. Assigning creates a copy you can tailor to each client.",

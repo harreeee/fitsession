@@ -154,6 +154,20 @@ test('a closed or ended survey disappears for clients and takes no answers', asy
   await as('clientB'); await assert.rejects(answer(all, [5, null, null, null]), /closed/);
 });
 
+test('only management reads ratings: coaches get no average and no comment', async () => {
+  const f = '20270111100000_ratings_for_management_only';
+  await as(null); await db.exec(read(M + f + '.sql')); await db.exec(read(M + f + '.sql'));
+  for (const who of ['ptA', 'ncA', 'clientA', 'admin']) {
+    await as(who);
+    await assert.rejects(call('get_my_trainer_feedback()'), /permission denied/, who);
+    await assert.rejects(call('set_feedback_visibility($1,true)', [s1]), /permission denied/, who);
+  }
+  await as('ptA'); assert.equal((await rows('select * from session_feedback')).length, 0);
+  await as('admin'); assert.ok((await rows('select * from session_feedback')).length > 0);
+  await as('clientA'); await call('submit_session_feedback($1,5,$2,$3)', [s1, [], 'Tốt']); assert.equal((await call('my_feedback()')).sessions.find((x) => x.id === s1).rating, 5);
+  await as(null); await db.exec(read(`supabase/rollback/${f}_down.sql`));
+  await as('ptA'); assert.ok(await call('get_my_trainer_feedback()'));
+});
 test('rollback removes everything and the old card works again', async () => {
   await as(null); await db.exec(read('supabase/rollback/20261228100000_feedback_and_surveys_down.sql'));
   assert.equal((await rows("select to_regclass('public.session_feedback') a"))[0].a, null);

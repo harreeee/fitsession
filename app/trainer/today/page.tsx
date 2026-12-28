@@ -11,7 +11,6 @@ import { useRouter } from "next/navigation";
 import TrainerNav from "@/components/TrainerNav";
 import OpenCheckins from "@/components/checkin/OpenCheckins";
 import NutritionAlerts from "@/components/goals/NutritionAlerts";
-import MyFeedbackCard from "@/components/MyFeedbackCard";
 import { supabase } from "@/lib/supabaseClient";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
 import { addDays, businessDate, businessMonthRange, currentPackage, torontoInstant } from "@/lib/businessTime";
@@ -321,7 +320,6 @@ export default function TrainerTodayPage() {
           )}
         </section>
 
-        <MyFeedbackCard className="rounded-3xl border border-white/10 bg-[#141414] p-4" />
       </div>
     </main>
   );

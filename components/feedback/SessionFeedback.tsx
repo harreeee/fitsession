@@ -18,7 +18,6 @@ type Row = {
   tags: string[];
   comment: string | null;
   wants_contact: boolean;
-  trainer_visible: boolean;
   created_at: string;
   clients: { full_name: string | null } | null;
   session_history: { created_at: string } | null;
@@ -43,7 +42,7 @@ export default function SessionFeedback({ staff }: { staff: StaffEntry[] }) {
       const all = await fetchAllPages<Row & { id?: string }>((from, to) =>
         supabase
           .from("session_feedback")
-          .select("session_history_id, client_id, staff_id, rating, tags, comment, wants_contact, trainer_visible, created_at, clients(full_name), session_history(created_at)")
+          .select("session_history_id, client_id, staff_id, rating, tags, comment, wants_contact, created_at, clients(full_name), session_history(created_at)")
           .gte("created_at", since)
           .order("created_at", { ascending: false })
           .order("session_history_id")
@@ -60,12 +59,6 @@ export default function SessionFeedback({ staff }: { staff: StaffEntry[] }) {
   useEffect(() => {
     void Promise.resolve().then(load);
   }, [load]);
-
-  async function toggle(row: Row) {
-    const { error: failure } = await supabase.rpc("set_feedback_visibility", { p_session_id: row.session_history_id, p_visible: !row.trainer_visible });
-    if (failure) return setError(failure.message);
-    void load();
-  }
 
   if (error && !rows) return <p role="alert" className="rounded-2xl border border-amber-300/30 bg-amber-300/10 p-4 text-sm text-amber-100">{error}</p>;
   if (!rows) return <PageSkeleton />;
@@ -123,7 +116,6 @@ export default function SessionFeedback({ staff }: { staff: StaffEntry[] }) {
               {r.tags.length ? <p className="mt-1 text-sm text-zinc-300">{r.tags.map((tag) => t(tagKey(tag))).join(" · ")}</p> : null}
               {r.comment ? <p className="mt-2 whitespace-pre-wrap leading-6">{r.comment}</p> : null}
               {r.wants_contact ? <p className="mt-1 text-sm font-semibold text-amber-200">{t("fbAdmin.wantsContact")}</p> : null}
-              {r.comment ? <button type="button" aria-pressed={r.trainer_visible} onClick={() => toggle(r)} className={`mt-1 min-h-11 text-sm font-semibold ${r.trainer_visible ? "text-emerald-300" : "text-yellow-300"}`}>{t(r.trainer_visible ? "fbAdmin.coachSees" : "fbAdmin.letCoach")}</button> : null}
             </li>
           ))}
         </ul>

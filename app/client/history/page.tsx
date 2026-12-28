@@ -1,6 +1,7 @@
 "use client";
 
 import { sessionTypeKey } from "@/lib/sessionMode";
+import type { MyFeedback } from "@/lib/feedback";
 import { splitSessionText } from "@/lib/sessionRecord";
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -76,6 +77,8 @@ export default function ClientHistoryPage() {
   const [loading, setLoading] = useState(true);
   const [checkingRole, setCheckingRole] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
+  // Sessions still open for a rating (14 days), with the rating given so far.
+  const [ratings, setRatings] = useState<Map<string, number | null>>(new Map());
 
   async function fetchTrainingRecords() {
     setLoading(true);
@@ -109,6 +112,8 @@ export default function ClientHistoryPage() {
       }
 
       setRecords((result?.logs || []) as TrainingRecord[]);
+      const { data: feedback } = await supabase.rpc("my_feedback");
+      setRatings(new Map(((feedback as MyFeedback | null)?.sessions || []).map((row) => [row.id, row.rating])));
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : "Could not load training records.",
@@ -234,6 +239,11 @@ export default function ClientHistoryPage() {
                       <p className="text-[10px] font-semibold uppercase tracking-widest text-yellow-400">{t("history.coachNote")}</p>
                       <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-yellow-100">{parts.note}</p>
                     </div>
+                  ) : null}
+                  {ratings.has(record.id) ? (
+                    <Link href={`/client/survey?session=${record.id}`} className={`mt-3 flex min-h-12 items-center justify-center rounded-2xl px-4 text-base font-bold ${ratings.get(record.id) == null ? "bg-yellow-400 text-black" : "border border-white/20 text-yellow-200"}`}>
+                      {ratings.get(record.id) == null ? t("fb.rateSession") : t("fb.yours", { rating: ratings.get(record.id)! })}
+                    </Link>
                   ) : null}
                   {record.photo_url ? (
                     <a href={record.photo_url} target="_blank" rel="noreferrer" className="mt-2 block overflow-hidden rounded-2xl border border-white/10">
