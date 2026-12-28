@@ -11,7 +11,7 @@ const KINDS: ChatKind[] = ["all", "meal", "transform"];
 const REFRESH = 8000;
 
 /** One client's group chat: messages, logged meal photos and transform photos, each open to replies. */
-export default function ChatThread({ clientId, userId, viewer, replyToMeal, onLeave }: { clientId: string; userId: string; viewer: "client" | "staff"; replyToMeal?: string | null; onLeave?: () => void }) {
+export default function ChatThread({ clientId, userId, viewer, replyToMeal, onLeave, startText }: { clientId: string; userId: string; viewer: "client" | "staff"; replyToMeal?: string | null; onLeave?: () => void; startText?: string }) {
   const { t, date, time } = useI18n();
   const [kind, setKind] = useState<ChatKind>("all");
   const [data, setData] = useState<Omit<ChatThreadData, "items"> | null>(null);
@@ -19,7 +19,7 @@ export default function ChatThread({ clientId, userId, viewer, replyToMeal, onLe
   const [more, setMore] = useState(false);
   const [photos, setPhotos] = useState<ReadonlyMap<string, string>>(new Map());
   const [reply, setReply] = useState<ChatItem | null>(null);
-  const [text, setText] = useState("");
+  const [text, setText] = useState(startText || "");
   const [photo, setPhoto] = useState<PreparedPhoto | null>(null);
   const [photoKind, setPhotoKind] = useState<"transform" | "other">("transform");
   const [menu, setMenu] = useState(false);

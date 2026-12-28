@@ -15,6 +15,7 @@ import QRCode from "qrcode";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import NewDocuments from "@/components/library/NewDocuments";
+import PlanLink from "@/components/mealplan/PlanLink";
 import ClientCheckin from "@/components/checkin/ClientCheckin";
 import SessionNotices from "@/components/checkin/SessionNotices";
 import HomeFeedback from "@/components/feedback/HomeFeedback";
@@ -842,6 +843,7 @@ function ClientPortal() {
               <StatusPill status={client.status} />
             </div>
 
+            <PlanLink clientId={client.id} onlyNew />
             <HomeProgressCard clientId={client.id} />
             <nav aria-label={t("home.quickLog")} className="grid grid-cols-3 gap-2">
               {([

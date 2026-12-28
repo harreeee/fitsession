@@ -133,6 +133,7 @@ function MealReview() {
         {clientFilter ? <ClientTabs clientId={clientFilter} active="nutrition" adminSide={adminSide} /> : access.role === "trainer" ? null : <NutritionTabs active="meals" role={access.role} />}
         <h1 className="text-3xl font-black">{t("meal.reviewTitle")}</h1>
         <p className="mt-1 text-sm text-zinc-400">{t(readOnly ? "meal.readOnlyHint" : "meal.reviewHint")}</p>
+        {clientFilter ? <Link href={`/coaching/clients/${clientFilter}/meal-plan`} className="mt-3 flex min-h-14 items-center justify-between rounded-2xl border border-yellow-400/60 px-4 text-base font-bold text-yellow-200">{t("mealPlan.title")} <span aria-hidden="true">→</span></Link> : null}
         <Link href="/coaching/foods" className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-yellow-300">{t("food.title")} →</Link>
         {clientFilter && rows[0]?.clients ? (
           <p className="mt-2 text-sm text-yellow-200">
