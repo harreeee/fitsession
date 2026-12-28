@@ -23,6 +23,7 @@ import { supabase } from "../../../../lib/supabaseClient";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import QRCode from "qrcode";
+import { useDailyCode } from "@/lib/useDailyCode";
 
 import { getCurrentUserRole } from "../../../../lib/checkUserRole";
 import {
@@ -45,6 +46,7 @@ type ClientDetail = {
   gender: string | null;
   date_of_birth: string | null;
   qr_token: string | null;
+  profile_id: string | null;
   activation_code: string | null;
   status: string | null;
   client_note: string | null;
@@ -355,9 +357,10 @@ function AdminClientDetailPageContent() {
   const action = searchParams.get("action");
 
   const [client, setClient] = useState<ClientDetail | null>(null);
+  const dailyCode = useDailyCode(Boolean(client?.profile_id), client?.id);
   const [packages, setPackages] = useState<SessionPackage[]>([]);
   const [purchases, setPurchases] = useState<ClientPurchase[]>([]);
-  const [qrCode, setQrCode] = useState("");
+  const [fixedCode, setQrCode] = useState("");
 
   const [salesPeople, setSalesPeople] = useState<TrainerProfile[]>([]);
   const [selectedSalesPersonId, setSelectedSalesPersonId] = useState("");
@@ -487,7 +490,7 @@ function AdminClientDetailPageContent() {
         supabase
           .from("clients")
           .select(
-            "id, client_code, full_name, email, phone, gender, date_of_birth, qr_token, activation_code, status, client_note, client_source, client_source_other, sales_person_id, assigned_trainer_id, assigned_nutrition_coach_id, session_mode, created_at",
+            "id, client_code, full_name, email, phone, gender, date_of_birth, qr_token, profile_id, activation_code, status, client_note, client_source, client_source_other, sales_person_id, assigned_trainer_id, assigned_nutrition_coach_id, session_mode, created_at",
           )
           .eq("id", clientId)
           .maybeSingle(),
@@ -1518,9 +1521,9 @@ function AdminClientDetailPageContent() {
               </h2>
 
               <div className="mt-5 inline-block rounded-2xl bg-white p-4">
-                {qrCode ? (
+                {(client.profile_id ? dailyCode : fixedCode) ? (
                   <img
-                    src={qrCode}
+                    src={client.profile_id ? dailyCode : fixedCode}
                     alt="Client QR Code"
                     className="h-56 w-56 rounded-xl"
                   />
@@ -1530,6 +1533,8 @@ function AdminClientDetailPageContent() {
                   </div>
                 )}
               </div>
+
+              <p className="mt-3 text-sm text-gray-300">{client.profile_id ? "Mã của hôm nay, đổi mỗi ngày / Today's code, changes daily" : "Mã cố định, khách chưa có app / Permanent code, no app login yet"}</p>
 
               {isAdmin && (
                 <button

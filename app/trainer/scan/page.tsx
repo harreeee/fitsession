@@ -1305,7 +1305,7 @@ export default function TrainerScanPage() {
 
       try {
         await stopScanner();
-        await markSession(qrToken, nextMode, nextStatus);
+        await markSession(qrToken, nextMode, nextStatus, false, true);
       } catch (error) {
         console.error("Scan processing error:", error);
         setResult({
@@ -1394,7 +1394,7 @@ export default function TrainerScanPage() {
     }catch{return null;}
   }
 
-  async function markSession(qrToken:string,sessionType:SessionType,sessionStatus:SessionStatus,online=false) {
+  async function markSession(qrToken:string,sessionType:SessionType,sessionStatus:SessionStatus,online=false,scanned=false) {
     if(pendingScanRef.current)return;
     try {
       if(qrToken.startsWith(CLIENT_CODE)){
@@ -1415,6 +1415,11 @@ export default function TrainerScanPage() {
         }
         // Nutrition follow-ups keep their own flow, with the code it expects.
         const {data,error}=await supabase.rpc("resolve_client_code",{p_token:qrToken});
+        if(error)throw new Error(checkinError(error,t));
+        qrToken=String(data);
+      }else if(scanned){
+        // Only today's code counts; a photo of an earlier one is refused.
+        const {data,error}=await supabase.rpc("scan_client_code",{p_code:qrToken});
         if(error)throw new Error(checkinError(error,t));
         qrToken=String(data);
       }

@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import MyFeedbackCard from "@/components/MyFeedbackCard";
 import StaffBottomNav from "@/components/StaffBottomNav";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -102,7 +101,6 @@ export default function StaffToolsPage() {
                 </ul>
               </section>
             ))}
-            {coach ? <MyFeedbackCard className="rounded-3xl border border-white/10 bg-[#121212] p-4" /> : null}
           </div>
         ) : error ? null : <PageSkeleton />}
       </div>
