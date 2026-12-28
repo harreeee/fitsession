@@ -2166,7 +2166,7 @@ export default function TrainerScanPage() {
               </div>
             ) : null}
 
-            {!scannerStarted && result.message && result.type !== "error" ? (
+            {!scannerStarted && result.message && result.type !== "error" && !(showNoteBox && result.type === "success") ? (
               <div className="mt-7">
                 <div
                   className={`rounded-2xl border p-4 text-sm leading-6 ${getResultClass(
@@ -2178,7 +2178,21 @@ export default function TrainerScanPage() {
               </div>
             ) : null}
 
-            {!scannerStarted && result.type === "success" && lastScannedClientName ? (
+            {/* Read but not saved: nothing is charged yet, so this must not look finished. */}
+            {showNoteBox && !recordDue && !onlineRecord && lastScannedClientName ? (
+              <section className="mt-6 rounded-2xl border border-yellow-400/40 bg-yellow-400/10 p-4">
+                <p className="text-lg font-semibold text-white">{lastScannedClientName}</p>
+                <ClientEmail id={lastScannedClientId} />
+                <p className="mt-2 text-base font-semibold text-yellow-100">{t("scan.notSavedYet")}</p>
+                {lastScannedClientId && lastScannedType === "training" ? (
+                  <Link href={`/coaching/clients/${lastScannedClientId}?log=1`} className="mt-3 flex min-h-12 w-full items-center justify-center rounded-2xl border border-white/20 px-4 text-sm font-bold text-white">
+                    {t("workout.recordWeights")}
+                  </Link>
+                ) : null}
+              </section>
+            ) : null}
+
+            {!scannerStarted && !showNoteBox && result.type === "success" && lastScannedClientName ? (
               <section className="mt-6">
                 <div className="text-center">
                   <div className="text-5xl">🎉</div>

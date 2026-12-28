@@ -1401,6 +1401,7 @@ const vi = {
   "scan.selected": "Đã chọn",
   "scan.deducts": "Trừ 1 buổi tập.",
   "scan.start": "Bắt đầu quét",
+  "scan.notSavedYet": "Đã nhận mã, chưa lưu buổi. Điền ghi chú rồi bấm nút lưu ở cuối trang.",
   "scan.startNutrition": "Quét buổi dinh dưỡng",
 
   // Admin overview
@@ -2950,6 +2951,7 @@ const en: Record<MessageKey, string> = {
   "scan.selected": "Selected",
   "scan.deducts": "Deducts 1 training session.",
   "scan.start": "Start Scan",
+  "scan.notSavedYet": "Code read, session not saved yet. Add your note, then tap the save button below.",
   "scan.startNutrition": "Scan nutrition session",
 
   "admin.overview": "Studio overview",
