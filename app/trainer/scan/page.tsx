@@ -14,6 +14,7 @@ import { supabase } from "../../../lib/supabaseClient";
 import { fetchClientNames } from "@/lib/staffNames";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
+import ExpiredHint from "@/components/checkin/ExpiredHint";
 import OnlineClients from "@/components/checkin/OnlineClients";
 import AbsencePicker from "@/components/checkin/AbsencePicker";
 import OpenCheckins from "@/components/checkin/OpenCheckins";
@@ -827,7 +828,7 @@ export default function TrainerScanPage() {
     if (lastScannedType === "nutrition_follow_up") return "Follow-up content";
     if (lastScannedStatus === "no_show") return "Contact / follow-up action";
     if (lastScannedStatus === "late_cancel") return "Cancellation details / next action";
-    return "Session content";
+    return t("record.note");
   }
 
   function getRequiredContentPlaceholder() {
@@ -1134,8 +1135,8 @@ export default function TrainerScanPage() {
   async function saveTrainerNote() {
     const pending = pendingScanRef.current;
     if (saveLockRef.current || !pending || !isValidUuid(lastScannedHistoryId)) return;
-    const cleanTopic=sessionTopic.trim(), cleanContent=sessionContent.trim();
-    if(!cleanTopic || !cleanContent){setNoteMessage("Session Topic and Content are required.");return;}
+    const cleanTopic=sessionTopic.trim()||t(lastScannedType==="nutrition_follow_up"?"record.defaultFollow":lastScannedStatus==="no_show"?"scan.noShow":lastScannedStatus==="late_cancel"?"scan.lateCancel":"record.defaultTopic"), cleanContent=sessionContent.trim();
+    if(!cleanContent){setNoteMessage(t("workout.needNote"));return;}
     saveLockRef.current=true;setSavingNote(true);setNoteMessage("");
     try {
       if(sessionPhoto && !pending.photoPath) {
@@ -1379,16 +1380,16 @@ export default function TrainerScanPage() {
       const start=torontoInstant(businessDate());
       if(!start)return null;
       const {data,error}=await supabase.from("workout_sessions")
-        .select("performed_at, client_workouts(title), workout_set_logs(exercise_name, set_no, weight_kg, reps)")
+        .select("performed_at, notes, client_workouts(title), workout_set_logs(exercise_name, set_no, weight_kg, reps)")
         .eq("client_id",clientId).eq("mode","pt").gte("performed_at",start)
         .order("performed_at",{ascending:false}).limit(1).maybeSingle();
       if(error||!data)return null;
-      const row=data as unknown as {client_workouts:{title:string}|null;workout_set_logs:{exercise_name:string;set_no:number;weight_kg:number|null;reps:number|null}[]};
+      const row=data as unknown as {notes:string|null;client_workouts:{title:string}|null;workout_set_logs:{exercise_name:string;set_no:number;weight_kg:number|null;reps:number|null}[]};
       const groups=new Map<string,string[]>();
       for(const log of [...row.workout_set_logs].sort((a,b)=>a.set_no-b.set_no)){
         groups.set(log.exercise_name,[...(groups.get(log.exercise_name)||[]),`${log.weight_kg??"-"}kg x ${log.reps??"-"}`]);
       }
-      const content=[...groups.entries()].map(([name,sets])=>`${name}: ${sets.join(", ")}`).join("\n");
+      const content=[...[...groups.entries()].map(([name,sets])=>`${name}: ${sets.join(", ")}`),row.notes?.trim()||""].filter(Boolean).join("\n");
       return content?{topic:row.client_workouts?.title||"Workout",content}:null;
     }catch{return null;}
   }
@@ -2290,6 +2291,7 @@ export default function TrainerScanPage() {
                   </span>
                 </div>
 
+                {lastScannedType === "training" ? <ExpiredHint clientId={lastScannedClientId} /> : null}
                 {onlineRecord ? (
                   <div className="mb-4 rounded-2xl border border-sky-300/40 bg-sky-300/10 p-3">
                     <p className="text-base font-semibold text-white">{lastScannedClientName}</p>
@@ -2305,7 +2307,7 @@ export default function TrainerScanPage() {
                 <div className="space-y-4">
                   <div>
                     <label className="mb-2 block text-[11px] font-black uppercase tracking-[0.1em] text-yellow-400">
-                      {getRequiredTopicLabel()} *
+                      {getRequiredTopicLabel()} · {t("record.optional")}
                     </label>
                     <input
                       value={sessionTopic}
@@ -2325,7 +2327,7 @@ export default function TrainerScanPage() {
 
                   <div>
                     <label className="mb-2 block text-[11px] font-black uppercase tracking-[0.1em] text-yellow-400">
-                      {getRequiredContentLabel()} *
+                      {getRequiredContentLabel()} · {t("record.required")}
                     </label>
                     <textarea
                       value={sessionContent}
@@ -2341,7 +2343,7 @@ export default function TrainerScanPage() {
                   <div className={onlineRecord && !showExtras ? "hidden" : ""}>
                     <div className="mb-2 flex items-center justify-between gap-3">
                       <label className="text-[11px] font-black uppercase tracking-[0.1em] text-yellow-400">
-                        Add Note
+                        {t("record.extraNote")}
                       </label>
                       <span className="text-[10px] font-semibold uppercase text-zinc-600">
                         Optional
@@ -2407,7 +2409,7 @@ export default function TrainerScanPage() {
                   type="button"
                   onClick={saveTrainerNote}
                   disabled={
-                    savingNote || !sessionTopic.trim() || !sessionContent.trim()
+                    savingNote || !sessionContent.trim()
                   }
                   className="mt-5 w-full rounded-2xl bg-yellow-400 px-5 py-4 text-sm font-black uppercase tracking-[0.08em] text-black transition hover:bg-yellow-300 disabled:cursor-not-allowed disabled:opacity-40"
                 >

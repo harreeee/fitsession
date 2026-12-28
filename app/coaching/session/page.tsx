@@ -6,6 +6,7 @@ import { useClientEmails } from "@/lib/clientCards";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
+import ExpiredHint from "@/components/checkin/ExpiredHint";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import TrainerNav from "@/components/TrainerNav";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -321,7 +322,8 @@ export default function StartSessionPage() {
 
         {step === "log" && workout ? (
           <div className="mt-4">
-            <WorkoutLogger workout={workout} lastSets={lastSets} online={picked ? { left: onlineLeft(picked) } : undefined} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={(sets, sessionId, spent) => { setUsed(spent); if (spent) void supabase.rpc("online_session_clients").then(({ data }) => { if (data) setOnline(data as OnlineClient[]); }); setStep("done"); if (client) void programResult({ clientId: client.id, workout, t, lang }).then(setResult); if (client) void celebrateWorkout({ clientId: client.id, clientName: client.full_name, sets, sessionId, staff: true, t, lang }); }} />
+            <ExpiredHint clientId={client?.id || ""} />
+            <WorkoutLogger noteRequired workout={workout} lastSets={lastSets} online={picked ? { left: onlineLeft(picked) } : undefined} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={(sets, sessionId, spent) => { setUsed(spent); if (spent) void supabase.rpc("online_session_clients").then(({ data }) => { if (data) setOnline(data as OnlineClient[]); }); setStep("done"); if (client) void programResult({ clientId: client.id, workout, t, lang }).then(setResult); if (client) void celebrateWorkout({ clientId: client.id, clientName: client.full_name, sets, sessionId, staff: true, t, lang }); }} />
           </div>
         ) : null}
 

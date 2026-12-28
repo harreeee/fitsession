@@ -1,6 +1,6 @@
 "use client";
 
-import { loadOpenHolds } from "@/lib/clientStatus";
+import LockRequests, { type LockRequest } from "@/components/admin/LockRequests";
 import ClientPicker from "@/components/ClientPicker";
 import ClientEmail from "@/components/ClientEmail";
 import { canBePt } from "@/lib/role";
@@ -17,7 +17,6 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 
 type ClientRow = { id: string; full_name: string; profile_id: string | null; assigned_trainer_id: string | null; assigned_nutrition_coach_id: string | null };
 type BookingRow = { id: string; client_id: string | null; client_name: string; trainer_id: string | null; starts_at: string };
-type PackageRow = { id: string; client_id: string; package_name: string | null; remaining_sessions: number | null; expires_at: string; clients: { full_name: string; status: string | null } | null };
 type Tab = "unassigned" | "covering" | "bookings" | "packages";
 type Mismatch = { client_id: string; full_name: string; assigned_coach_id: string | null; follow_up_coach_id: string };
 type Grant = { id: string; client_id: string; user_id: string; starts_at: string; ends_at: string; note: string | null; clients: { full_name: string } | null };
@@ -35,10 +34,11 @@ export default function OperationsReviewPage() {
   const router = useRouter();
   const { t, date, time } = useI18n();
   const [ready, setReady] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [tab, setTab] = useState<Tab>("unassigned");
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
-  const [packages, setPackages] = useState<PackageRow[]>([]);
+  const [packages, setPackages] = useState<LockRequest[]>([]);
   const [mismatches, setMismatches] = useState<Mismatch[]>([]);
   const [grants, setGrants] = useState<Grant[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
@@ -56,12 +56,7 @@ export default function OperationsReviewPage() {
         .eq("status", "active")
         .order("full_name"),
       supabase.from("bookings").select("id, client_id, client_name, trainer_id, starts_at").eq("status", "booked").lt("ends_at", new Date().toISOString()).order("starts_at", { ascending: false }).limit(200),
-      supabase
-        .from("session_packages")
-        .select("id, client_id, package_name, remaining_sessions, expires_at, clients(full_name, status)")
-        .eq("status", "active")
-        .lt("expires_at", businessDate())
-        .order("expires_at"),
+      supabase.rpc("package_lock_requests"),
       fetchStaffDirectory(["trainer", "nutrition_coach", "deactivated"]),
       supabase.rpc("fxa_coach_mismatches"),
       supabase.from("session_access_grants").select("id, client_id, user_id, starts_at, ends_at, note, clients(full_name)").is("revoked_at", null).gt("ends_at", new Date().toISOString()).order("starts_at"),
@@ -91,9 +86,7 @@ export default function OperationsReviewPage() {
       setSessions((sessionRows || []) as SessionRow[]);
     }
     setBookings((bookingRes.data || []) as BookingRow[]);
-    // Packages of deactivated clients need no follow-up.
-    const holds = await loadOpenHolds();
-    setPackages(((packageRes.data || []) as unknown as PackageRow[]).filter((row) => row.clients?.status !== "inactive" && !holds.has(row.client_id)));
+    setPackages((packageRes.data || []) as LockRequest[]);
     setStaff(staffRes.data || []);
     setReady(true);
   }, []);
@@ -101,6 +94,9 @@ export default function OperationsReviewPage() {
   useEffect(() => {
     void getCurrentUserRole().then(({ role }) => {
       if (role !== "admin" && role !== "manager") return router.push("/login");
+      setIsAdmin(role === "admin");
+      const wanted = new URLSearchParams(window.location.search).get("tab") as Tab;
+      if (TABS.includes(wanted)) setTab(wanted);
       return load();
     });
   }, [router, load]);
@@ -265,18 +261,8 @@ export default function OperationsReviewPage() {
                 </li>
               ))
             : null}
-          {tab === "packages"
-            ? packages.map((row) => (
-                <li key={row.id} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] p-4">
-                  <div>
-                    <Link href={`/admin/clients/${row.client_id}`} className="font-bold hover:text-yellow-300">{row.clients?.full_name || "—"}<ClientEmail id={row.client_id} /></Link>
-                    <p className="text-sm text-zinc-400">{t("trainer.expiresOn", { date: date(row.expires_at, { day: "numeric", month: "short", year: "numeric" }) })} · {t("trainer.remaining", { count: row.remaining_sessions ?? 0 })}</p>
-                  </div>
-                  <Link href="/admin/package-expiry" className="shrink-0 text-sm font-semibold text-yellow-300">{t("review.editExpiry")}</Link>
-                </li>
-              ))
-            : null}
         </ul>
+        {tab === "packages" ? <LockRequests rows={packages} isAdmin={isAdmin} onChanged={(text) => { setMessage(text); void load(); }} /> : null}
       </div>
     </main>
   );

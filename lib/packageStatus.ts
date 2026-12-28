@@ -1,4 +1,5 @@
 import { addDays, businessDate } from "./businessTime";
+import type { useI18n } from "./i18n";
 
 /** Single place for the thresholds used by PT and admin screens. */
 export const LOW_SESSIONS = 3;
@@ -56,8 +57,8 @@ export function packageState(input: Input): PackageState {
 }
 
 /**
- * What a package can be used for today. The database refuses bookings and paid check-ins on
- * the same conditions, so every screen must say the same, whatever the stored status is.
+ * The state of a package today, whatever the stored status is. "expired" refuses new bookings
+ * only: sessions can still be recorded until an admin decides on the lock request.
  */
 export function effectivePackageStatus(pkg: { status?: string | null; remaining_sessions?: number | null; starts_at?: string | null; expires_at?: string | null }, now = new Date()): "active" | "expired" | "used_up" | "not_started" | "closed" {
   if (Number(pkg.remaining_sessions ?? 0) <= 0) return "used_up";
@@ -72,4 +73,13 @@ export function daysUntil(date: string | null | undefined, now = new Date()) {
   const a = Date.parse(date.slice(0, 10) + "T12:00:00Z");
   const b = Date.parse(businessDate(now) + "T12:00:00Z");
   return Math.round((a - b) / 86400000);
+}
+
+/** "Until 15 Jan 2027 (18 days left)", "No time limit" or "Not set yet", with a text color. */
+export function termText(pkg: { expires_at?: string | null; no_expiry?: boolean | null }, { t, date }: Pick<ReturnType<typeof useI18n>, "t" | "date">) {
+  const left = daysUntil(pkg.expires_at);
+  if (left === null) return pkg.no_expiry ? { text: t("term.none"), tone: "text-emerald-200" } : { text: t("term.unset"), tone: "text-amber-200" };
+  const day = date(`${pkg.expires_at!.slice(0, 10)}T12:00:00`, { day: "numeric", month: "short", year: "numeric" });
+  if (left < 0) return { text: t("term.expired", { date: day, count: -left }), tone: "text-rose-200" };
+  return { text: left === 0 ? t("term.lastDay", { date: day }) : t("term.until", { date: day, count: left }), tone: left <= EXPIRING_DAYS ? "text-amber-200" : "text-white" };
 }
