@@ -3,6 +3,8 @@
 import { loadOpenHolds, type PackageHold } from "@/lib/clientStatus";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { TermEditor } from "@/components/admin/PackageTerm";
+import { useI18n } from "@/lib/i18n";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../../lib/supabaseClient";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
@@ -28,6 +30,7 @@ type PackageRow = {
   status: string | null;
   starts_at: string | null;
   expires_at: string | null;
+  no_expiry: boolean;
   created_at: string | null;
 };
 
@@ -91,8 +94,12 @@ function packageRemaining(row: PackageRow | null) {
   return Math.max(Number(row.total_sessions || 0) - Number(row.used_sessions || 0), 0);
 }
 
+/** Sessions left, but the package expired or nobody chose its term yet. */
+const needsTerm = (row: DisplayRow) => row.remaining > 0 && (row.expired || Boolean(row.packageRow?.status === "active" && !row.packageRow.expires_at && !row.packageRow.no_expiry));
+
 export default function PackageExpiryAdminPage() {
   const router = useRouter();
+  const { t } = useI18n();
   const [role, setRole] = useState<Role | null>(null);
   const [checking, setChecking] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -102,9 +109,6 @@ export default function PackageExpiryAdminPage() {
   const [search, setSearch] = useState("");
   const [showOnlyNeedsAction, setShowOnlyNeedsAction] = useState(true);
   const [editingClientId, setEditingClientId] = useState<string | null>(null);
-  const [newExpiry, setNewExpiry] = useState("");
-  const [reason, setReason] = useState("");
-  const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [historyClientId, setHistoryClientId] = useState<string | null>(null);
   const [history, setHistory] = useState<AuditRow[]>([]);
@@ -127,7 +131,7 @@ export default function PackageExpiryAdminPage() {
       supabase
         .from("session_packages")
         .select(
-          "id, client_id, package_name, total_sessions, used_sessions, remaining_sessions, status, starts_at, expires_at, created_at",
+          "id, client_id, package_name, total_sessions, used_sessions, remaining_sessions, status, starts_at, expires_at, no_expiry, created_at",
         )
         .order("created_at", { ascending: false }),
     ]);
@@ -216,7 +220,7 @@ export default function PackageExpiryAdminPage() {
     const q = search.trim().toLowerCase();
     return rows
       .filter((row) => {
-        if (showOnlyNeedsAction && !(row.expired && row.remaining > 0)) return false;
+        if (showOnlyNeedsAction && !needsTerm(row)) return false;
         if (!q) return true;
         return (
           row.client.full_name.toLowerCase().includes(q) ||
@@ -230,70 +234,12 @@ export default function PackageExpiryAdminPage() {
       });
   }, [rows, search, showOnlyNeedsAction]);
 
-  const needsActionCount = rows.filter((row) => row.expired && row.remaining > 0).length;
+  const needsActionCount = rows.filter(needsTerm).length;
 
   function beginEdit(row: DisplayRow) {
     if (!row.packageRow || !canEdit) return;
     setEditingClientId(row.client.id);
-    setNewExpiry(toDateInput(row.packageRow.expires_at));
-    setReason("");
     setMessage("");
-  }
-
-  async function saveExpiry(row: DisplayRow) {
-    if (!canEdit || !row.packageRow || saving) return;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(newExpiry)) {
-      setMessage("Choose a valid new expiry date.");
-      return;
-    }
-    if (reason.trim().length < 3) {
-      setMessage("Enter a short reason for the expiry change.");
-      return;
-    }
-
-    const startDate = toDateInput(row.packageRow.starts_at);
-    if (startDate && newExpiry < startDate) {
-      setMessage(`Expiry cannot be before the package start date (${startDate}).`);
-      return;
-    }
-
-    const oldExpiry = toDateInput(row.packageRow.expires_at);
-    if (newExpiry === oldExpiry) {
-      setMessage("The new expiry date is the same as the current date.");
-      return;
-    }
-
-    const confirmed = window.confirm(
-      `Change ${row.client.full_name}'s package expiry from ${oldExpiry || "none"} to ${newExpiry}?\n\nRemaining sessions will stay at ${row.remaining}. No payment or session history will change.`,
-    );
-    if (!confirmed) return;
-
-    setSaving(true);
-    setMessage("");
-    const { data, error } = await supabase.rpc("fxa_update_package_expiry", {
-      p_package_id: row.packageRow.id,
-      p_expected_expiry: oldExpiry || null,
-      p_new_expiry: newExpiry,
-      p_reason: reason.trim(),
-    });
-
-    if (error) {
-      setMessage(error.message);
-      setSaving(false);
-      return;
-    }
-
-    const result = data as { changed?: boolean; new_expiry?: string } | null;
-    setMessage(
-      result?.changed
-        ? `Expiry updated to ${newExpiry}. Session balance was not changed.`
-        : "No change was needed.",
-    );
-    setEditingClientId(null);
-    setReason("");
-    await loadData();
-    if (historyClientId === row.client.id) await loadHistory(row.client.id);
-    setSaving(false);
   }
 
   if (checking) {
@@ -329,7 +275,7 @@ export default function PackageExpiryAdminPage() {
           <div className="rounded-2xl border border-red-400/30 bg-red-400/10 p-5">
             <p className="text-xs uppercase tracking-widest text-red-300">Needs action</p>
             <p className="mt-2 text-4xl font-bold text-red-200">{needsActionCount}</p>
-            <p className="mt-1 text-xs text-gray-400">Expired packages that still have sessions remaining</p>
+            <p className="mt-1 text-xs text-gray-400">Expired, or no expiry chosen yet, with sessions remaining</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/[0.05] p-5">
             <p className="text-xs uppercase tracking-widest text-gray-400">Role</p>
@@ -354,7 +300,7 @@ export default function PackageExpiryAdminPage() {
               onClick={() => setShowOnlyNeedsAction((value) => !value)}
               className={`rounded-xl px-4 py-3 text-sm font-semibold ${showOnlyNeedsAction ? "bg-red-400 text-black" : "border border-white/15 text-gray-300"}`}
             >
-              {showOnlyNeedsAction ? "Showing expired + sessions left" : "Showing all clients"}
+              {showOnlyNeedsAction ? "Showing needs action" : "Showing all clients"}
             </button>
           </div>
         </section>
@@ -386,7 +332,7 @@ export default function PackageExpiryAdminPage() {
                         <span>Status: <b className="text-gray-200">{packageRow?.status || "No package"}</b></span>
                         <span>Remaining: <b className="text-yellow-300">{row.remaining}</b></span>
                         <span>Start: <b className="text-gray-200">{formatDate(packageRow?.starts_at)}</b></span>
-                        <span>Expiry: <b className={row.expired ? "text-red-300" : "text-gray-200"}>{formatDate(packageRow?.expires_at)}</b></span>
+                        <span>Expiry: <b className={row.expired ? "text-red-300" : "text-gray-200"}>{packageRow && !packageRow.expires_at ? t(packageRow.no_expiry ? "term.none" : "term.unset") : formatDate(packageRow?.expires_at)}</b></span>
                       </div>
                     </div>
                     <div className="flex flex-wrap gap-2">
@@ -398,21 +344,8 @@ export default function PackageExpiryAdminPage() {
                     </div>
                   </div>
 
-                  {editing ? (
-                    <div className="mt-4 grid gap-3 rounded-2xl border border-yellow-400/30 bg-black/50 p-4 md:grid-cols-[220px_1fr_auto]">
-                      <label>
-                        <span className="mb-2 block text-xs uppercase tracking-widest text-yellow-300">New expiry</span>
-                        <input type="date" value={newExpiry} onChange={(event) => setNewExpiry(event.target.value)} className="w-full rounded-xl border border-yellow-400/30 bg-black px-3 py-2 text-white" />
-                      </label>
-                      <label>
-                        <span className="mb-2 block text-xs uppercase tracking-widest text-yellow-300">Reason</span>
-                        <input value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} placeholder="Example: Approved extension due to client travel" className="w-full rounded-xl border border-yellow-400/30 bg-black px-3 py-2 text-white" />
-                      </label>
-                      <div className="flex items-end gap-2">
-                        <button type="button" disabled={saving} onClick={() => void saveExpiry(row)} className="rounded-xl bg-green-400 px-4 py-2 text-sm font-bold text-black disabled:opacity-50">{saving ? "Saving..." : "Save"}</button>
-                        <button type="button" disabled={saving} onClick={() => setEditingClientId(null)} className="rounded-xl border border-white/15 px-4 py-2 text-sm text-gray-300">Cancel</button>
-                      </div>
-                    </div>
+                  {editing && packageRow ? (
+                    <TermEditor pkg={packageRow} onCancel={() => setEditingClientId(null)} onSaved={() => { setEditingClientId(null); setMessage(t("lock.extended", { name: row.client.full_name })); void loadData(); if (historyClientId === row.client.id) void loadHistory(row.client.id); }} />
                   ) : null}
                 </section>
               );
@@ -431,7 +364,7 @@ export default function PackageExpiryAdminPage() {
               <div className="mt-4 space-y-2">
                 {history.map((item) => (
                   <div key={item.audit_id} className="rounded-xl border border-white/10 bg-black/40 p-4 text-sm">
-                    <p><b className="text-purple-300">{formatDate(item.old_expiry)}</b> → <b className="text-green-300">{formatDate(item.new_expiry)}</b></p>
+                    <p><b className="text-purple-300">{formatDate(item.old_expiry)}</b> → <b className="text-green-300">{item.new_expiry ? formatDate(item.new_expiry) : t("term.noDate")}</b></p>
                     <p className="mt-1 text-gray-300">{item.reason}</p>
                     <p className="mt-1 text-xs text-gray-500">{item.changed_by_name} · {formatDateTime(item.changed_at)}</p>
                   </div>

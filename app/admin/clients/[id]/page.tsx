@@ -3,6 +3,7 @@
 import PackageSplit from "@/components/admin/PackageSplit";
 import { useI18n } from "@/lib/i18n";
 import ClientStatusLog from "@/components/admin/ClientStatusLog";
+import { PackageTermCard, TermPicker, type Term } from "@/components/admin/PackageTerm";
 import ClientQuickPanel from "@/components/admin/ClientQuickPanel";
 import GenderSelect from "@/components/admin/GenderSelect";
 import { canBePt } from "@/lib/role";
@@ -65,6 +66,7 @@ type SessionPackage = {
   status: string | null;
   starts_at: string | null;
   expires_at: string | null;
+  no_expiry?: boolean | null;
   package_name: string | null;
   package_value: number | null;
   created_at: string | null;
@@ -404,6 +406,7 @@ function AdminClientDetailPageContent() {
   const [renewOffline, setRenewOffline] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(() => businessDate());
   const [packageExpireDate, setPackageExpireDate] = useState("");
+  const [renewTerm, setRenewTerm] = useState<Term>("date");
 
   const [uploadedPurchaseType, setUploadedPurchaseType] = useState("");
   const [savingUploadedPurchaseType, setSavingUploadedPurchaseType] =
@@ -492,7 +495,7 @@ function AdminClientDetailPageContent() {
         supabase
           .from("session_packages")
           .select(
-            "id, client_id, total_sessions, used_sessions, remaining_sessions, status, starts_at, expires_at, package_name, package_value, created_at",
+            "id, client_id, total_sessions, used_sessions, remaining_sessions, status, starts_at, expires_at, no_expiry, package_name, package_value, created_at",
           )
           .eq("client_id", clientId)
           .order("created_at", { ascending: false }),
@@ -588,6 +591,7 @@ function AdminClientDetailPageContent() {
     setPackageAmountPaid("");
     setPackageStartDate("");
     setPackageExpireDate("");
+    setRenewTerm("date");
     setUploadedPurchaseType(latestPurchase?.purchase_type || "");
     setRenewPackageMode(action === "renew");
 
@@ -826,9 +830,10 @@ function AdminClientDetailPageContent() {
     event.preventDefault();if(!client||!allowPackageEdit||mutationLock.current)return;
     const mix=client.session_mode==="mix",n=mix?Number(renewOnline||0)+Number(renewOffline||0):Number(packageTotalSessions),value=Number(packageValue||0),paid=packageAmountPaid.trim()?Number(packageAmountPaid):value;
     if(!Number.isInteger(n)||n<=0||(mix&&(Number(renewOnline||0)<0||Number(renewOffline||0)<0||!Number.isInteger(Number(renewOnline||0))))||!Number.isFinite(value)||!Number.isFinite(paid)||paid<0||paid>value){alert("Check sessions and payment amounts.");return;}
+    if(renewTerm==="date"&&!packageExpireDate){alert("Chọn ngày hết hạn, hoặc chọn Không thời hạn / Cài sau. / Choose an expiry date, no time limit, or set it later.");return;}
     if(paid>0&&!renewAccountId){alert("Select which account receives this payment.");return;}
     mutationLock.current=true;setSavingPackage(true);
-    try{const {error}=await supabase.rpc("fxa_renew_package",{p_request_id:requestKey("renew"),p_client_id:client.id,p_package:{name:packageName,sessions:n,...(mix?{online_sessions:Number(renewOnline||0)}:{}),value,paid,purchased_on:purchaseDate,starts_at:packageStartDate,expires_at:packageExpireDate,account_id:paid>0?renewAccountId:""}});if(error)throw error;
+    try{const {error}=await supabase.rpc("fxa_renew_package",{p_request_id:requestKey("renew"),p_client_id:client.id,p_package:{name:packageName,sessions:n,...(mix?{online_sessions:Number(renewOnline||0)}:{}),value,paid,purchased_on:purchaseDate,starts_at:packageStartDate,expires_at:packageExpireDate,term:renewTerm,account_id:paid>0?renewAccountId:""}});if(error)throw error;
       delete operationKeys.current.renew;alert(`Renew completed. Added ${n} sessions.`);await fetchClientDetail();setRenewPackageMode(false);window.dispatchEvent(new Event("fxa:finance-updated"));
     }catch(e){alert(errorText(e));}finally{mutationLock.current=false;setSavingPackage(false);}
   }
@@ -1259,6 +1264,7 @@ function AdminClientDetailPageContent() {
             onChanged={async () => { await fetchClientDetail(); setStatusTick((n) => n + 1); }}
           />
 
+          {activePackage ? <PackageTermCard key={`${activePackage.id}-${activePackage.expires_at}-${activePackage.no_expiry}`} pkg={activePackage} isAdmin={isAdmin} onSaved={() => void fetchClientDetail()} /> : null}
           {client.session_mode === "mix" ? <PackageSplit clientId={clientId} isAdmin={isAdmin} refresh={(activePackage?.remaining_sessions ?? 0) + (activePackage?.total_sessions ?? 0) * 1000} /> : null}
           <Link
             href={`/coaching/clients/${clientId}`}
@@ -2165,20 +2171,7 @@ function AdminClientDetailPageContent() {
                     />
                   </label>
 
-                  <label>
-                    <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">
-                      Expire Date / Debt Deadline
-                    </span>
-                    <input
-                      type="date"
-                      value={packageExpireDate}
-                      onChange={(event) =>
-                        setPackageExpireDate(event.target.value)
-                      }
-                      disabled={!allowPackageEdit}
-                      className="w-full rounded-2xl border border-yellow-500/30 bg-black/60 px-4 py-3 text-sm font-normal text-white outline-none focus:border-yellow-400 disabled:opacity-70"
-                    />
-                  </label>
+                  <div className="md:col-span-2"><TermPicker term={renewTerm} date={packageExpireDate} min={packageStartDate} onChange={(next, value) => { setRenewTerm(next); setPackageExpireDate(value); }} /></div>
                 </div>
 
                 {allowPackageEdit && (

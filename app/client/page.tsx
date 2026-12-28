@@ -3,7 +3,8 @@ import { loadOpenHolds, pausedAccount, type PackageHold } from "@/lib/clientStat
 import ContactForm from "@/components/client/ContactForm";
 import { sessionTypeKey } from "@/lib/sessionMode";
 import { currentPackage as selectCurrentPackage } from "@/lib/businessTime";
-import { effectivePackageStatus } from "@/lib/packageStatus";
+import ExpiryNotice from "@/components/client/ExpiryNotice";
+import { termText } from "@/lib/packageStatus";
 
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
@@ -39,6 +40,7 @@ type ClientData = {
     status: string | null;
     created_at?: string | null;
     expires_at?: string | null;
+    no_expiry?: boolean | null;
     starts_at?: string | null;
   }[];
 };
@@ -656,7 +658,7 @@ function ClientPortal() {
       .from("clients")
       .select(
         `id, full_name, email, phone, qr_token, status, assigned_trainer_id, assigned_nutrition_coach_id,
-        session_packages (total_sessions, used_sessions, remaining_sessions, status, created_at, expires_at, starts_at)`
+        session_packages (total_sessions, used_sessions, remaining_sessions, status, created_at, expires_at, no_expiry, starts_at)`
       )
       .or(`profile_id.eq.${userData.user.id},email.eq.${loginEmail}`)
       .limit(1)
@@ -751,7 +753,7 @@ function ClientPortal() {
   const clientId = client?.id;
   const refreshAfterSession = useCallback(async () => {
     if (!clientId) return;
-    const { data } = await supabase.from("session_packages").select("total_sessions, used_sessions, remaining_sessions, status, created_at, expires_at, starts_at").eq("client_id", clientId);
+    const { data } = await supabase.from("session_packages").select("total_sessions, used_sessions, remaining_sessions, status, created_at, expires_at, no_expiry, starts_at").eq("client_id", clientId);
     if (data) setClient((current) => (current ? { ...current, session_packages: data as ClientData["session_packages"] } : current));
   }, [clientId]);
 
@@ -765,7 +767,6 @@ function ClientPortal() {
   }
 
   const activePackage = selectCurrentPackage(client.session_packages || []);
-  const packageStatus = activePackage ? effectivePackageStatus(activePackage) : null;
 
   const usedPct = getSessionBarWidth(
     activePackage?.used_sessions ?? 0,
@@ -843,6 +844,7 @@ function ClientPortal() {
               <StatusPill status={client.status} />
             </div>
 
+            {activePackage && !hold ? <ExpiryNotice expiresAt={activePackage.expires_at} remaining={Number(activePackage.remaining_sessions ?? 0)} /> : null}
             <PlanLink clientId={client.id} onlyNew />
             <HomeProgressCard clientId={client.id} />
             <nav aria-label={t("home.quickLog")} className="grid grid-cols-3 gap-2">
@@ -898,15 +900,9 @@ function ClientPortal() {
                   {split ? <p className="mt-1 text-base font-semibold text-white">{t("split.now", split)}</p> : null}
                   {hold ? (
                     <p className="mt-1 text-sm font-semibold text-sky-200">{t("hold.badge", { date: formatDay(hold.starts_on, { day: "numeric", month: "short", year: "numeric" }) })}</p>
-                  ) : packageStatus === "expired" ? (
-                    <p className="mt-1 text-xs font-semibold text-rose-300">
-                      {t("client.packageExpired", { date: formatDay(activePackage.expires_at, { day: "numeric", month: "short", year: "numeric" }) })}
-                    </p>
-                  ) : activePackage?.expires_at ? (
-                    <p className="mt-1 text-[11px] text-zinc-500">
-                      {t("client.expires", { date: formatDay(activePackage.expires_at, { day: "numeric", month: "short", year: "numeric" }) })}
-                    </p>
-                  ) : null}
+                  ) : (
+                    <p className={`mt-1 text-base font-semibold ${termText(activePackage, { t, date: formatDay }).tone}`}>{termText(activePackage, { t, date: formatDay }).text}</p>
+                  )}
                 </div>
                 <Link
                   href="/client/book"

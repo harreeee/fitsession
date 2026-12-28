@@ -47,6 +47,7 @@ type SessionPackageRow = {
   status: string | null;
   starts_at: string | null;
   expires_at: string | null;
+  no_expiry: boolean | null;
   package_name: string | null;
   package_value: number | null;
   created_at: string | null;
@@ -78,6 +79,7 @@ type ClientTableRow = {
   clientCode: string;
   purchaseDate: string | null;
   expireDate: string | null;
+  noExpiry: boolean;
   name: string;
   email: string;
   mode: ClientMode | null;
@@ -352,7 +354,7 @@ export default function AdminClientsPage() {
         supabase
           .from("session_packages")
           .select(
-            "id, client_id, total_sessions, used_sessions, remaining_sessions, status, starts_at, expires_at, package_name, package_value, created_at"
+            "id, client_id, total_sessions, used_sessions, remaining_sessions, status, starts_at, expires_at, no_expiry, package_name, package_value, created_at"
           )
           .order("created_at", { ascending: false }),
 
@@ -569,6 +571,7 @@ export default function AdminClientsPage() {
         purchaseDate:
           latestPurchase?.created_at || latestPackage?.created_at || null,
         expireDate: latestPackage?.expires_at || null,
+        noExpiry: Boolean(latestPackage?.no_expiry),
         name: client.full_name || "-",
         email: client.email || "",
         mode: client.session_mode,
@@ -809,7 +812,7 @@ export default function AdminClientsPage() {
                           <div className="min-w-0 text-sm">
                             <p className={`text-base font-semibold tabular-nums ${row.remainingSessions <= 0 ? "text-rose-300" : low ? "text-amber-300" : "text-white"}`}>{t("dir.left", { left: row.remainingSessions, total: row.totalSessions })}</p>
                             <div className="my-1.5 h-1.5 max-w-56 overflow-hidden rounded-full bg-white/15"><div className={`h-full ${low ? "bg-amber-400" : "bg-emerald-400"}`} style={{ width: `${left}%` }} /></div>
-                            {holds.has(row.id) ? <p className="font-semibold text-sky-200">{t("hold.badge", { date: showDate(holds.get(row.id)!.starts_on) })}</p> : row.expireDate ? <p className={late ? "font-semibold text-rose-300" : "text-zinc-300"}>{t(late ? "dir.expiredOn" : "dir.until", { date: showDate(row.expireDate) })}</p> : null}
+                            {holds.has(row.id) ? <p className="font-semibold text-sky-200">{t("hold.badge", { date: showDate(holds.get(row.id)!.starts_on) })}</p> : row.expireDate ? <p className={late ? "font-semibold text-rose-300" : "text-zinc-300"}>{t(late ? "dir.expiredOn" : "dir.until", { date: showDate(row.expireDate) })}</p> : row.noExpiry ? <p className="text-zinc-300">{t("term.none")}</p> : null}
                           </div>
                           {overview ? (
                             <div className="min-w-0 text-sm">

@@ -56,6 +56,7 @@ export default function WorkoutLogger({
   workout,
   lastSets,
   online,
+  noteRequired,
   onSaved,
   onCancel,
 }: {
@@ -63,6 +64,8 @@ export default function WorkoutLogger({
   lastSets: Map<string, SetLog[]>;
   /** Set for a client who trains online: finishing also uses one online session. */
   online?: { left: number };
+  /** Coaches must write a note; which exercises were done is up to them. */
+  noteRequired?: boolean;
   onSaved: (sets: SavedSet[], sessionId: string | null, used: OnlineResult | null) => void;
   onCancel: () => void;
 }) {
@@ -89,6 +92,7 @@ export default function WorkoutLogger({
   const next = useRef<() => Promise<void>>(async () => {});
   // A finish whose answer was lost may still have used the session.
   const unsure = useRef(false);
+  const noteBox = useRef<HTMLTextAreaElement>(null);
 
   // Sends the newest numbers. One request at a time, so versions stay in order.
   const flush = useCallback((): Promise<void> => {
@@ -253,12 +257,16 @@ export default function WorkoutLogger({
         .map((row, index) => ({ item_id: item.id, set_no: index + 1, weight_kg: row.kg.trim() === "" ? null : Number(row.kg), reps: row.reps.trim() === "" ? null : Number(row.reps) }))
         .filter((set) => set.weight_kg !== null || set.reps !== null),
     );
-    if (sets.length === 0) return setMessage(t("workout.noSets"));
+    if (noteRequired && !notes.trim()) {
+      noteBox.current?.focus();
+      return setMessage(t("workout.needNote"));
+    }
+    if (sets.length === 0 && !noteRequired) return setMessage(t("workout.noSets"));
     if (sets.some((set) => (set.weight_kg !== null && !Number.isFinite(set.weight_kg)) || (set.reps !== null && !Number.isInteger(set.reps)))) {
       return setMessage(t("draft.invalidNumber"));
     }
     const skipped = items.filter((item) => rows[item.id].every((row) => !row.kg.trim() && !row.reps.trim()));
-    if (skipped.length && !window.confirm(t("draft.confirmSkipped", { names: skipped.map((item) => recordedName(item, lang)).join(", ") }))) return;
+    if (skipped.length && !noteRequired && !window.confirm(t("draft.confirmSkipped", { names: skipped.map((item) => recordedName(item, lang)).join(", ") }))) return;
 
     setSaving(true);
     setMessage("");
@@ -387,8 +395,11 @@ export default function WorkoutLogger({
       </ol>
 
       <label className="mt-4 block text-sm text-zinc-300">
-        {t("workout.notes")}
+        {t(noteRequired ? "workout.noteRequired" : "workout.notes")}
         <textarea
+          ref={noteBox}
+          aria-required={noteRequired}
+          placeholder={noteRequired ? t("workout.noteHint") : undefined}
           value={notes}
           onChange={(event) => store(rows, event.target.value.slice(0, 2000))}
           rows={2}
@@ -396,6 +407,7 @@ export default function WorkoutLogger({
         />
       </label>
 
+      {noteRequired ? <p className="mt-1 text-sm text-zinc-300">{t("workout.partialOk")}</p> : null}
       {message ? (
         <p role="alert" className="mt-3 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">
           {message}

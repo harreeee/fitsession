@@ -7,6 +7,7 @@ import type { ClientMode } from "@/lib/sessionMode";
 import FXABrandLogo from "@/components/FXABrandLogo";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { TermPicker, type Term } from "@/components/admin/PackageTerm";
 import Link from "next/link";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "../../../../lib/supabaseClient";
@@ -80,6 +81,7 @@ export default function AdminNewClientPage() {
   const [startDate, setStartDate] = useState("");
   const [purchaseDate, setPurchaseDate] = useState(() => businessDate());
   const [expireDate, setExpireDate] = useState("");
+  const [term, setTerm] = useState<Term>("date");
   const [purchaseType, setPurchaseType] = useState<"new" | "renew">("new");
   const [financeAccounts, setFinanceAccounts] = useState<
     { id: string; name: string; account_type: string | null }[]
@@ -134,9 +136,10 @@ export default function AdminNewClientPage() {
     if(!fullName.trim()||!Number.isInteger(count)||count<0||(mix&&(Number(onlineSessions||0)<0||Number(offlineSessions||0)<0||!Number.isInteger(Number(onlineSessions||0))))||!Number.isFinite(value)||!Number.isFinite(paid)||paid<0||value<0||paid>value){alert("Check the name, session count and payment amounts.");return;}
     if(!sessionMode){setModeMissing(true);document.getElementById("client-mode")?.scrollIntoView({block:"start"});return;}
     if(count>0&&paid>0&&!accountId){alert("Select which account receives this payment.");return;}
+    if(count>0&&term==="date"&&!expireDate){alert(t("term.pickDate"));return;}
     createLock.current=true;setSaving(true);createRequest.current ||= crypto.randomUUID();
     try{
-      const {data,error}=await supabase.rpc("fxa_create_client",{p_request_id:createRequest.current,p_client:{client_code:clientCode.trim()||createClientCode(),full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),gender,date_of_birth:dateOfBirth,client_source:clientSource,client_source_other:clientSource==="other"?clientSourceOther:"",session_mode:sessionMode},p_package:{name:packageName,sessions:count,...(mix?{online_sessions:Number(onlineSessions||0)}:{}),value,paid,purchased_on:purchaseDate,starts_at:startDate,expires_at:expireDate,purchase_type:purchaseType,account_id:count>0&&paid>0?accountId:""}});
+      const {data,error}=await supabase.rpc("fxa_create_client",{p_request_id:createRequest.current,p_client:{client_code:clientCode.trim()||createClientCode(),full_name:fullName.trim(),email:email.trim(),phone:phone.trim(),gender,date_of_birth:dateOfBirth,client_source:clientSource,client_source_other:clientSource==="other"?clientSourceOther:"",session_mode:sessionMode},p_package:{name:packageName,sessions:count,...(mix?{online_sessions:Number(onlineSessions||0)}:{}),value,paid,purchased_on:purchaseDate,starts_at:startDate,expires_at:expireDate,...(count>0?{term}:{}),purchase_type:purchaseType,account_id:count>0&&paid>0?accountId:""}});
       if(error)throw error;if(typeof data!=="string")throw new Error("Could not verify the saved client. Retry the same form.");
       createRequest.current="";alert("Client added successfully.");router.push(`/admin/clients/${data}`);
     }catch(error){alert(error instanceof Error?error.message:(error as {message?:string}).message||"Client could not be saved.");}
@@ -423,17 +426,7 @@ export default function AdminNewClientPage() {
                   />
                 </label>
 
-                <label>
-                  <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">
-                    Expire Date / Debt Deadline
-                  </span>
-                  <input
-                    type="date"
-                    value={expireDate}
-                    onChange={(event) => setExpireDate(event.target.value)}
-                    className="w-full rounded-2xl border border-yellow-500/30 bg-black/60 px-4 py-3 text-sm text-white outline-none focus:border-yellow-400"
-                  />
-                </label>
+                <div className="md:col-span-2"><TermPicker term={term} date={expireDate} min={startDate} onChange={(next, value) => { setTerm(next); setExpireDate(value); }} /></div>
 
                 <label>
                   <span className="mb-2 block text-xs font-semibold uppercase tracking-widest text-gray-400">

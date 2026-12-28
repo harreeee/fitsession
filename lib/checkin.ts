@@ -67,6 +67,7 @@ const ERRORS: Record<string, MessageKey> = {
   split_offline: "checkin.err.split_offline",
   on_hold: "checkin.err.on_hold",
   not_online: "online.notOnline",
+  note_required: "workout.needNote",
   already_open: "checkin.err.already_open",
 };
 export type DbError = { message: string; hint?: string | null; code?: string };
