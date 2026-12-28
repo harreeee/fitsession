@@ -3,7 +3,7 @@ import { loadOpenHolds, pausedAccount, type PackageHold } from "@/lib/clientStat
 import ContactForm from "@/components/client/ContactForm";
 import { sessionTypeKey } from "@/lib/sessionMode";
 import { currentPackage as selectCurrentPackage } from "@/lib/businessTime";
-import BalanceCard from "@/components/client/BalanceCard";
+import BalanceRow from "@/components/client/BalanceRow";
 import { useDailyCode } from "@/lib/useDailyCode";
 import ExpiryNotice from "@/components/client/ExpiryNotice";
 import { termText } from "@/lib/packageStatus";
@@ -1050,7 +1050,6 @@ function ClientPortal() {
               <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-yellow-400">{t("client.accountEyebrow")}</p>
               <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">{t("client.accountTitle")}</h1>
             </section>
-            <BalanceCard clientId={client.id} />
 
             <section className="rounded-[28px] border border-white/[0.08] bg-[#0e0e0e] p-5">
               <div className="flex flex-col items-center text-center">
@@ -1127,6 +1126,7 @@ function ClientPortal() {
 
               <div className="mt-5 divide-y divide-white/[0.07] border-t border-white/[0.07]">
                 <ContactForm email={client.email} phone={client.phone} onSaved={(email, phone) => setClient((current) => (current ? { ...current, email, phone } : current))} />
+                <BalanceRow clientId={client.id} />
               </div>
             </section>
 
