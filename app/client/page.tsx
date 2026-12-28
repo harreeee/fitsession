@@ -3,6 +3,8 @@ import { loadOpenHolds, pausedAccount, type PackageHold } from "@/lib/clientStat
 import ContactForm from "@/components/client/ContactForm";
 import { sessionTypeKey } from "@/lib/sessionMode";
 import { currentPackage as selectCurrentPackage } from "@/lib/businessTime";
+import BalanceCard from "@/components/client/BalanceCard";
+import { useDailyCode } from "@/lib/useDailyCode";
 import ExpiryNotice from "@/components/client/ExpiryNotice";
 import { termText } from "@/lib/packageStatus";
 
@@ -12,7 +14,6 @@ import { fetchStaffNames } from "@/lib/staffNames";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { PageSkeleton } from "@/components/ui/PageTitle";
-import QRCode from "qrcode";
 import { getCurrentUserRole } from "../../lib/checkUserRole";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import NewDocuments from "@/components/library/NewDocuments";
@@ -29,7 +30,6 @@ type ClientData = {
   full_name: string;
   email: string | null;
   phone: string | null;
-  qr_token: string | null;
   status: string | null;
   assigned_trainer_id: string | null;
   assigned_nutrition_coach_id: string | null;
@@ -332,6 +332,8 @@ function ClientPortal() {
 
 
   const [client, setClient] = useState<ClientData | null>(null);
+  // Changes once a day; loaded after the client is known.
+  const qrCode = useDailyCode(Boolean(client));
   const [hold, setHold] = useState<PackageHold | null>(null);
   const [split, setSplit] = useState<{ online: number; offline: number } | null>(null);
   const holdFor = client?.id;
@@ -347,7 +349,6 @@ function ClientPortal() {
   const [upcomingBookings, setUpcomingBookings] = useState<UpcomingBooking[]>(
     []
   );
-  const [qrCode, setQrCode] = useState("");
   const [showQrFullscreen, setShowQrFullscreen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [checkingRole, setCheckingRole] = useState(true);
@@ -657,7 +658,7 @@ function ClientPortal() {
     const { data: clientData, error: clientError } = await supabase
       .from("clients")
       .select(
-        `id, full_name, email, phone, qr_token, status, assigned_trainer_id, assigned_nutrition_coach_id,
+        `id, full_name, email, phone, status, assigned_trainer_id, assigned_nutrition_coach_id,
         session_packages (total_sessions, used_sessions, remaining_sessions, status, created_at, expires_at, no_expiry, starts_at)`
       )
       .or(`profile_id.eq.${userData.user.id},email.eq.${loginEmail}`)
@@ -675,18 +676,6 @@ function ClientPortal() {
 
     const cleanClient = clientData as ClientData;
     setClient(cleanClient);
-
-    if (cleanClient.qr_token) {
-      const qrImage = await QRCode.toDataURL(cleanClient.qr_token, {
-        errorCorrectionLevel: "H",
-        margin: 2,
-        width: 700,
-      });
-
-      setQrCode(qrImage);
-    } else {
-      setQrCode("");
-    }
 
     const { data: profileData, error: profileError } = await supabase
       .from("profiles")
@@ -1061,6 +1050,7 @@ function ClientPortal() {
               <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-yellow-400">{t("client.accountEyebrow")}</p>
               <h1 className="mt-2 text-3xl font-semibold tracking-tight text-white">{t("client.accountTitle")}</h1>
             </section>
+            <BalanceCard clientId={client.id} />
 
             <section className="rounded-[28px] border border-white/[0.08] bg-[#0e0e0e] p-5">
               <div className="flex flex-col items-center text-center">
