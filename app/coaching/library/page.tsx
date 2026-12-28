@@ -364,7 +364,7 @@ export default function WorkoutLibraryPage() {
                           </div>
                         ) : null}
                         {canWrite && clients.length && !drafts.length ? (
-                          <div className="mt-3"><ClientPicker label={t("prog.assignFromLibrary")} clients={clients} value="" onChange={(id) => router.push(`/coaching/clients/${id}?assign=${encodeURIComponent(program.name)}`)} /></div>
+                          <div className="mt-3"><ClientPicker showLeft label={t("prog.assignFromLibrary")} clients={clients} value="" onChange={(id) => router.push(`/coaching/clients/${id}?assign=${encodeURIComponent(program.name)}`)} /></div>
                         ) : null}
                         {canWrite ? <button type="button" aria-expanded={editingProgram} onClick={() => setEditingProgram(!editingProgram)} className="min-h-11 text-sm text-zinc-300 underline">{t("lib.editProgram")}</button> : null}
                         {editingProgram ? <ProgramForm key={program.name} program={program} onSaved={() => { setEditingProgram(false); setMessage(t("workout.saved")); void load(); }} onCancel={() => setEditingProgram(false)} /> : null}

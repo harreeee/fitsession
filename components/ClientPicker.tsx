@@ -2,15 +2,16 @@
 
 import { useId, useRef, useState } from "react";
 import ClientAvatar from "@/components/ClientAvatar";
-import { plainText, useClientEmails } from "@/lib/clientCards";
+import { plainText, useClientEmails, useSessionsLeft } from "@/lib/clientCards";
 import { useI18n } from "@/lib/i18n";
 
 type Client = { id: string; full_name: string };
 
 /** Choose one client by photo, name or email. Used instead of a plain list, which cannot show photos. */
-export default function ClientPicker({ clients, value, onChange, label, hideLabel, disabled }: { clients: Client[]; value: string; onChange: (id: string) => void; label: string; hideLabel?: boolean; disabled?: boolean }) {
+export default function ClientPicker({ clients, value, onChange, label, hideLabel, disabled, showLeft }: { clients: Client[]; value: string; onChange: (id: string) => void; label: string; hideLabel?: boolean; disabled?: boolean; showLeft?: boolean }) {
   const { t } = useI18n();
   const emailOf = useClientEmails(clients.map((c) => c.id));
+  const left = useSessionsLeft(clients.map((c) => c.id), Boolean(showLeft));
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
@@ -32,6 +33,7 @@ export default function ClientPicker({ clients, value, onChange, label, hideLabe
         <span className="block truncate text-base font-semibold text-white">{c.full_name}</span>
         {emailOf(c.id) ? <span className="block truncate text-sm font-normal text-zinc-300">{emailOf(c.id)}</span> : null}
       </span>
+      {left.has(c.id) ? <span className={`shrink-0 text-sm font-semibold ${left.get(c.id) ? "text-zinc-200" : "text-rose-200"}`}>{t("picker.left", { count: left.get(c.id)! })}</span> : null}
     </>
   );
 

@@ -2,6 +2,7 @@
 
 import ChatLink from "@/components/chat/ChatLink";
 import ClientPicker from "@/components/ClientPicker";
+import ClientAvatar from "@/components/ClientAvatar";
 import ClientEmail from "@/components/ClientEmail";
 import { splitSessionText } from "@/lib/sessionRecord";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +37,8 @@ type ScanResult = {
 type SessionType = "training" | "nutrition_follow_up";
 
 type SessionStatus = "success" | "no_show" | "late_cancel";
+/** What the client's code did: finished the workout saved before, found it finished already, or found nothing saved. */
+type SavedSession = { state: "done"; client_id: string; client_name: string; title: string; remaining: number | null } | { state: "already"; client_id: string; client_name: string; at: string } | { state: "none"; qr: string };
 type MobileTab = "home" | "scan" | "client" | "profile";
 
 type LeadStatus =
@@ -1394,6 +1397,16 @@ export default function TrainerScanPage() {
     }catch{return null;}
   }
 
+  function showFinished(saved:Exclude<SavedSession,{state:"none"}>){
+    toScanTop();
+    if(saved.state==="already"){setLastScannedClientName("");setLaterMessage(t("scan.already",{name:saved.client_name,time:time(saved.at)}));return;}
+    setLastScannedType("training");setLastScannedStatus("success");setRecordMode("offline");
+    setLastScannedClientId(saved.client_id);setLastScannedClientName(saved.client_name);setLastScannedRemaining(saved.remaining);setLastScannedAt(new Date().toISOString());
+    setResult({type:"success",message:t("scan.finished",{name:saved.client_name,title:saved.title,count:saved.remaining??0})});
+    void prepareCelebrations().then(()=>playBadge({value:t("celebrate.sessionSaved"),label:t("celebrate.sessionLeft",{name:saved.client_name,count:saved.remaining??0}),roll:saved.remaining===null?null:{from:saved.remaining+1,to:saved.remaining}}));
+    if(isValidUuid(trainerId))void fetchTrainerStats(trainerId);
+  }
+
   async function markSession(qrToken:string,sessionType:SessionType,sessionStatus:SessionStatus,online=false,scanned=false) {
     if(pendingScanRef.current)return;
     try {
@@ -1419,9 +1432,18 @@ export default function TrainerScanPage() {
         qrToken=String(data);
       }else if(scanned){
         // Only today's code counts; a photo of an earlier one is refused.
-        const {data,error}=await supabase.rpc("scan_client_code",{p_code:qrToken});
-        if(error)throw new Error(checkinError(error,t));
-        qrToken=String(data);
+        if(sessionType==="training"&&sessionStatus==="success"){
+          // The workout was saved before: this scan records and charges it, no form.
+          const {data,error}=await supabase.rpc("finish_saved_session",{p_code:qrToken,p_booking_id:new URLSearchParams(window.location.search).get("bookingId")});
+          if(error)throw new Error(checkinError(error,t));
+          const saved=data as SavedSession;
+          if(saved.state!=="none")return showFinished(saved);
+          qrToken=saved.qr;
+        }else{
+          const {data,error}=await supabase.rpc("scan_client_code",{p_code:qrToken});
+          if(error)throw new Error(checkinError(error,t));
+          qrToken=String(data);
+        }
       }
       const {data,error}=await supabase.rpc("fxa_preview_session",{p_qr_token:qrToken.trim(),p_session_type:sessionType,p_session_status:sessionType==="nutrition_follow_up"?"success":sessionStatus});
       if(error)throw new Error(checkinError(error,t));
@@ -1953,6 +1975,7 @@ export default function TrainerScanPage() {
         >
           <div className="mx-auto max-w-2xl">
             {result.type === "error" && !showNoteBox && !waiting && !scannerStarted ? <p role="alert" className={`mb-4 rounded-2xl border p-4 text-sm leading-6 ${getResultClass("error")}`}>{result.message}</p> : null}
+            {result.type === "success" && result.message && !showNoteBox && !waiting && !scannerStarted ? <p role="status" className={`mb-4 rounded-2xl border p-4 text-base font-semibold leading-7 ${getResultClass("success")}`}>{result.message}</p> : null}
             {laterMessage && !showNoteBox && !waiting && !scannerStarted ? <p role="status" className="mb-4 rounded-2xl border border-yellow-400/40 bg-yellow-400/10 p-4 text-sm text-yellow-100">{laterMessage}</p> : null}
             {trainerId && !scannerStarted && !showNoteBox ? <OpenCheckins userId={trainerId} refresh={checkinTick} hideId={waiting?.id} onOpen={showCheckin} /> : null}
             {waiting && !scannerStarted ? (
@@ -2166,7 +2189,7 @@ export default function TrainerScanPage() {
               </div>
             ) : null}
 
-            {!scannerStarted && result.message && result.type !== "error" && !(showNoteBox && result.type === "success") ? (
+            {!scannerStarted && result.message && result.type !== "error" && result.type !== "success" ? (
               <div className="mt-7">
                 <div
                   className={`rounded-2xl border p-4 text-sm leading-6 ${getResultClass(
@@ -2178,15 +2201,20 @@ export default function TrainerScanPage() {
               </div>
             ) : null}
 
-            {/* Read but not saved: nothing is charged yet, so this must not look finished. */}
+            {/* No workout was saved before this scan: nothing is charged yet, so this must not look finished. */}
             {showNoteBox && !recordDue && !onlineRecord && lastScannedClientName ? (
               <section className="mt-6 rounded-2xl border border-yellow-400/40 bg-yellow-400/10 p-4">
-                <p className="text-lg font-semibold text-white">{lastScannedClientName}</p>
-                <ClientEmail id={lastScannedClientId} />
-                <p className="mt-2 text-base font-semibold text-yellow-100">{t("scan.notSavedYet")}</p>
-                {lastScannedClientId && lastScannedType === "training" ? (
-                  <Link href={`/coaching/clients/${lastScannedClientId}?log=1`} className="mt-3 flex min-h-12 w-full items-center justify-center rounded-2xl border border-white/20 px-4 text-sm font-bold text-white">
-                    {t("workout.recordWeights")}
+                <div className="flex items-center gap-3">
+                  <ClientAvatar id={lastScannedClientId} name={lastScannedClientName} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-lg font-semibold text-white">{lastScannedClientName}</p>
+                    <ClientEmail id={lastScannedClientId} />
+                  </div>
+                </div>
+                <p className="mt-3 text-base leading-7 text-yellow-100">{t(lastScannedType === "training" && lastScannedStatus === "success" ? "scan.nothingSaved" : "scan.notSavedYet")}</p>
+                {lastScannedClientId && lastScannedType === "training" && lastScannedStatus === "success" ? (
+                  <Link href={`/coaching/session?client=${lastScannedClientId}`} onClick={() => closeRecord()} className="mt-3 flex min-h-12 w-full items-center justify-center rounded-2xl border border-white/20 px-4 text-base font-bold text-white">
+                    {t("scan.saveWorkoutFirst")}
                   </Link>
                 ) : null}
               </section>
@@ -2228,14 +2256,6 @@ export default function TrainerScanPage() {
                       Recorded
                     </span>
                   </div>
-                  {lastScannedClientId && lastScannedType === "training" ? (
-                    <Link
-                      href={`/coaching/clients/${lastScannedClientId}?log=1`}
-                      className="mt-4 flex min-h-12 w-full items-center justify-center rounded-2xl bg-yellow-400 px-4 text-sm font-black text-black"
-                    >
-                      {t("workout.recordWeights")}
-                    </Link>
-                  ) : null}
 
                   <div className="mt-4 space-y-3 text-sm">
                     <div className="flex items-center justify-between gap-4">

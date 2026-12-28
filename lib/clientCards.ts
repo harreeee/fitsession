@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { supabase } from "@/lib/supabaseClient";
 
 type Id = string | null | undefined;
@@ -86,6 +86,24 @@ export function useClientEmails(ids: Id[]) {
 export function useClientPhoto(id: Id) {
   const known = useCards([id]);
   return (id && known.get(id)?.photo) || "";
+}
+
+/** Sessions left per client. Read again on every screen, since a scan changes it; undefined while unknown. */
+export function useSessionsLeft(ids: string[], enabled = true) {
+  const [left, setLeft] = useState<ReadonlyMap<string, number>>(new Map());
+  const key = enabled ? [...new Set(ids)].sort().join(",") : "";
+  useEffect(() => {
+    if (!key) return;
+    let alive = true;
+    const all = key.split(",");
+    for (let i = 0; i < all.length; i += 500) {
+      void supabase.rpc("client_sessions_left", { p_ids: all.slice(i, i + 500) }).then(({ data }) => {
+        if (alive && data) setLeft((now) => new Map([...now, ...(data as { id: string; remaining: number }[]).map((row) => [row.id, row.remaining] as const)]));
+      });
+    }
+    return () => { alive = false; };
+  }, [key]);
+  return left;
 }
 
 /** "Name · email" for places that take plain text. */

@@ -2,7 +2,7 @@
 
 import ClientAvatar from "@/components/ClientAvatar";
 import ClientEmail from "@/components/ClientEmail";
-import { useClientEmails } from "@/lib/clientCards";
+import { plainText, useClientEmails, useSessionsLeft } from "@/lib/clientCards";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
@@ -164,7 +164,7 @@ export default function StartSessionPage() {
   const otherWorkouts = workouts.filter((w) => w.id !== nextWorkout?.id).sort((a, b) => (a.program_position ?? 99) - (b.program_position ?? 99));
 
   const lastSets = useMemo(() => lastSetsByItem(sessions), [sessions]);
-  const query = search.trim().toLowerCase();
+  const query = plainText(search.trim());
   const bookedIds = new Map(booked.map((b) => [b.client_id, b.starts_at]));
   const todayClients = clients.filter((c) => bookedIds.has(c.id));
   const isManagement = access.role === "admin" || access.role === "manager";
@@ -174,7 +174,8 @@ export default function StartSessionPage() {
   const listed = new Set([...mine, ...todayClients].map((c) => c.id));
   const onlineOthers = online.flatMap((row) => clients.filter((c) => c.id === row.id && !listed.has(c.id)));
   const emailOf = useClientEmails(clients.map((c) => c.id));
-  const matches = query ? clients.filter((c) => `${c.full_name} ${emailOf(c.id)}`.toLowerCase().includes(query)).slice(0, 30) : [];
+  const left = useSessionsLeft(clients.map((c) => c.id));
+  const matches = query ? clients.filter((c) => plainText(`${c.full_name} ${emailOf(c.id)}`).includes(query)).slice(0, 30) : [];
 
   const steps: { id: Step; label: string }[] = [
     { id: "client", label: t("session.step1") },
@@ -184,16 +185,27 @@ export default function StartSessionPage() {
   ];
   const stepIndex = steps.findIndex((s) => s.id === step);
 
+  function leftText(id: string) {
+    const remote = onlineOf.get(id);
+    const count = left.get(id) ?? remote?.remaining;
+    if (count === undefined) return null;
+    const split = remote?.mode === "mix" && remote.online_left !== null ? ` · ${remote.online_left} online` : "";
+    return <span className={`block text-sm font-semibold ${count > 0 ? "text-emerald-200" : "text-rose-200"}`}>{t("picker.left", { count })}{split}</span>;
+  }
+
   function clientButton(row: ClientRow) {
     const startsAt = bookedIds.get(row.id);
     const remote = onlineOf.get(row.id);
     return (
       <li key={row.id}>
         <button type="button" onClick={() => chooseClient(row)} disabled={busy} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] px-4 text-left disabled:opacity-50">
-          <ClientAvatar id={row.id} name={row.full_name} />
-          <span className="min-w-0 flex-1 font-semibold text-white">{row.full_name}<ClientEmail id={row.id} /></span>
-          {remote ? <span className="shrink-0 text-right text-sm font-semibold text-sky-300">{remote.mode === "mix" ? "Mix" : "Online"}<span className="block font-normal text-zinc-300">{t(remote.mode === "mix" && remote.online_left !== null ? "online.countOnline" : "online.count", { count: onlineLeft(remote) })}</span></span> : row.relation === "substitute" ? <span className="text-xs font-semibold text-sky-300">{t("session.covering")}</span> : row.relation === "other" ? <span className="text-xs font-semibold text-zinc-400">{t("session.other")}</span> : null}
-          {startsAt ? <span className="text-sm text-yellow-300">{formatClock(startsAt)}</span> : null}
+          <ClientAvatar id={row.id} name={row.full_name} className="h-12 w-12 text-base" />
+          <span className="min-w-0 flex-1 py-2 text-base font-semibold text-white"><span className="block truncate">{row.full_name}</span><ClientEmail id={row.id} />{leftText(row.id)}</span>
+          <span className="shrink-0 text-right text-sm font-semibold">
+            {startsAt ? <span className="block text-yellow-300">{formatClock(startsAt)}</span> : null}
+            {remote ? <span className="block text-sky-300">{remote.mode === "mix" ? "Mix" : "Online"}</span> : null}
+            {row.relation === "substitute" ? <span className="block text-sky-300">{t("session.covering")}</span> : row.relation === "other" ? <span className="block text-zinc-300">{t("session.other")}</span> : null}
+          </span>
         </button>
       </li>
     );
@@ -225,8 +237,12 @@ export default function StartSessionPage() {
 
         {client && step !== "client" ? (
           <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-[#111] px-4 py-3">
-            <p className="truncate text-lg font-semibold">{client.full_name}</p>
-            <ClientEmail id={client.id} />
+            <ClientAvatar id={client.id} name={client.full_name} className="h-12 w-12 text-base" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-lg font-semibold">{client.full_name}</p>
+              <ClientEmail id={client.id} />
+              {step === "done" ? null : leftText(client.id)}
+            </div>
             {step !== "done" ? (
               <button type="button" onClick={() => { setStep("client"); setClient(null); setWorkout(null); }} className="shrink-0 text-sm text-zinc-300 underline">
                 {t("session.changeClient")}
