@@ -330,10 +330,16 @@ function ClientPortal() {
 
   const [client, setClient] = useState<ClientData | null>(null);
   const [hold, setHold] = useState<PackageHold | null>(null);
+  const [split, setSplit] = useState<{ online: number; offline: number } | null>(null);
   const holdFor = client?.id;
   useEffect(() => {
-    if (holdFor) void loadOpenHolds().then((holds) => setHold(holds.get(holdFor) || null));
-  }, [holdFor]);
+    if (!holdFor) return;
+    void loadOpenHolds().then((holds) => setHold(holds.get(holdFor) || null));
+    void supabase.rpc("package_split", { p_client_id: holdFor }).then(({ data }) => {
+      const row = (data as { online_left: number | null; offline_left: number | null }[] | null)?.[0];
+      setSplit(row && row.online_left !== null && row.offline_left !== null ? { online: row.online_left, offline: row.offline_left } : null);
+    });
+  }, [holdFor, client?.session_packages]);
   const [feedback, setFeedback] = useState<{ data: MyFeedback; now: number } | null>(null);
   const [upcomingBookings, setUpcomingBookings] = useState<UpcomingBooking[]>(
     []
@@ -887,6 +893,7 @@ function ClientPortal() {
                     </span>
                     <span className="text-sm text-zinc-500">{t("client.ofTotal", { total: activePackage?.total_sessions ?? 0 })}</span>
                   </p>
+                  {split ? <p className="mt-1 text-base font-semibold text-white">{t("split.now", split)}</p> : null}
                   {hold ? (
                     <p className="mt-1 text-sm font-semibold text-sky-200">{t("hold.badge", { date: formatDay(hold.starts_on, { day: "numeric", month: "short", year: "numeric" }) })}</p>
                   ) : packageStatus === "expired" ? (

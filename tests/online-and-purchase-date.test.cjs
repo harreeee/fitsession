@@ -59,6 +59,72 @@ test('purchase date: dates the purchase and the payment; refused in the future',
   const [{ id }] = await rows('select fxa_create_client($1,$2,$3) id', [crypto.randomUUID(), { full_name: 'New' }, { ...pack, purchased_on: d.past }]);
   assert.equal((await admin("select to_char(created_at at time zone 'America/Toronto','YYYY-MM-DD') b from client_purchases where client_id=$1", [id]))[0].b, d.past);
 });
+test('online list and mix split', async () => {
+  await as(null);
+  await db.exec('alter table session_history add column if not exists charge_units int;');
+  const F = '20270107100000_online_list_and_mix_split'; await db.exec(read(M + F + '.sql')); await db.exec(read(M + F + '.sql'));
+  const mode = (m) => admin('update clients set session_mode=$1 where id=$2', [m, c.A]);
+  const split = async (who = 'admin') => { await as(who); return (await rows('select * from package_split($1)', [c.A]))[0]; };
+  const fresh = async () => { await admin('delete from session_history'); };
+  { // any coach records alone for online and mix clients; the rest must be scanned
+    await mode('online');
+    await save('ptB', 'online'); assert.equal(await left(), 11);
+    await fresh(); await save('ptB', 'online', 'no_show'); assert.equal(await left(), 10);
+    await as('ptB'); const list = await rows('select * from online_session_clients()');
+    assert.deepEqual([list.length, list[0].remaining, list[0].online_left, list[0].pt], [1, 10, null, 'ptA']);
+    for (const m of [null, 'offline']) {
+      await mode(m); await fresh();
+      for (const who of ['ptA', 'ptB', 'ncA', 'admin']) await assert.rejects(save(who, 'online'), /checks in with the app/, `${m} ${who}`);
+      await as('ptB'); assert.equal((await rows('select * from online_session_clients()')).length, 0);
+    }
+    await mode('online'); await assert.rejects(save('ptB', 'offline'), /checks in with the app/);
+  }
+  { // mix: each session uses its own kind; a used-up kind is refused
+    await mode('mix'); await fresh();
+    await admin("update app_policies set mode='off' where feature='dual_qr'");
+    await as('admin'); await assert.rejects(rows('select set_package_split($1,13)', [c.A]), /between 0 and 10/);
+    await as('ptA'); await assert.rejects(rows('select set_package_split($1,1)', [c.A]), /Access denied/);
+    await as('admin'); await rows('select set_package_split($1,9)', [c.A]);
+    assert.deepEqual(await split(), { remaining: 10, online_left: 9, offline_left: 1 });
+    await save('ptA', 'offline'); assert.deepEqual(await split('clientA'), { remaining: 9, online_left: 9, offline_left: 0 });
+    await admin("update session_history set created_at=now()-interval '31 minutes'");
+    await assert.rejects(save('ptA', 'offline'), /No offline sessions left/); assert.equal(await left(), 9);
+    await save('ptB', 'online'); assert.deepEqual(await split(), { remaining: 8, online_left: 8, offline_left: 0 });
+    await as('admin'); await rows('select set_package_split($1,0)', [c.A]);
+    await admin("update session_history set created_at=now()-interval '31 minutes'");
+    await assert.rejects(save('ptA', 'online'), /No online sessions left/);
+    await as('clientB'); await assert.rejects(rows('select * from package_split($1)', [c.A]), /Access denied/);
+  }
+  { // admin types x online + y offline when selling a mix package
+    const renew = async (pack) => { await as('admin'); return rows('select fxa_renew_package($1,$2,$3)', [crypto.randomUUID(), c.A, { value: 100, paid: 40, ...pack }]); };
+    await assert.rejects(renew({ sessions: 10 }), /mix/i);
+    await assert.rejects(renew({ sessions: 10, online_sessions: 11 }), /mix/i);
+    await renew({ sessions: 10, online_sessions: 7 });
+    assert.deepEqual(await split(), { remaining: 18, online_left: 7, offline_left: 11 });
+    await admin('update session_packages set online_base=null, split_from=null');
+    await assert.rejects(renew({ sessions: 10, online_sessions: 7 }), /current sessions first/);
+    await as('admin');
+    const [{ id }] = await rows('select fxa_create_client($1,$2,$3) id', [crypto.randomUUID(), { full_name: 'Mix', session_mode: 'mix' }, { sessions: 36, online_sessions: 30, value: 0, paid: 0 }]);
+    const [n] = await rows('select * from package_split($1)', [id]);
+    assert.deepEqual([n.online_left, n.offline_left], [30, 6]);
+    await rows('select fxa_create_client($1,$2,$3) id', [crypto.randomUUID(), { full_name: 'On', session_mode: 'online' }, { sessions: 5, value: 0, paid: 0 }]);
+  }
+  { // the client is told the kind, what is left, the expiry and the balance; staff get a start and a report
+    await admin("update app_policies set mode='all', effective_from=now()-interval '1 day'"); await fresh();
+    await admin("update session_packages set expires_at='2099-01-30' where client_id=$1", [c.A]);
+    await as('admin'); await rows('select set_package_split($1,5)', [c.A]);
+    await save('ptB', 'online');
+    await as('clientA'); const [n] = await rows('select session_mode, online_left, offline_left, expires_at::text e, balance_due::float b from my_session_notices()');
+    assert.equal(n.session_mode, 'online'); assert.equal(n.online_left, 4); assert.equal(n.e, '2099-01-30'); assert.ok(n.b >= 60);
+    await admin("update session_history set session_topic='Chân', session_content='Squat 3x10'");
+    await as('ptA'); assert.equal((await rows('select * from online_prefill($1)', [c.A]))[0].content, 'Squat 3x10');
+    await assert.rejects(rows('select * from online_session_report()'), /Access denied/);
+    await as('admin'); const [r] = await rows('select * from online_session_report()');
+    assert.deepEqual([r.staff_name, r.sessions, r.clients, r.without_app], ['ptB', 1, 1, 0]);
+  }
+  await as(null); await db.exec(read(`supabase/rollback/${F}_down.sql`));
+  assert.equal((await rows("select 1 from information_schema.columns where column_name='online_base'")).length, 0);
+});
 test('rollback puts both back', async () => {
   await as(null);
   await db.exec(read('supabase/rollback/20270106110000_purchase_date_down.sql'));

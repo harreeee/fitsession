@@ -5,8 +5,8 @@ import { useEffect, useState } from "react";
 import { useI18n } from "@/lib/i18n";
 import { supabase } from "@/lib/supabaseClient";
 
-/** The client is not there to show a code: absent, or training online. Own clients only. */
-export default function AbsencePicker({ onPick, online = false }: { onPick: (qrToken: string) => void; online?: boolean }) {
+/** No-show or late cancel: the client is not there to show a code. Own clients on the new way only. */
+export default function AbsencePicker({ onPick }: { onPick: (qrToken: string) => void }) {
   const { t } = useI18n();
   const [clients, setClients] = useState<{ id: string; full_name: string }[]>([]);
   const [id, setId] = useState("");
@@ -14,11 +14,11 @@ export default function AbsencePicker({ onPick, online = false }: { onPick: (qrT
 
   useEffect(() => {
     let alive = true;
-    void supabase.rpc(online ? "my_online_clients" : "my_checkin_clients").then(({ data }) => { if (alive) setClients((data || []) as { id: string; full_name: string }[]); });
+    void supabase.rpc("my_checkin_clients").then(({ data }) => { if (alive) setClients((data || []) as { id: string; full_name: string }[]); });
     return () => {
       alive = false;
     };
-  }, [online]);
+  }, []);
   if (!clients.length) return null;
 
   async function pick() {
@@ -29,10 +29,10 @@ export default function AbsencePicker({ onPick, online = false }: { onPick: (qrT
 
   return (
     <div className="mt-4 rounded-2xl border border-white/15 bg-[#141414] p-4">
-      <ClientPicker label={t(online ? "checkin.online" : "checkin.absent")} clients={clients} value={id} onChange={setId} />
+      <ClientPicker label={t("checkin.absent")} clients={clients} value={id} onChange={setId} />
       {message ? <p role="alert" className="mt-2 text-sm text-rose-200">{message}</p> : null}
-      <button type="button" disabled={!id} onClick={pick} className="mt-3 min-h-12 w-full rounded-2xl border border-yellow-400 text-sm font-black text-yellow-300 disabled:opacity-40">{t(online ? "checkin.onlineNext" : "checkin.absentNext")}</button>
-      <p className="mt-2 text-sm text-zinc-400">{t(online ? "checkin.onlineHint" : "checkin.absentHint")}</p>
+      <button type="button" disabled={!id} onClick={pick} className="mt-3 min-h-12 w-full rounded-2xl border border-yellow-400 text-sm font-black text-yellow-300 disabled:opacity-40">{t("checkin.absentNext")}</button>
+      <p className="mt-2 text-sm text-zinc-400">{t("checkin.absentHint")}</p>
     </div>
   );
 }
