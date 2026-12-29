@@ -58,7 +58,7 @@ export default function ManageProgram({ program, singles, templates, programs, e
       </div>
       <DayRows rows={rows} onChange={setRows} templates={new Map(templates.map((x) => [x.id, x]))} exercises={exercises} removable />
       <label className="mt-3 block text-sm text-zinc-300">{t("prog.add")}
-        <select value="" disabled={rows.length >= 14} onChange={(e) => add(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-white/15 bg-black px-3 text-base text-white">
+        <select value="" disabled={rows.length >= 60} onChange={(e) => add(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-white/15 bg-black px-3 text-base text-white">
           <option value="">…</option>
           {free.length ? <optgroup label={t("prog.addOwn")}>{free.map((w) => <option key={w.id} value={`own:${w.id}`}>{inLanguage(lang, w.title, w.title_en)}</option>)}</optgroup> : null}
           {byProgram(templates).map(([code, group]) => {

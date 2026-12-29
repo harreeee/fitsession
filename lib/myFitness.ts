@@ -1,11 +1,11 @@
 // A trainer's own training. Private tables (staff_fitness_*): no client, package or session is involved.
 import type { Language } from "@/lib/i18n";
 import type { MessageKey } from "@/lib/i18n";
-import type { OwnStore, OwnWorkout } from "@/components/workouts/OwnWorkoutForm";
+import type { OwnExercise, OwnStore, OwnWorkout } from "@/components/workouts/OwnWorkoutForm";
 import { newOwnWorkout } from "@/components/workouts/OwnWorkoutForm";
 import type { ClientProgram, ProgramDay } from "@/lib/programs";
 import { supabase } from "@/lib/supabaseClient";
-import { prescription } from "@/lib/workoutPlan";
+import { choices, isTimed, prescription, repsBySet, rowNames, setCount } from "@/lib/workoutPlan";
 import { inLanguage, type ClientWorkoutItem, type SetLog, type WorkoutSession } from "@/lib/workouts";
 
 type T = (key: MessageKey, values?: Record<string, string | number>) => string;
@@ -43,17 +43,18 @@ export async function loadMyFitness() {
   };
 }
 
-/** A routine or a program day as a workout to fill in. An exercise listed twice becomes one with all its sets. */
+/** A routine or a program day as a workout to fill in. Extra work (GPP) is offered to tick, not added. */
 export function fromRoutine(routine: Routine, t: T, lang: Language): OwnWorkout {
-  const exercises: OwnWorkout["exercises"] = [];
-  for (const item of routine.items) {
-    const rows = Array.from({ length: Math.min(20, Math.max(1, item.sets)) }, () => ({ kg: "", reps: "" }));
-    const target = [item.reps ? prescription(item, t) : "", item.notes].filter(Boolean).join(" · ");
-    const same = exercises.find((e) => e.name === item.exercise_name);
-    if (same) { same.rows = [...same.rows, ...rows].slice(0, 20); same.target = [same.target, target].filter(Boolean).join(" + "); }
-    else if (exercises.length < 30) exercises.push({ id: item.exercise_id, name: item.exercise_name, name_en: item.exercise_name_en, rows, target });
-  }
-  return { ...newOwnWorkout(exercises, inLanguage(lang, routine.title, routine.title_en).slice(0, 120)), routineId: routine.id };
+  const fill = (item: ClientWorkoutItem): OwnExercise => ({
+    id: item.exercise_id, name: item.exercise_name, name_en: item.exercise_name_en, title: rowNames(item, lang).library ? rowNames(item, lang).title : undefined,
+    rows: Array.from({ length: Math.min(20, Math.max(1, setCount(item))) }, () => ({ kg: "", reps: "" })),
+    timed: isTimed(item) || undefined, swaps: item.plan?.substitution_candidates_en,
+    target: [item.plan?.block.block_type === "superset" ? `${t("plan.superset")} ${item.plan.block.block_name}` : "", item.reps ? prescription(item, t) : "", item.notes].filter(Boolean).join(" · "),
+    guide: item.plan?.guide?.[lang], how: item.plan?.how?.[lang], video: item.video_url || item.plan?.source_video || undefined, reps: repsBySet(item) || undefined,
+  });
+  const exercises = routine.items.filter((item) => !item.plan?.block.choose).slice(0, 30).map(fill);
+  const options = choices(routine.items).map(({ rows, count, whole, block }) => ({ name: block.block_name, count, whole, exercises: rows.map((item) => ({ ...fill(item), option: item.id })) }));
+  return { ...newOwnWorkout(exercises, inLanguage(lang, routine.title, routine.title_en).slice(0, 120)), routineId: routine.id, ...(options.length ? { options } : {}) };
 }
 
 export const MY_STORE: OwnStore = {

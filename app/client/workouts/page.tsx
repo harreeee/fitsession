@@ -7,8 +7,8 @@ import OwnWorkoutForm, { fromSession, newOwnWorkout, readOwnDraft, type OwnWorko
 import ProgramDayList from "@/components/programs/ProgramDayList";
 import ProgramHistory from "@/components/programs/ProgramHistory";
 import ProgramSummary from "@/components/programs/ProgramSummary";
-import { BlockHeader } from "@/components/workouts/WorkoutPlan";
-import { prescription, toBlocks } from "@/lib/workoutPlan";
+import { BlockHeader, RowGuide } from "@/components/workouts/WorkoutPlan";
+import { prescription, rowNames, toBlocks } from "@/lib/workoutPlan";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -27,7 +27,6 @@ import {
   lastSetsByName,
   loadClientWorkouts,
   loadWorkoutSessions,
-  recordedName,
   setsByExercise,
   sortItems,
   type ClientWorkout,
@@ -166,15 +165,16 @@ export default function ClientWorkoutsPage() {
           <li key={item.id} className="rounded-2xl bg-black/40 p-3">
             {block && index === 0 ? <div className="mb-2"><BlockHeader block={block} /></div> : null}
             <div className="flex items-start justify-between gap-2">
-              <p className="font-medium text-white">{recordedName(item, lang)}</p>
-              {item.video_url ? (
-                <a href={item.video_url} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-semibold text-yellow-300 underline">{t("workout.watch")}</a>
+              <p className="font-medium text-white">{rowNames(item, lang).title}{rowNames(item, lang).library ? <span className="block text-sm font-normal text-zinc-400">{rowNames(item, lang).library}</span> : null}</p>
+              {item.video_url || item.plan?.source_video ? (
+                <a href={item.video_url || item.plan?.source_video} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-semibold text-yellow-300 underline">{t("workout.watch")}</a>
               ) : null}
             </div>
             <p className="text-xs text-zinc-400">
               {prescription(item, t)}
               {item.target_kg !== null ? ` · ${item.target_kg} ${t("workout.kg")}` : ""}
             </p>
+            <RowGuide plan={item.plan} />
             {item.notes ? <p className="text-xs text-zinc-500">{item.notes}</p> : null}
             {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
           </li>

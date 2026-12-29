@@ -17,15 +17,27 @@ export type PlanBlock = {
   round_targets_by_week?: number[];
   rest_between_exercises_seconds_range?: Range;
   rest_after_round_seconds_range?: Range;
+  /** Extra work after the main exercises: tick up to this many of its rows, or none. */
+  choose?: number;
 };
+type TwoLanguages = { vi: string; en: string };
 
 export type ItemPlan = {
   block: PlanBlock;
   order: number;
   coach_note?: string;
   substitution_candidates_en?: string[];
+  /** The name the program uses, when the library calls the exercise something else. */
+  source_name?: string;
+  /** How to do the exercise, and how to train it here. Both are for whoever trains. */
+  how?: TwoLanguages;
+  guide?: TwoLanguages;
+  /** The program's own video, for a library exercise without one. */
+  source_video?: string;
   method_options?: { method: string; details?: string; note?: string; mini_reps?: string; activation_sets?: number; activation_reps_range?: number[]; mini_sets?: number; mini_rest_seconds_range?: number[] }[];
-  prescription: { quantity_unit: "reps" | "seconds"; quantity_range: Range; per_side: boolean; rir_range?: Range; rest_after_set_seconds_range?: Range; duration_targets_by_week_seconds?: number[] };
+  prescription: { quantity_unit: "reps" | "seconds"; quantity_range: Range; per_side: boolean; rir_range?: Range; rest_after_set_seconds_range?: Range; duration_targets_by_week_seconds?: number[];
+    /** The notation of the source, such as 6-8-10-12-10-8-6 or 6RM, and the reps of each set to record. */
+    text?: string; reps_by_set?: number[]; rpe?: number };
   /** The values the row started with. A value a coach changed is shown instead of the range. */
   start: { sets: number; reps: string; rest_seconds: number | null };
 };
@@ -64,12 +76,31 @@ export function prescription(row: Row, t: T) {
   const { plan } = row;
   if (!plan) return `${row.sets} × ${row.reps}${row.rest_seconds ? ` · ${t("workout.restShort", { seconds: row.rest_seconds })}` : ""}`;
   const rx = plan.prescription;
-  const reps = row.reps !== plan.start.reps ? row.reps : (rx.quantity_unit === "seconds" ? seconds(rx.quantity_range, t) : range(rx.quantity_range)) + (rx.per_side ? t("plan.perSide") : "");
+  const reps = row.reps !== plan.start.reps ? row.reps : rx.text || (rx.quantity_unit === "seconds" ? seconds(rx.quantity_range, t) : range(rx.quantity_range)) + (rx.per_side ? t("plan.perSide") : "");
   const group = isGroup(plan.block);
   const rest = row.rest_seconds !== plan.start.rest_seconds
     ? row.rest_seconds ? t("workout.restShort", { seconds: row.rest_seconds }) : ""
     : !group && rx.rest_after_set_seconds_range ? t("plan.rest", { value: seconds(rx.rest_after_set_seconds_range, t) }) : "";
-  return [group && row.sets === plan.start.sets ? reps : `${row.sets} × ${reps}`, rx.rir_range ? `RIR ${range(rx.rir_range)}` : "", rest].filter(Boolean).join(" · ");
+  return [group && plan.block.rounds_range && row.sets === plan.start.sets ? reps : `${row.sets} × ${reps}`, rx.rir_range ? `RIR ${range(rx.rir_range)}` : "", rx.rpe ? `RPE ${rx.rpe}` : "", rest].filter(Boolean).join(" · ");
+}
+
+const unchanged = (row: Row) => Boolean(row.plan && row.sets === row.plan.start.sets && row.reps === row.plan.start.reps);
+/** The reps of every set when they differ, as in a Pyramid: one line to fill in for each. */
+export const repsBySet = (row: Row) => (unchanged(row) && row.plan?.prescription.reps_by_set) || null;
+export const setCount = (row: Row) => repsBySet(row)?.length || row.sets;
+
+type Named = { exercise_name: string; exercise_name_en: string | null; plan?: ItemPlan | null };
+/** The program's name for the exercise first, and the library's below it when that is another one. */
+export function rowNames(row: Named, lang: "vi" | "en") {
+  const library = lang === "en" ? row.exercise_name_en || row.exercise_name : row.exercise_name;
+  const source = row.plan?.source_name;
+  return { title: source || library, library: source && source.toLowerCase() !== library.toLowerCase() ? library : "" };
+}
+
+/** The rows of a block of which some are chosen, one entry per block. */
+export type Choice<R> = { block: PlanBlock; rows: R[]; count: number; /** Ticked together, as a superset. */ whole: boolean };
+export function choices<R extends Row>(rows: R[]): Choice<R>[] {
+  return toBlocks(rows.filter((row) => row.plan?.block.choose)).map(({ block, rows: list }) => ({ block: block!, rows: list, count: block!.choose!, whole: isGroup(block!) && list.length === block!.choose }));
 }
 
 /** "Superset · 2 rounds · 0–30s between exercises · 75s after each round" */
@@ -123,6 +154,6 @@ export function toBlocks<R extends Row>(rows: R[]) {
 
 /** After another exercise is chosen: the notes about the earlier one go, its place and numbers stay. */
 export function forOtherExercise(plan: ItemPlan | null | undefined): ItemPlan | null {
-  return plan ? { ...plan, coach_note: undefined, method_options: undefined, substitution_candidates_en: undefined } : null;
+  return plan ? { ...plan, coach_note: undefined, method_options: undefined, substitution_candidates_en: undefined, source_name: undefined, how: undefined, source_video: undefined } : null;
 }
 

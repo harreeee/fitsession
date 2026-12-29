@@ -5,13 +5,14 @@ import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
 import SortList from "@/components/SortList";
 import ExercisePicker from "@/components/workouts/ExercisePicker";
+import IconButton from "@/components/workouts/IconButton";
 import NoteChips from "@/components/workouts/NoteChips";
-import { BlockHeader, RowNotes } from "@/components/workouts/WorkoutPlan";
+import { BlockHeader, ChooseRows, RowGuide, RowNotes } from "@/components/workouts/WorkoutPlan";
 import { checkinError } from "@/lib/checkin";
 import { plannedReps, type OnlineResult } from "@/lib/onlineTeaching";
 import { SET_GRID, setBadge, setInput } from "@/components/workouts/setInputs";
-import { isTimed, prescription, toBlocks } from "@/lib/workoutPlan";
-import { describeSets, inLanguage, recordedName, sortItems, type ClientWorkout, type ClientWorkoutItem, type SavedSet, type SetLog } from "@/lib/workouts";
+import { choices, forOtherExercise, isTimed, prescription, repsBySet, rowNames, setCount, toBlocks } from "@/lib/workoutPlan";
+import { describeSets, inLanguage, sortItems, type ClientWorkout, type ClientWorkoutItem, type SavedSet, type SetLog } from "@/lib/workouts";
 import {
   clearLocal,
   currentUserId,
@@ -39,6 +40,7 @@ const sameDraft = (a: DraftPayload, b: DraftPayload) => JSON.stringify(sortedPay
 const sortedPayload = (payload: DraftPayload) => ({
   notes: payload.notes,
   order: payload.order || [],
+  picks: [...(payload.picks || [])].sort(),
   changes: Object.entries(payload.changes || {}).sort(([a], [b]) => a.localeCompare(b)).map(([id, change]) => [id, change?.exercise_id ?? null]),
   rows: Object.keys(payload.rows).sort().map((id) => [id, payload.rows[id].map((row) => [row.kg, row.reps])]),
 });
@@ -50,7 +52,7 @@ function sessionItems(workout: ClientWorkout, changes: Changes): ClientWorkoutIt
   const ids = new Set(own.map((item) => item.id));
   const added = Object.entries(changes).filter((entry): entry is [string, SessionExercise] => Boolean(entry[1]) && !ids.has(entry[0]));
   return [
-    ...own.filter((item) => changes[item.id] !== null).map((item) => (changes[item.id] ? { ...item, ...changes[item.id]!, video_url: null, target_kg: null, notes: null } : item)),
+    ...own.filter((item) => changes[item.id] !== null).map((item) => (changes[item.id] ? { ...item, ...changes[item.id]!, plan: forOtherExercise(item.plan), video_url: null, target_kg: null, notes: null } : item)),
     ...added.map(([id, exercise], index) => ({ id, position: 1000 + index, ...exercise, video_url: null, sets: 3, reps: "10", rest_seconds: null, target_kg: null, notes: null, plan: null })),
   ];
 }
@@ -71,7 +73,7 @@ function mergeRows(workout: ClientWorkout, saved?: Record<string, DraftRow[]>, c
   return Object.fromEntries(
     [...workout.client_workout_items, ...sessionItems(workout, changes).filter((item) => item.position >= 1000)].map((item) => {
       const rows = saved?.[item.id] || [];
-      return [item.id, rows.length >= item.sets ? rows : [...rows, ...emptyRows(item.sets - rows.length)]];
+      return [item.id, rows.length >= setCount(item) ? rows : [...rows, ...emptyRows(setCount(item) - rows.length)]];
     }),
   );
 }
@@ -108,7 +110,12 @@ export default function WorkoutLogger({
   const [changes, setChanges] = useState<Changes>({});
   const [order, setOrder] = useState<string[]>([]);
   const [sorting, setSorting] = useState(false);
-  const items = inOrder(sessionItems(workout, changes), order);
+  const [picks, setPicks] = useState<string[]>([]);
+  const everything = inOrder(sessionItems(workout, changes), order);
+  // Extra work (GPP) is part of the session only when it was ticked.
+  const extra = everything.filter((item) => item.plan?.block.choose);
+  const items = [...everything.filter((item) => !item.plan?.block.choose), ...extra.filter((item) => picks.includes(item.id))];
+  const isDone = (id: string) => rows[id].some((row) => row.kg.trim() || row.reps.trim());
   const timed = (item: ClientWorkoutItem) => !changes[item.id] && isTimed(item);
   const [picking, setPicking] = useState("");
   const [keep, setKeep] = useState(false);
@@ -205,6 +212,7 @@ export default function WorkoutLogger({
       if (source) {
         setChanges(source.changes || {});
         setOrder(source.order || []);
+        setPicks(source.picks || []);
         setRows(mergeRows(workout, source.rows, source.changes));
         setNotes(source.notes || "");
         setResumed(true);
@@ -231,13 +239,14 @@ export default function WorkoutLogger({
     };
   }, [workout, flush]);
 
-  function store(nextRows: Record<string, DraftRow[]>, nextNotes: string, nextChanges: Changes = changes, nextOrder: string[] = order) {
+  function store(nextRows: Record<string, DraftRow[]>, nextNotes: string, nextChanges: Changes = changes, nextOrder: string[] = order, nextPicks: string[] = picks) {
     setRows(nextRows);
+    setPicks(nextPicks);
     setOrder(nextOrder);
     setChanges(nextChanges);
     setNotes(nextNotes);
     if (closed.current) return;
-    const payload: DraftPayload = { rows: nextRows, notes: nextNotes, ...(Object.keys(nextChanges).length ? { changes: nextChanges } : {}), ...(nextOrder.length ? { order: nextOrder } : {}) };
+    const payload: DraftPayload = { rows: nextRows, notes: nextNotes, ...(Object.keys(nextChanges).length ? { changes: nextChanges } : {}), ...(nextOrder.length ? { order: nextOrder } : {}), ...(nextPicks.length ? { picks: nextPicks } : {}) };
     pending.current = payload;
     if (userId.current) writeLocal(workout.id, userId.current, { requestId: requestId.current, version: version.current, payload });
     window.clearTimeout(timer.current);
@@ -285,7 +294,7 @@ export default function WorkoutLogger({
     store(Object.fromEntries(items.map((item) => [item.id, rows[item.id].map((row, index) => {
       const last = lastSets.get(item.id);
       const kg = last?.[index]?.weight_kg ?? last?.[0]?.weight_kg ?? item.target_kg;
-      return { kg: row.kg.trim() || (kg == null ? "" : String(kg)), reps: row.reps.trim() || plannedReps(item.reps, index, timed(item)) };
+      return { kg: row.kg.trim() || (kg == null ? "" : String(kg)), reps: row.reps.trim() || String(repsBySet(item)?.[index] ?? plannedReps(item.reps, index, timed(item))) };
     })])), notes);
   }
 
@@ -329,7 +338,7 @@ export default function WorkoutLogger({
       return setMessage(t("draft.invalidNumber"));
     }
     const skipped = items.filter((item) => rows[item.id].every((row) => !row.kg.trim() && !row.reps.trim()));
-    if (skipped.length && !noteRequired && !window.confirm(t("draft.confirmSkipped", { names: skipped.map((item) => recordedName(item, lang)).join(", ") }))) return;
+    if (skipped.length && !noteRequired && !window.confirm(t("draft.confirmSkipped", { names: skipped.map((item) => rowNames(item, lang).title).join(", ") }))) return;
 
     setSaving(true);
     setMessage("");
@@ -363,7 +372,7 @@ export default function WorkoutLogger({
       }),
       used?.workout_session_id ?? (typeof data === "string" ? data : null),
       used,
-      { scan: thenScan, keep, library, title: title.trim() || workout.title, items: items.map((item) => {
+      { scan: thenScan, keep, library, title: title.trim() || workout.title, items: everything.map((item) => {
         const filled = rows[item.id].filter((row) => row.kg.trim() || row.reps.trim());
         const same = !changes[item.id];
         const kg = filled.find((row) => row.kg.trim())?.kg;
@@ -382,6 +391,75 @@ export default function WorkoutLogger({
     : saveState === "offline" ? t("draft.offline")
     : saveState === "conflict" ? t("draft.conflict")
     : t("draft.idle");
+
+  const list = (part: ClientWorkoutItem[]) => (
+    <ol className="mt-4 space-y-4">
+        {toBlocks(part).flatMap(({ block, rows: inBlock }) => inBlock.map((item, n) => {
+          const last = changes[item.id] ? undefined : lastSets.get(item.id);
+          const names = rowNames(item, lang);
+          const video = item.video_url || item.plan?.source_video;
+          return (
+            <li key={item.id} className="rounded-2xl border border-white/[0.08] bg-black/40 p-3">
+              {block && n === 0 ? <div className="mb-3 border-b border-white/[0.08] pb-2"><BlockHeader block={block} coach={workout.mode === "pt"} /></div> : null}
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-semibold text-white">{names.title}</p>
+                  {names.library ? <p className="text-sm text-zinc-400">{names.library}</p> : null}
+                  <p className="text-sm text-zinc-300">
+                    {prescription(item, t)}
+                    {item.target_kg !== null ? ` · ${item.target_kg} ${t("workout.kg")}` : ""}
+                    {item.notes ? ` · ${item.notes}` : ""}
+                  </p>
+                  <RowGuide plan={item.plan} />
+                  {workout.mode === "pt" && !changes[item.id] ? <RowNotes plan={item.plan && { ...item.plan, substitution_candidates_en: undefined }} /> : null}
+                  {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
+                </div>
+                {noteRequired ? (
+                  <div className="flex shrink-0 gap-2">
+                    <IconButton icon="swap" tone="gold" label={`${t("live.swap")}: ${names.title}`} active={picking === item.id} onClick={() => setPicking(picking === item.id ? "" : item.id)} />
+                    <IconButton icon="remove" label={`${t("live.leaveOut")}: ${names.title}`} onClick={() => (item.plan?.block.choose ? store(rows, notes, changes, order, picks.filter((id) => id !== item.id)) : leaveOut(item.id))} />
+                  </div>
+                ) : null}
+              </div>
+              {video ? <a href={video} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300 underline">{t("workout.watch")}</a> : null}
+              {picking === item.id ? <ExercisePicker instead={{ exerciseId: item.exercise_id, names: workout.client_workout_items.find((own) => own.id === item.id)?.plan?.substitution_candidates_en }} onClose={() => setPicking("")} onPick={(x) => takeExercise(item.id, { exercise_id: x.id, exercise_name: x.name, exercise_name_en: x.name_en })} /> : null}
+              <div className={SET_GRID}>
+                <span>{t("plan.setNo")}</span>
+                <span>{t("plan.weight")}</span>
+                <span>{t(timed(item) ? "plan.seconds" : "workout.reps")}</span>
+                {rows[item.id].map((row, index) => (
+                  <div key={index} className="contents">
+                    <span aria-hidden="true" className={setBadge(Boolean(row.kg || row.reps))}>{index + 1}</span>
+                    <input
+                      inputMode="decimal"
+                      aria-label={`${names.title} · ${index + 1} · ${t("workout.kg")}`}
+                      value={row.kg}
+                      placeholder={hint(last?.[index]?.weight_kg ?? item.target_kg)}
+                      onChange={(event) => update(item.id, index, "kg", event.target.value)}
+                      className={setInput(Boolean(row.kg))}
+                    />
+                    <input
+                      inputMode="numeric"
+                      aria-label={`${names.title} · ${index + 1} · ${t(timed(item) ? "plan.seconds" : "workout.reps")}`}
+                      value={row.reps}
+                      placeholder={hint(repsBySet(item)?.[index] ?? last?.[index]?.reps ?? (/^\d+$/.test(item.reps) ? item.reps : null))}
+                      onChange={(event) => update(item.id, index, "reps", event.target.value)}
+                      className={setInput(Boolean(row.reps))}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="mt-2 flex items-center gap-2">
+                <IconButton icon="remove" label={t("draft.removeSet")} disabled={rows[item.id].length < 2 || Boolean(rows[item.id][rows[item.id].length - 1].kg || rows[item.id][rows[item.id].length - 1].reps)} onClick={() => removeSet(item.id)} />
+                <span className="min-w-14 text-center text-sm font-semibold text-zinc-200">{t("sets.count", { count: rows[item.id].length })}</span>
+                <IconButton icon="add" tone="gold" label={t("draft.addSet")} disabled={rows[item.id].length >= 20} onClick={() => addSet(item.id)} />
+                <span className="ml-auto"><IconButton icon="copyDown" label={t("draft.copyWeight")} disabled={!rows[item.id].some((row) => row.kg.trim())} onClick={() => copyWeight(item.id)} /></span>
+              </div>
+            </li>
+          );
+        }))}
+        </ol>
+  );
 
   return (
     <section className="rounded-3xl border border-yellow-400/30 bg-[#101010] p-4">
@@ -411,77 +489,15 @@ export default function WorkoutLogger({
             <button type="button" aria-pressed={sorting} disabled={items.length < 2} onClick={() => setSorting(!sorting)} className={`min-h-12 rounded-2xl border px-2 text-sm font-bold disabled:opacity-40 ${sorting ? "border-yellow-400 bg-yellow-400 text-black" : "border-white/20 text-white"}`}>{sorting ? t("sort.done") : `↕ ${t("sort.start")}`}</button>
           </div>
           {picking === "top" ? <ExercisePicker onClose={() => setPicking("")} onPick={(x) => takeExercise("new", { exercise_id: x.id, exercise_name: x.name, exercise_name_en: x.name_en })} /> : null}
-          {sorting ? <><p className="mt-3 text-sm text-zinc-300">{t("sort.hint")}</p><SortList items={items.map((item) => ({ id: item.id, name: recordedName(item, lang) }))} onChange={(ids) => store(rows, notes, changes, ids)} /></> : null}
+          {sorting ? <><p className="mt-3 text-sm text-zinc-300">{t("sort.hint")}</p><SortList items={items.map((item) => ({ id: item.id, name: rowNames(item, lang).title }))} onChange={(ids) => store(rows, notes, changes, ids)} /></> : null}
         </>
       ) : null}
 
-      {sorting ? null : <ol className="mt-4 space-y-4">
-        {toBlocks(items).flatMap(({ block, rows: inBlock }) => inBlock.map((item, n) => {
-          const last = changes[item.id] ? undefined : lastSets.get(item.id);
-          return (
-            <li key={item.id} className="rounded-2xl border border-white/[0.08] bg-black/40 p-3">
-              {block && n === 0 ? <div className="mb-3 border-b border-white/[0.08] pb-2"><BlockHeader block={block} coach={workout.mode === "pt"} /></div> : null}
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-semibold text-white">{recordedName(item, lang)}</p>
-                  <p className="text-xs text-zinc-400">
-                    {prescription(item, t)}
-                    {item.target_kg !== null ? ` · ${item.target_kg} ${t("workout.kg")}` : ""}
-                    {item.notes ? ` · ${item.notes}` : ""}
-                  </p>
-                  {workout.mode === "pt" && !changes[item.id] ? <RowNotes plan={item.plan} /> : null}
-                  {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
-                </div>
-                {item.video_url ? (
-                  <a href={item.video_url} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-semibold text-yellow-300 underline">
-                    {t("workout.watch")}
-                  </a>
-                ) : null}
-              </div>
-              {noteRequired ? (
-                <div className="flex gap-x-5 text-sm font-semibold">
-                  <button type="button" onClick={() => setPicking(picking === item.id ? "" : item.id)} className="min-h-11 text-yellow-300">{t("live.swap")}</button>
-                  <button type="button" onClick={() => leaveOut(item.id)} className="min-h-11 text-zinc-300">{t("live.leaveOut")}</button>
-                </div>
-              ) : null}
-              {picking === item.id ? <ExercisePicker onClose={() => setPicking("")} onPick={(x) => takeExercise(item.id, { exercise_id: x.id, exercise_name: x.name, exercise_name_en: x.name_en })} /> : null}
-              <div className={SET_GRID}>
-                <span>{t("plan.setNo")}</span>
-                <span>{t("plan.weight")}</span>
-                <span>{t(timed(item) ? "plan.seconds" : "workout.reps")}</span>
-                {rows[item.id].map((row, index) => (
-                  <div key={index} className="contents">
-                    <span aria-hidden="true" className={setBadge(Boolean(row.kg || row.reps))}>{index + 1}</span>
-                    <input
-                      inputMode="decimal"
-                      aria-label={`${recordedName(item, lang)} · ${index + 1} · ${t("workout.kg")}`}
-                      value={row.kg}
-                      placeholder={hint(last?.[index]?.weight_kg ?? item.target_kg)}
-                      onChange={(event) => update(item.id, index, "kg", event.target.value)}
-                      className={setInput(Boolean(row.kg))}
-                    />
-                    <input
-                      inputMode="numeric"
-                      aria-label={`${recordedName(item, lang)} · ${index + 1} · ${t(timed(item) ? "plan.seconds" : "workout.reps")}`}
-                      value={row.reps}
-                      placeholder={hint(last?.[index]?.reps ?? (/^\d+$/.test(item.reps) ? item.reps : null))}
-                      onChange={(event) => update(item.id, index, "reps", event.target.value)}
-                      className={setInput(Boolean(row.reps))}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="mt-1 flex flex-wrap gap-x-4 text-xs font-semibold text-yellow-300">
-                <button type="button" onClick={() => addSet(item.id)} className="min-h-11">+ {t("draft.addSet")}</button>
-                <button type="button" onClick={() => copyWeight(item.id)} className="min-h-11">{t("draft.copyWeight")}</button>
-                {rows[item.id].length > 1 && !rows[item.id][rows[item.id].length - 1].kg && !rows[item.id][rows[item.id].length - 1].reps ? (
-                  <button type="button" onClick={() => removeSet(item.id)} className="min-h-11 text-zinc-400">{t("draft.removeSet")}</button>
-                ) : null}
-              </div>
-            </li>
-          );
-        }))}
-      </ol>}
+      {sorting ? null : <>
+        {list(items.filter((item) => !item.plan?.block.choose))}
+        <ChooseRows groups={choices(extra)} picked={picks} done={(item) => isDone(item.id)} name={(item) => rowNames(item, lang).title} onChange={(next) => store(rows, notes, changes, order, next)} />
+        {list(items.filter((item) => item.plan?.block.choose))}
+      </>}
 
       {noteRequired && !sorting ? (
         <div className="mt-3">

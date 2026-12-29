@@ -8,9 +8,13 @@ import { inLanguage } from "@/lib/workouts";
 /** The workouts of the current cycle in order, each with its state. `actions` adds what this reader may do. */
 export default function ProgramDayList({ program, details, actions }: { program: ClientProgram; details?: (day: ProgramDay) => ReactNode; actions?: (day: ProgramDay, state: "done" | "next" | "skipped" | "open") => ReactNode }) {
   const { t, lang, date } = useI18n();
-  return (
+  // "Tuần 2 · Ngày 3": a program written week by week is shown week by week, the current one open.
+  const weekOf = (d: ProgramDay) => /^(?:Tuần|Week) (\d+) · /.exec(d.title)?.[1] || "";
+  const weeks = program.days.length > 7 && program.days.every(weekOf) ? [...new Set(program.days.map(weekOf))] : [""];
+  const list = (week: string) => (
     <ol className="mt-3 space-y-2">
       {program.days.map((d, index) => {
+        if (week && weekOf(d) !== week) return null;
         const state = d.id === program.next_id ? "next" : d.done_at ? "done" : d.skipped ? "skipped" : "open";
         const tag = state === "next" ? t("prog.nextTag") : d.done_at ? t("prog.doneOn", { date: date(d.done_at, { day: "numeric", month: "short" }) }) : d.skipped ? t("prog.skippedTag") : "";
         return (
@@ -26,5 +30,19 @@ export default function ProgramDayList({ program, details, actions }: { program:
         );
       })}
     </ol>
+  );
+  if (weeks.length < 2) return list("");
+  return (
+    <div className="mt-3 space-y-2">
+      {weeks.map((week) => {
+        const days = program.days.filter((d) => weekOf(d) === week);
+        return (
+          <details key={`${week}-${days.some((d) => d.id === program.next_id)}`} open={days.some((d) => d.id === program.next_id)} className="rounded-2xl border border-white/15 px-3 pb-1">
+            <summary className="flex min-h-14 cursor-pointer items-center justify-between gap-3 text-base font-semibold text-white"><span>{t("prog.week", { count: week })}</span><span className="text-sm font-normal text-zinc-300">{t("prog.progress", { done: days.filter((d) => d.done_at).length, total: days.length })}</span></summary>
+            {list(week)}
+          </details>
+        );
+      })}
+    </div>
   );
 }
