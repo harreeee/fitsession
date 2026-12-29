@@ -158,6 +158,19 @@ export default function WorkoutLibraryPage() {
     if (!statusError) void load();
   }
 
+  /** The trainer takes this program for their own training and goes straight to its first workout. */
+  async function trainMyself(name: string) {
+    if (tracks.filter(Boolean).length) return router.push(`/trainer/my-fitness?program=${encodeURIComponent(name)}`);
+    const { data: current } = await supabase.rpc("my_program");
+    const mine = current as { title: string; title_en: string | null; source: string | null } | null;
+    if (mine?.source !== name) {
+      if (mine && !window.confirm(t("my.confirmReplaceProgram", { name: inLanguage(lang, mine.title, mine.title_en) }))) return;
+      const { error: failure } = await supabase.rpc("start_my_program", { p_request_id: crypto.randomUUID(), p_program: name, p_track: null });
+      if (failure) return setMessage(failure.message);
+    }
+    router.push("/trainer/my-fitness?go=1");
+  }
+
   async function hideTemplate(id: string) {
     const { error: hideError } = await supabase.from("workout_templates").update({ is_active: false }).eq("id", id);
     if (hideError) return setMessage(hideError.message);
@@ -362,6 +375,7 @@ export default function WorkoutLibraryPage() {
                             {access.role === "admin" ? <button type="button" onClick={() => approve(drafts)} className="mt-2 min-h-12 w-full rounded-xl bg-yellow-400 px-4 text-sm font-bold text-black">{t("plan.approve")}</button> : null}
                           </div>
                         ) : null}
+                        {access.role === "trainer" && !drafts.length ? <button type="button" onClick={() => void trainMyself(program.name)} className="mt-3 min-h-14 w-full rounded-2xl bg-yellow-400 px-4 text-lg font-bold text-black">{t("pick.self")}</button> : null}
                         {canWrite && clients.length && !drafts.length ? (
                           <div className="mt-3"><ClientPicker showLeft label={t("prog.assignFromLibrary")} clients={clients} value="" onChange={(id) => router.push(`/coaching/clients/${id}?assign=${encodeURIComponent(program.name)}`)} /></div>
                         ) : null}

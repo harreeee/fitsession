@@ -1,27 +1,24 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import MyMeasures from "@/components/fitness/MyMeasures";
-import ProgramPicker from "@/components/fitness/ProgramPicker";
+import LibraryStart from "@/components/fitness/LibraryStart";
 import ProgramDayList from "@/components/programs/ProgramDayList";
 import ProgramSummary from "@/components/programs/ProgramSummary";
 import StrengthPanel from "@/components/progress/StrengthPanel";
 import TrainerNav from "@/components/TrainerNav";
 import { PageSkeleton } from "@/components/ui/PageTitle";
 import OwnWorkoutForm, { fromSession, newOwnWorkout, readOwnDraft, type OwnWorkout } from "@/components/workouts/OwnWorkoutForm";
-import TemplatePicker from "@/components/workouts/TemplatePicker";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
 import { fromRoutine, isMissingMyFitness, loadMyFitness, MY_STORE, routineItems, type MyProgram, type PastProgram, type Routine } from "@/lib/myFitness";
-import type { Program } from "@/lib/programs";
 import { getHomePathForRole } from "@/lib/roleHomePath";
 import { supabase } from "@/lib/supabaseClient";
 import { prescription, rowNames } from "@/lib/workoutPlan";
-import { inLanguage, lastSetsByName, setsByExercise, type Template, type WorkoutSession } from "@/lib/workouts";
+import { inLanguage, lastSetsByName, setsByExercise, type WorkoutSession } from "@/lib/workouts";
 
 type Tab = "training" | "progress";
 const card = "rounded-3xl border border-white/10 bg-fxa-surface p-4";
@@ -37,8 +34,8 @@ export default function MyFitnessPage() {
   const [routines, setRoutines] = useState<Routine[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
   const [past, setPast] = useState<PastProgram[]>([]);
-  const [library, setLibrary] = useState<{ programs: Program[]; templates: Template[] } | null>(null);
-  const [choosing, setChoosing] = useState<"" | "program" | "workout">("");
+  const [picking, setPicking] = useState(false);
+  const [wanted, setWanted] = useState<string | null>(null);
   const [own, setOwn] = useState<OwnWorkout | null>(null);
   const [hasDraft, setHasDraft] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -62,6 +59,7 @@ export default function MyFitnessPage() {
     }
     setNow(Date.now());
     setLoading(false);
+    return data.program;
   }, [t]);
 
   useEffect(() => {
@@ -73,7 +71,15 @@ export default function MyFitnessPage() {
       setUserId(user.id);
       setHasDraft(Boolean(readOwnDraft(user.id)));
       if (new URLSearchParams(window.location.search).get("tab") === "progress") setTab("progress");
-      void load(user.id);
+      // From the library: that program is ready to start.
+      const chosen = new URLSearchParams(window.location.search).get("program");
+      if (chosen) { setWanted(chosen); setPicking(true); }
+      const go = new URLSearchParams(window.location.search).has("go");
+      if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+      void load(user.id).then((mine) => {
+        const first = go && mine ? mine.days.find((d) => d.id === mine.next_id) : null;
+        if (alive && first && !readOwnDraft(user.id)) setOwn(fromRoutine(first, t, lang));
+      });
     });
     const { data: watch } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_OUT") return;
@@ -81,7 +87,7 @@ export default function MyFitnessPage() {
       router.replace("/login");
     });
     return () => { alive = false; watch.subscription.unsubscribe(); };
-  }, [router, load]);
+  }, [router, load, t, lang]);
 
   const lastByName = useMemo(() => lastSetsByName(sessions), [sessions]);
   const recent = useMemo(() => [...lastByName.values()].map(([log]) => ({ name: log.exercise_name, name_en: log.exercise_name_en })), [lastByName]);
@@ -102,27 +108,26 @@ export default function MyFitnessPage() {
     setOwn(null);
     setHasDraft(Boolean(readOwnDraft(userId)));
   }
-  async function choose(kind: "program" | "workout") {
-    setMessage("");
-    setChoosing(choosing === kind ? "" : kind);
-    if (library) return;
-    const [programs, templates] = await Promise.all([
-      supabase.from("workout_programs").select("*").order("position").order("name"),
-      supabase.from("workout_templates").select("id, title, title_en, program, program_day, program_extra, track_key").eq("is_active", true).eq("status", "ready").order("title"),
-    ]);
-    setLibrary({ programs: (programs.data || []) as Program[], templates: (templates.data || []) as unknown as Template[] });
-  }
   async function run(call: PromiseLike<{ error: { message: string } | null }>, done: string) {
     setBusy(true);
     const { error: failure } = await call;
     setBusy(false);
     setMessage(failure ? failure.message : done);
-    if (!failure) setChoosing("");
     await load(userId);
   }
-  function follow(picked: Program, track: string | null) {
+  /** Chosen is started: the program is theirs and its first workout opens. */
+  async function follow(name: string, track: string | null) {
     if (program && !window.confirm(t("my.confirmReplaceProgram", { name: inLanguage(lang, program.title, program.title_en) }))) return;
-    void run(supabase.rpc("start_my_program", { p_request_id: crypto.randomUUID(), p_program: picked.name, p_track: track }), t("my.programStarted"));
+    const { error: failure } = await supabase.rpc("start_my_program", { p_request_id: crypto.randomUUID(), p_program: name, p_track: track });
+    if (failure) return failure.message;
+    setPicking(false);
+    const { data } = await supabase.rpc("my_program");
+    const started = data as MyProgram | null;
+    setProgram(started);
+    const first = started?.days.find((d) => d.id === started.next_id);
+    if (first && !readOwnDraft(userId)) open(fromRoutine(first, t, lang));
+    else { setMessage(t("my.programStarted")); window.scrollTo({ top: 0 }); }
+    void load(userId);
   }
   function keep(session: WorkoutSession) {
     const title = window.prompt(t("my.keepName"), session.title || "")?.trim();
@@ -178,7 +183,12 @@ export default function MyFitnessPage() {
                 {hasDraft ? <button type="button" onClick={() => { const draft = readOwnDraft(userId); if (draft) open(draft); }} className={primary}>{t("own.continue")}</button>
                   : next ? <button type="button" onClick={() => begin(fromRoutine(next, t, lang))} className={primary}>{t("my.startNext", { name: inLanguage(lang, next.title, next.title_en) })}</button>
                     : null}
-                <button type="button" onClick={() => begin(newOwnWorkout())} className={hasDraft || next ? second : primary}>{t("my.startEmpty")}</button>
+                {!program || picking ? (
+                  <section className={card} aria-labelledby="pick-program">
+                    <div className="flex items-center justify-between gap-3"><h2 id="pick-program" className="text-xl font-semibold">{t("pick.title")}</h2>{program ? <button type="button" onClick={() => setPicking(false)} className="min-h-11 px-2 text-sm text-zinc-300">{t("common.close")}</button> : null}</div>
+                    <LibraryStart key={wanted || "all"} wanted={wanted} current={program?.source || undefined} onProgram={follow} onWorkout={begin} />
+                  </section>
+                ) : null}
 
                 {program ? (
                   <div>
@@ -191,22 +201,16 @@ export default function MyFitnessPage() {
                         actions={(day) => { const full = program.days.find((d) => d.id === day.id); return full ? <button type="button" onClick={() => begin(fromRoutine(full, t, lang))} className="min-h-11 text-sm font-bold text-yellow-300">{t("prog.start")}</button> : null; }}
                       />
                       <div className="mt-2 flex flex-wrap gap-x-6">
-                        <button type="button" onClick={() => void choose("program")} className="min-h-12 text-sm font-semibold text-yellow-300">{t("my.changeProgram")}</button>
                         <button type="button" disabled={busy} onClick={() => { if (window.confirm(t("my.confirmEnd"))) void run(supabase.rpc("end_my_program", { p_program_id: program.id }), t("my.ended")); }} className="min-h-12 text-sm font-semibold text-rose-200">{t("my.endProgram")}</button>
                       </div>
                     </details>
                   </div>
-                ) : (
-                  <section className={card}>
-                    <h2 className="text-lg font-semibold">{t("my.noProgram")}</h2>
-                    <button type="button" aria-expanded={choosing === "program"} onClick={() => void choose("program")} className={`${second} mt-3`}>{t("my.chooseProgram")}</button>
-                  </section>
-                )}
-                {choosing === "program" ? <section className={card}><h2 className="text-lg font-semibold">{t("my.chooseProgram")}</h2>{library ? <ProgramPicker programs={library.programs} templates={library.templates} busy={busy} onPick={follow} /> : <p className="mt-2 text-sm text-zinc-300">{t("common.loading")}</p>}</section> : null}
+                ) : null}
+                {program && !picking ? <button type="button" onClick={() => setPicking(true)} className={second}>{t("pick.other")}</button> : null}
+                <button type="button" onClick={() => begin(newOwnWorkout())} className={second}>{t("my.startEmpty")}</button>
 
-                <section className={card}>
+                {routines.length ? <section className={card}>
                   <h2 className="text-lg font-semibold">{t("my.routines")}</h2>
-                  {!routines.length ? <p className="mt-1 text-sm leading-6 text-zinc-300">{t("my.noRoutines")}</p> : (
                     <ul className="mt-1 divide-y divide-white/[0.07]">
                       {routines.map((routine) => (
                         <li key={routine.id} className="py-2">
@@ -222,11 +226,7 @@ export default function MyFitnessPage() {
                         </li>
                       ))}
                     </ul>
-                  )}
-                  <button type="button" aria-expanded={choosing === "workout"} onClick={() => void choose("workout")} className={`${second} mt-3`}>{t("my.fromLibrary")}</button>
-                  {choosing === "workout" ? <div className="mt-3">{library ? <TemplatePicker templates={library.templates} programs={library.programs} disabled={busy} onPick={(id) => void run(supabase.rpc("save_my_routine", { p_request_id: crypto.randomUUID(), p_template_id: id, p_title: null, p_items: null }), t("my.added"))} /> : <p className="text-sm text-zinc-300">{t("common.loading")}</p>}</div> : null}
-                  <Link href="/coaching/library" prefetch className="mt-1 flex min-h-12 items-center text-sm font-semibold text-yellow-300">{t("my.openLibrary")} →</Link>
-                </section>
+                </section> : null}
 
                 <section>
                   <h2 className="mb-2 text-lg font-semibold">{t("workout.history")}</h2>

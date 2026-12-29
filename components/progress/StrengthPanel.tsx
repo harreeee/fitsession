@@ -3,20 +3,23 @@
 import { useMemo, useState } from "react";
 import LineChart from "@/components/progress/LineChart";
 import { useI18n } from "@/lib/i18n";
+import { liftNumber, showLift, unitName, useLiftUnit } from "@/lib/liftUnit";
+import { UnitSwitch } from "@/components/workouts/WeightInput";
 import { strengthHistory, type StrengthPoint } from "@/lib/strength";
 import { inLanguage, type WorkoutSession } from "@/lib/workouts";
 
 /** One exercise at a time: best set per workout, the record, and the last times. For a client or a trainer's own training. */
 export default function StrengthPanel({ sessions }: { sessions: WorkoutSession[] }) {
   const { t, lang, date } = useI18n();
+  const unit = useLiftUnit();
   const history = useMemo(() => strengthHistory(sessions), [sessions]);
   const [chosen, setChosen] = useState("");
   const shown = history.find((h) => h.name === chosen) || history[0];
-  const set = (p: StrengthPoint) => (p.kg === null ? t("strength.reps", { count: p.reps }) : `${p.kg} kg × ${p.reps}`);
+  const set = (p: StrengthPoint) => (p.kg === null ? t("strength.reps", { count: p.reps }) : `${showLift(p.kg, unit)} × ${p.reps}`);
   const day = (value: string) => date(value, { day: "numeric", month: "short" });
   return (
     <section aria-labelledby="strength" className="rounded-3xl border border-white/10 bg-fxa-surface p-4">
-      <h2 id="strength" className="text-lg font-semibold text-white">{t("strength.title")}</h2>
+      <div className="flex items-center justify-between gap-3"><h2 id="strength" className="text-lg font-semibold text-white">{t("strength.title")}</h2>{shown ? <UnitSwitch /> : null}</div>
       {!shown ? <p className="mt-1 text-sm leading-6 text-zinc-300">{t("strength.empty")}</p> : (
         <>
           <label className="mt-2 block text-sm text-zinc-300">{t("workout.exercise")}
@@ -29,7 +32,7 @@ export default function StrengthPanel({ sessions }: { sessions: WorkoutSession[]
             <div><dt className="text-sm text-zinc-300">{t("strength.latest")}</dt><dd className="text-2xl font-semibold tabular-nums text-white">{set(shown.points[shown.points.length - 1])}</dd><dd className="text-xs text-zinc-400">{day(shown.points[shown.points.length - 1].at)}</dd></div>
           </dl>
           {shown.points.length > 1 ? (
-            <div className="mt-3"><LineChart unit={shown.byWeight ? "kg" : t("workout.reps")} ariaLabel={`${inLanguage(lang, shown.name, shown.name_en)}: ${t("strength.chart")}`} points={shown.points.map((p) => ({ x: Date.parse(p.at), y: shown.byWeight ? p.kg! : p.reps, label: day(p.at) }))} /><p className="text-xs text-zinc-400">{t("strength.chart")}</p></div>
+            <div className="mt-3"><LineChart unit={shown.byWeight ? unitName(unit) : t("workout.reps")} ariaLabel={`${inLanguage(lang, shown.name, shown.name_en)}: ${t("strength.chart")}`} points={shown.points.map((p) => ({ x: Date.parse(p.at), y: shown.byWeight ? liftNumber(p.kg!, unit) : p.reps, label: day(p.at) }))} /><p className="text-xs text-zinc-400">{t("strength.chart")}</p></div>
           ) : <p className="mt-3 text-sm text-zinc-300">{t("strength.one")}</p>}
           <details className="mt-2">
             <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-yellow-300">{t("strength.before")}</summary>

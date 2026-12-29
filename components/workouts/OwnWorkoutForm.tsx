@@ -4,7 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { addDays, businessDate } from "@/lib/businessTime";
 import { plain } from "@/lib/foods";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { unitName, useLiftUnit } from "@/lib/liftUnit";
 import { torontoLocalToIso } from "@/lib/progress";
+import WeightInput, { UnitSwitch } from "@/components/workouts/WeightInput";
 import { supabase } from "@/lib/supabaseClient";
 import { describeSets, type SavedSet, type SetLog } from "@/lib/workouts";
 import IconButton from "@/components/workouts/IconButton";
@@ -81,6 +83,7 @@ export default function OwnWorkoutForm({
   store?: OwnStore;
 }) {
   const { t, lang } = useI18n();
+  const unit = useLiftUnit();
   const [workout, setWorkout] = useState(start);
   const [library, setLibrary] = useState<LibraryExercise[]>([]);
   const [query, setQuery] = useState("");
@@ -183,7 +186,8 @@ export default function OwnWorkoutForm({
         </label>
       </div>
 
-      <ol className="mt-5 space-y-3">
+      {workout.exercises.length ? <div className="mt-4 flex justify-end"><UnitSwitch /></div> : null}
+      <ol className="mt-3 space-y-3">
         {workout.exercises.map((exercise, index) => {
           const last = lastByName.get(exercise.name);
           const firstKg = exercise.rows.find((r) => r.kg.trim())?.kg;
@@ -197,7 +201,7 @@ export default function OwnWorkoutForm({
                   {exercise.guide ? <p className="mt-1 text-sm font-medium leading-5 text-yellow-100">{exercise.guide}</p> : null}
                   {exercise.how ? <p className="mt-0.5 text-sm leading-5 text-zinc-300">{exercise.how}</p> : null}
                   {exercise.video ? <a href={exercise.video} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300 underline">{t("workout.watch")}</a> : null}
-                  {last?.length ? <p className="mt-0.5 text-sm text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
+                  {last?.length ? <p className="mt-0.5 text-sm text-sky-300">{t("workout.last", { value: describeSets(last) })}</p> : null}
                 </div>
                 <div className="flex shrink-0 gap-2">
                   {exercise.swaps?.some((n) => library.some((l) => l.name_en === n)) ? <IconButton icon="swap" tone="gold" label={`${t("live.swap")}: ${label(exercise)}`} active={swapping === index} onClick={() => setSwapping(swapping === index ? -1 : index)} /> : null}
@@ -213,15 +217,13 @@ export default function OwnWorkoutForm({
                 </div>
               ) : null}
               <div className={SET_GRID}>
-                <span aria-hidden="true">{t("plan.setNo")}</span><span>{t("plan.weight")}</span><span>{t(exercise.timed ? "plan.seconds" : "workout.reps")}</span>
+                <span aria-hidden="true">{t("plan.setNo")}</span><span>{t("lift.weight", { unit: unitName(unit) })}</span><span>{t(exercise.timed ? "plan.seconds" : "workout.reps")}</span>
                 {exercise.rows.map((row, i) => (
                   <div key={i} className="contents">
                     <span aria-hidden="true" className={setBadge(Boolean(row.kg || row.reps))}>{i + 1}</span>
-                    {(["kg", "reps"] as const).map((field) => (
-                      <input key={field} inputMode={field === "kg" ? "decimal" : "numeric"} value={row[field]} aria-label={`${label(exercise)} · ${i + 1} · ${t(`workout.${field}`)}`}
-                        placeholder={String((field === "kg" ? last?.[i]?.weight_kg : exercise.reps?.[i] ?? last?.[i]?.reps) ?? "")}
-                        onChange={(e) => changeRows(index, exercise.rows.map((r, n) => (n === i ? { ...r, [field]: e.target.value.replace(",", ".") } : r)))} className={setInput(Boolean(row[field]))} />
-                    ))}
+                    <WeightInput kg={row.kg} hintKg={last?.[i]?.weight_kg} label={`${label(exercise)} · ${i + 1}`} className={setInput(Boolean(row.kg))} onChange={(kg) => changeRows(index, exercise.rows.map((r, n) => (n === i ? { ...r, kg } : r)))} />
+                    <input inputMode="numeric" value={row.reps} aria-label={`${label(exercise)} · ${i + 1} · ${t(exercise.timed ? "plan.seconds" : "workout.reps")}`} placeholder={String(exercise.reps?.[i] ?? last?.[i]?.reps ?? "")}
+                      onChange={(e) => changeRows(index, exercise.rows.map((r, n) => (n === i ? { ...r, reps: e.target.value } : r)))} className={setInput(Boolean(row.reps))} />
                   </div>
                 ))}
               </div>

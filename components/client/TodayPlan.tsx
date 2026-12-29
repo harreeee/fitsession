@@ -32,7 +32,7 @@ export default function TodayPlan({ items, workoutDone, ready, failed }: { items
         <p className="mt-2 text-lg font-semibold text-white">{t(workoutDone ? "today.workoutDone" : failed ? "today.failed" : "today.empty")}</p>
         {workoutDone ? null : (
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <Link href="/client/workouts?new=1" prefetch className={`${button} bg-yellow-400 text-black`}>{t("own.start")}</Link>
+            <Link href="/client/workouts?library=1" prefetch className={`${button} bg-yellow-400 text-black`}>{t("pick.title")}</Link>
             <Link href="/client/book" prefetch className={`${button} border border-white/20 text-white`}>{t("client.book")}</Link>
           </div>
         )}
