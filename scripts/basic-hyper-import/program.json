@@ -349,7 +349,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -400,7 +404,11 @@
       "guide": {
        "vi": "Chơi kiểu pyramid giữa mỗi set nghỉ 60–90s.",
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Press",
+       "Dumbbell bench press"
+      ]
      }
     },
     {
@@ -439,7 +447,8 @@
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
       },
       "substitution_candidates_en": [
-       "Incline Machine Bench Press"
+       "Incline Machine Bench Press",
+       "Dumbbell Incline Bench Press"
       ]
      }
     },
@@ -477,7 +486,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Standing Cable Fly"
+      ]
      }
     },
     {
@@ -510,7 +523,11 @@
        "sets": 3,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Seated cable row",
+       "Chest Supported Row"
+      ]
      }
     },
     {
@@ -543,7 +560,11 @@
        "sets": 3,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Seated cable row",
+       "Chest Supported Row"
+      ]
      }
     },
     {
@@ -577,6 +598,9 @@
        "reps": "8",
        "rest_seconds": null
       },
+      "substitution_candidates_en": [
+       "Farmer carry"
+      ],
       "source_video": "https://www.youtube.com/watch?v=kfbS8bJmnN0"
      }
     },
@@ -612,7 +636,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -647,7 +675,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -682,7 +714,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -717,7 +753,10 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -752,7 +791,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -787,7 +830,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -821,7 +868,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -855,7 +906,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -889,7 +944,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -923,7 +982,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -957,7 +1020,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -1009,7 +1076,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Plate Front Raise",
+       "Barbell Front Raise"
+      ]
      }
     },
     {
@@ -1060,7 +1131,11 @@
       "guide": {
        "vi": "Chơi kiểu pyramid giữa mỗi set nghỉ 60–90s.",
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Seated Shoulder Press",
+       "Barbell Seated Shoulder Press"
+      ]
      }
     },
     {
@@ -1097,7 +1172,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dips",
+       "Triceps pushdown"
+      ]
      }
     },
     {
@@ -1134,7 +1213,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Pullover",
+       "Lat pulldown"
+      ]
      }
     },
     {
@@ -1167,7 +1250,11 @@
        "sets": 3,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Lat Pull Down Pronated Grip",
+       "Machine Lat Pulldown"
+      ]
      }
     },
     {
@@ -1200,7 +1287,11 @@
        "sets": 3,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "V-Bar Lat Pulldown",
+       "Neutral Grip Lat Pulldown"
+      ]
      }
     },
     {
@@ -1233,7 +1324,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -1268,7 +1363,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -1303,7 +1402,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -1338,7 +1441,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -1373,7 +1480,10 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -1408,7 +1518,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -1443,7 +1557,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -1477,7 +1595,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -1511,7 +1633,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -1545,7 +1671,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -1579,7 +1709,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -1613,7 +1747,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -1665,7 +1803,10 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Lying Leg Curl"
+      ]
      }
     },
     {
@@ -1716,7 +1857,11 @@
       "guide": {
        "vi": "Chơi kiểu pyramid giữa mỗi set nghỉ 60–90s.",
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
-      }
+      },
+      "substitution_candidates_en": [
+       "Rack Pull",
+       "Deadlift"
+      ]
      }
     },
     {
@@ -1753,7 +1898,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Romanian deadlift",
+       "Good Morning With Band"
+      ]
      }
     },
     {
@@ -1790,7 +1939,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Assisted Pull Up Machine",
+       "Chin-up Negative"
+      ]
      }
     },
     {
@@ -1823,7 +1976,11 @@
        "sets": 3,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "EZ Bar Curl"
+      ]
      }
     },
     {
@@ -1856,7 +2013,11 @@
        "sets": 3,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -1889,7 +2050,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Dead bug",
+       "Cable Kneeling Crunch"
+      ]
      }
     },
     {
@@ -1924,7 +2089,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -1959,7 +2128,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -1994,7 +2167,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -2029,7 +2206,10 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -2064,7 +2244,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -2099,7 +2283,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -2133,7 +2321,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -2167,7 +2359,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -2201,7 +2397,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -2235,7 +2435,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -2269,7 +2473,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -2321,7 +2529,10 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Straight Arm Pulldown"
+      ]
      }
     },
     {
@@ -2374,7 +2585,8 @@
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
       },
       "substitution_candidates_en": [
-       "Hammer Lat Pulldown"
+       "Hammer Lat Pulldown",
+       "Lat pulldown"
       ]
      }
     },
@@ -2412,7 +2624,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -2449,7 +2665,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Assisted Pull Up Machine",
+       "Reverse Grip Lat Pulldown"
+      ]
      }
     },
     {
@@ -2482,7 +2702,11 @@
        "sets": 3,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Barbell bench press",
+       "Machine Chest Press"
+      ]
      }
     },
     {
@@ -2515,7 +2739,11 @@
        "sets": 3,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Barbell Incline Bench Press",
+       "Incline Smith Bench Press"
+      ]
      }
     },
     {
@@ -2548,7 +2776,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Pull Aparts",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -2583,7 +2815,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -2618,7 +2854,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -2653,7 +2893,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -2688,7 +2932,10 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -2723,7 +2970,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -2758,7 +3009,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -2792,7 +3047,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -2826,7 +3085,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -2860,7 +3123,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -2894,7 +3161,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -2928,7 +3199,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -2980,7 +3255,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -3033,7 +3312,8 @@
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
       },
       "substitution_candidates_en": [
-       "Machine T-Bar Row"
+       "Machine T-Bar Row",
+       "Chest Supported Row"
       ]
      }
     },
@@ -3071,7 +3351,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -3108,7 +3392,10 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -3141,7 +3428,11 @@
        "sets": 3,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Seated Shoulder Press",
+       "Machine Shoulder Press"
+      ]
      }
     },
     {
@@ -3174,7 +3465,11 @@
        "sets": 3,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Front Raise",
+       "Barbell Front Raise"
+      ]
      }
     },
     {
@@ -3207,7 +3502,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -3242,7 +3541,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -3277,7 +3580,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -3312,7 +3619,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -3347,7 +3658,10 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -3382,7 +3696,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -3417,7 +3735,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -3451,7 +3773,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -3485,7 +3811,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -3519,7 +3849,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -3553,7 +3887,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -3587,7 +3925,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -3639,7 +3981,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Split Squat",
+       "Goblet squat"
+      ]
      }
     },
     {
@@ -3692,7 +4038,8 @@
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
       },
       "substitution_candidates_en": [
-       "Smith Squat Reverse Band"
+       "Smith Squat Reverse Band",
+       "Leg press"
       ]
      }
     },
@@ -3730,7 +4077,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Hack Squat",
+       "Goblet squat"
+      ]
      }
     },
     {
@@ -3767,7 +4118,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Hip Thrust",
+       "Glute Bridge"
+      ]
      }
     },
     {
@@ -3800,7 +4155,11 @@
        "sets": 3,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Walking lunge",
+       "Smith Machine Lunge"
+      ]
      }
     },
     {
@@ -3833,7 +4192,11 @@
        "sets": 3,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Pull Through",
+       "Cable Hip Abduction"
+      ]
      }
     },
     {
@@ -3866,7 +4229,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -3901,7 +4268,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -3936,7 +4307,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -3971,7 +4346,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -4006,7 +4385,10 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -4041,7 +4423,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -4076,7 +4462,11 @@
        "sets": 4,
        "reps": "6",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -4110,7 +4500,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -4144,7 +4538,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -4178,7 +4576,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -4212,7 +4614,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -4246,7 +4652,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -4298,7 +4708,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -4356,7 +4770,11 @@
       "guide": {
        "vi": "Chơi kiểu pyramid giữa mỗi set nghỉ 60–90s. 2× là tập trọn Pyramid hai vòng.",
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets. 2× means the whole Pyramid twice."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Press",
+       "Dumbbell bench press"
+      ]
      }
     },
     {
@@ -4395,7 +4813,8 @@
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
       },
       "substitution_candidates_en": [
-       "Incline Machine Bench Press"
+       "Incline Machine Bench Press",
+       "Dumbbell Incline Bench Press"
       ]
      }
     },
@@ -4433,7 +4852,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Standing Cable Fly"
+      ]
      }
     },
     {
@@ -4466,7 +4889,11 @@
        "sets": 3,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Seated cable row",
+       "Chest Supported Row"
+      ]
      }
     },
     {
@@ -4499,7 +4926,11 @@
        "sets": 3,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Seated cable row",
+       "Chest Supported Row"
+      ]
      }
     },
     {
@@ -4533,6 +4964,9 @@
        "reps": "10",
        "rest_seconds": null
       },
+      "substitution_candidates_en": [
+       "Farmer carry"
+      ],
       "source_video": "https://www.youtube.com/watch?v=kfbS8bJmnN0"
      }
     },
@@ -4568,7 +5002,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -4603,7 +5041,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -4638,7 +5080,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -4673,7 +5119,10 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -4708,7 +5157,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -4743,7 +5196,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -4777,7 +5234,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -4811,7 +5272,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -4845,7 +5310,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -4879,7 +5348,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -4913,7 +5386,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -4965,7 +5442,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Plate Front Raise",
+       "Barbell Front Raise"
+      ]
      }
     },
     {
@@ -5023,7 +5504,11 @@
       "guide": {
        "vi": "Chơi kiểu pyramid giữa mỗi set nghỉ 60–90s. 2× là tập trọn Pyramid hai vòng.",
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets. 2× means the whole Pyramid twice."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Seated Shoulder Press",
+       "Barbell Seated Shoulder Press"
+      ]
      }
     },
     {
@@ -5060,7 +5545,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dips",
+       "Triceps pushdown"
+      ]
      }
     },
     {
@@ -5097,7 +5586,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Pullover",
+       "Lat pulldown"
+      ]
      }
     },
     {
@@ -5130,7 +5623,11 @@
        "sets": 3,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Lat Pull Down Pronated Grip",
+       "Machine Lat Pulldown"
+      ]
      }
     },
     {
@@ -5163,7 +5660,11 @@
        "sets": 3,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "V-Bar Lat Pulldown",
+       "Neutral Grip Lat Pulldown"
+      ]
      }
     },
     {
@@ -5196,7 +5697,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -5231,7 +5736,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -5266,7 +5775,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -5301,7 +5814,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -5336,7 +5853,10 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -5371,7 +5891,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -5406,7 +5930,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -5440,7 +5968,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -5474,7 +6006,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -5508,7 +6044,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -5542,7 +6082,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -5576,7 +6120,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -5628,7 +6176,10 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Lying Leg Curl"
+      ]
      }
     },
     {
@@ -5679,7 +6230,11 @@
       "guide": {
        "vi": "Chơi kiểu pyramid giữa mỗi set nghỉ 60–90s.",
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
-      }
+      },
+      "substitution_candidates_en": [
+       "Rack Pull",
+       "Deadlift"
+      ]
      }
     },
     {
@@ -5716,7 +6271,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Romanian deadlift",
+       "Good Morning With Band"
+      ]
      }
     },
     {
@@ -5753,7 +6312,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Assisted Pull Up Machine",
+       "Chin-up Negative"
+      ]
      }
     },
     {
@@ -5786,7 +6349,11 @@
        "sets": 3,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "EZ Bar Curl"
+      ]
      }
     },
     {
@@ -5819,7 +6386,11 @@
        "sets": 3,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -5852,7 +6423,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Dead bug",
+       "Cable Kneeling Crunch"
+      ]
      }
     },
     {
@@ -5887,7 +6462,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -5922,7 +6501,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -5957,7 +6540,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -5992,7 +6579,10 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -6027,7 +6617,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -6062,7 +6656,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -6096,7 +6694,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -6130,7 +6732,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -6164,7 +6770,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -6198,7 +6808,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -6232,7 +6846,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -6284,7 +6902,10 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Straight Arm Pulldown"
+      ]
      }
     },
     {
@@ -6337,7 +6958,8 @@
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
       },
       "substitution_candidates_en": [
-       "Hammer Lat Pulldown"
+       "Hammer Lat Pulldown",
+       "Lat pulldown"
       ]
      }
     },
@@ -6375,7 +6997,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -6412,7 +7038,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Assisted Pull Up Machine",
+       "Reverse Grip Lat Pulldown"
+      ]
      }
     },
     {
@@ -6445,7 +7075,11 @@
        "sets": 3,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Barbell bench press",
+       "Machine Chest Press"
+      ]
      }
     },
     {
@@ -6478,7 +7112,11 @@
        "sets": 3,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Barbell Incline Bench Press",
+       "Incline Smith Bench Press"
+      ]
      }
     },
     {
@@ -6511,7 +7149,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Pull Aparts",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -6546,7 +7188,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -6581,7 +7227,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -6616,7 +7266,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -6651,7 +7305,10 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -6686,7 +7343,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -6721,7 +7382,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -6755,7 +7420,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -6789,7 +7458,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -6823,7 +7496,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -6857,7 +7534,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -6891,7 +7572,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -6943,7 +7628,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -6996,7 +7685,8 @@
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
       },
       "substitution_candidates_en": [
-       "Machine T-Bar Row"
+       "Machine T-Bar Row",
+       "Chest Supported Row"
       ]
      }
     },
@@ -7034,7 +7724,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -7071,7 +7765,10 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -7104,7 +7801,11 @@
        "sets": 3,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Seated Shoulder Press",
+       "Machine Shoulder Press"
+      ]
      }
     },
     {
@@ -7137,7 +7838,11 @@
        "sets": 3,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Front Raise",
+       "Barbell Front Raise"
+      ]
      }
     },
     {
@@ -7170,7 +7875,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -7205,7 +7914,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -7240,7 +7953,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -7275,7 +7992,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -7310,7 +8031,10 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -7345,7 +8069,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -7380,7 +8108,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -7414,7 +8146,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -7448,7 +8184,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -7482,7 +8222,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -7516,7 +8260,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -7550,7 +8298,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -7602,7 +8354,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Split Squat",
+       "Goblet squat"
+      ]
      }
     },
     {
@@ -7655,7 +8411,8 @@
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
       },
       "substitution_candidates_en": [
-       "Smith Squat Reverse Band"
+       "Smith Squat Reverse Band",
+       "Leg press"
       ]
      }
     },
@@ -7693,7 +8450,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Hack Squat",
+       "Goblet squat"
+      ]
      }
     },
     {
@@ -7730,7 +8491,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Hip Thrust",
+       "Glute Bridge"
+      ]
      }
     },
     {
@@ -7763,7 +8528,11 @@
        "sets": 3,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Walking lunge",
+       "Smith Machine Lunge"
+      ]
      }
     },
     {
@@ -7796,7 +8565,11 @@
        "sets": 3,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Pull Through",
+       "Cable Hip Abduction"
+      ]
      }
     },
     {
@@ -7829,7 +8602,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -7864,7 +8641,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -7899,7 +8680,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -7934,7 +8719,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -7969,7 +8758,10 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -8004,7 +8796,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -8039,7 +8835,11 @@
        "sets": 4,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -8073,7 +8873,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -8107,7 +8911,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -8141,7 +8949,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -8175,7 +8987,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -8209,7 +9025,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -8261,7 +9081,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -8312,7 +9136,11 @@
       "guide": {
        "vi": "Chơi kiểu pyramid giữa mỗi set nghỉ 60–90s.",
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Press",
+       "Dumbbell bench press"
+      ]
      }
     },
     {
@@ -8351,7 +9179,8 @@
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
       },
       "substitution_candidates_en": [
-       "Incline Machine Bench Press"
+       "Incline Machine Bench Press",
+       "Dumbbell Incline Bench Press"
       ]
      }
     },
@@ -8389,7 +9218,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Standing Cable Fly"
+      ]
      }
     },
     {
@@ -8422,7 +9255,11 @@
        "sets": 3,
        "reps": "15",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Seated cable row",
+       "Chest Supported Row"
+      ]
      }
     },
     {
@@ -8455,7 +9292,11 @@
        "sets": 3,
        "reps": "15",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Seated cable row",
+       "Chest Supported Row"
+      ]
      }
     },
     {
@@ -8489,6 +9330,9 @@
        "reps": "12",
        "rest_seconds": null
       },
+      "substitution_candidates_en": [
+       "Farmer carry"
+      ],
       "source_video": "https://www.youtube.com/watch?v=kfbS8bJmnN0"
      }
     },
@@ -8524,7 +9368,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -8559,7 +9407,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -8594,7 +9446,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -8629,7 +9485,10 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -8664,7 +9523,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -8699,7 +9562,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -8733,7 +9600,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -8767,7 +9638,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -8801,7 +9676,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -8835,7 +9714,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -8869,7 +9752,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -8921,7 +9808,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Plate Front Raise",
+       "Barbell Front Raise"
+      ]
      }
     },
     {
@@ -8972,7 +9863,11 @@
       "guide": {
        "vi": "Chơi kiểu pyramid giữa mỗi set nghỉ 60–90s.",
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Seated Shoulder Press",
+       "Barbell Seated Shoulder Press"
+      ]
      }
     },
     {
@@ -9009,7 +9904,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dips",
+       "Triceps pushdown"
+      ]
      }
     },
     {
@@ -9046,7 +9945,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Pullover",
+       "Lat pulldown"
+      ]
      }
     },
     {
@@ -9079,7 +9982,11 @@
        "sets": 3,
        "reps": "15",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Lat Pull Down Pronated Grip",
+       "Machine Lat Pulldown"
+      ]
      }
     },
     {
@@ -9112,7 +10019,11 @@
        "sets": 3,
        "reps": "15",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "V-Bar Lat Pulldown",
+       "Neutral Grip Lat Pulldown"
+      ]
      }
     },
     {
@@ -9145,7 +10056,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -9180,7 +10095,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -9215,7 +10134,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -9250,7 +10173,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -9285,7 +10212,10 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -9320,7 +10250,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -9355,7 +10289,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -9389,7 +10327,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -9423,7 +10365,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -9457,7 +10403,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -9491,7 +10441,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -9525,7 +10479,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -9577,7 +10535,10 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Lying Leg Curl"
+      ]
      }
     },
     {
@@ -9628,7 +10589,11 @@
       "guide": {
        "vi": "Chơi kiểu pyramid giữa mỗi set nghỉ 60–90s.",
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
-      }
+      },
+      "substitution_candidates_en": [
+       "Rack Pull",
+       "Deadlift"
+      ]
      }
     },
     {
@@ -9665,7 +10630,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Romanian deadlift",
+       "Good Morning With Band"
+      ]
      }
     },
     {
@@ -9702,7 +10671,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Assisted Pull Up Machine",
+       "Chin-up Negative"
+      ]
      }
     },
     {
@@ -9735,7 +10708,11 @@
        "sets": 3,
        "reps": "15",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "EZ Bar Curl"
+      ]
      }
     },
     {
@@ -9768,7 +10745,11 @@
        "sets": 3,
        "reps": "15",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -9801,7 +10782,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Dead bug",
+       "Cable Kneeling Crunch"
+      ]
      }
     },
     {
@@ -9836,7 +10821,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -9871,7 +10860,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -9906,7 +10899,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -9941,7 +10938,10 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -9976,7 +10976,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -10011,7 +11015,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -10045,7 +11053,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -10079,7 +11091,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -10113,7 +11129,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -10147,7 +11167,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -10181,7 +11205,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -10233,7 +11261,10 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Straight Arm Pulldown"
+      ]
      }
     },
     {
@@ -10286,7 +11317,8 @@
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
       },
       "substitution_candidates_en": [
-       "Hammer Lat Pulldown"
+       "Hammer Lat Pulldown",
+       "Lat pulldown"
       ]
      }
     },
@@ -10324,7 +11356,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -10361,7 +11397,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Assisted Pull Up Machine",
+       "Reverse Grip Lat Pulldown"
+      ]
      }
     },
     {
@@ -10394,7 +11434,11 @@
        "sets": 3,
        "reps": "15",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Barbell bench press",
+       "Machine Chest Press"
+      ]
      }
     },
     {
@@ -10427,7 +11471,11 @@
        "sets": 3,
        "reps": "15",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Barbell Incline Bench Press",
+       "Incline Smith Bench Press"
+      ]
      }
     },
     {
@@ -10460,7 +11508,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Pull Aparts",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -10495,7 +11547,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -10530,7 +11586,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -10565,7 +11625,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -10600,7 +11664,10 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -10635,7 +11702,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -10670,7 +11741,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -10704,7 +11779,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -10738,7 +11817,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -10772,7 +11855,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -10806,7 +11893,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -10840,7 +11931,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -10892,7 +11987,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -10945,7 +12044,8 @@
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
       },
       "substitution_candidates_en": [
-       "Machine T-Bar Row"
+       "Machine T-Bar Row",
+       "Chest Supported Row"
       ]
      }
     },
@@ -10983,7 +12083,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -11020,7 +12124,10 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -11053,7 +12160,11 @@
        "sets": 3,
        "reps": "15",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Seated Shoulder Press",
+       "Machine Shoulder Press"
+      ]
      }
     },
     {
@@ -11086,7 +12197,11 @@
        "sets": 3,
        "reps": "15",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Front Raise",
+       "Barbell Front Raise"
+      ]
      }
     },
     {
@@ -11119,7 +12234,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -11154,7 +12273,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -11189,7 +12312,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -11224,7 +12351,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -11259,7 +12390,10 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -11294,7 +12428,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -11329,7 +12467,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -11363,7 +12505,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -11397,7 +12543,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -11431,7 +12581,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -11465,7 +12619,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -11499,7 +12657,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -11551,7 +12713,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Split Squat",
+       "Goblet squat"
+      ]
      }
     },
     {
@@ -11604,7 +12770,8 @@
        "en": "Perform the prescribed Pyramid. Rest 60–90 seconds between sets."
       },
       "substitution_candidates_en": [
-       "Smith Squat Reverse Band"
+       "Smith Squat Reverse Band",
+       "Leg press"
       ]
      }
     },
@@ -11642,7 +12809,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Hack Squat",
+       "Goblet squat"
+      ]
      }
     },
     {
@@ -11679,7 +12850,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Hip Thrust",
+       "Glute Bridge"
+      ]
      }
     },
     {
@@ -11712,7 +12887,11 @@
        "sets": 3,
        "reps": "15",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Walking lunge",
+       "Smith Machine Lunge"
+      ]
      }
     },
     {
@@ -11745,7 +12924,11 @@
        "sets": 3,
        "reps": "15",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Pull Through",
+       "Cable Hip Abduction"
+      ]
      }
     },
     {
@@ -11778,7 +12961,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -11813,7 +13000,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -11848,7 +13039,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -11883,7 +13078,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -11918,7 +13117,10 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -11953,7 +13155,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -11988,7 +13194,11 @@
        "sets": 4,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -12022,7 +13232,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -12056,7 +13270,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -12090,7 +13308,11 @@
        "sets": 3,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -12124,7 +13346,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -12158,7 +13384,11 @@
        "sets": 4,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -12210,7 +13440,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -12244,7 +13478,11 @@
        "sets": 1,
        "reps": "6RM",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Press",
+       "Dumbbell bench press"
+      ]
      }
     },
     {
@@ -12283,7 +13521,8 @@
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
       },
       "substitution_candidates_en": [
-       "Incline Machine Bench Press"
+       "Incline Machine Bench Press",
+       "Dumbbell Incline Bench Press"
       ]
      }
     },
@@ -12321,7 +13560,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Standing Cable Fly"
+      ]
      }
     },
     {
@@ -12354,7 +13597,11 @@
        "sets": 2,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Seated cable row",
+       "Chest Supported Row"
+      ]
      }
     },
     {
@@ -12387,7 +13634,11 @@
        "sets": 2,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Seated cable row",
+       "Chest Supported Row"
+      ]
      }
     },
     {
@@ -12421,6 +13672,9 @@
        "reps": "8",
        "rest_seconds": null
       },
+      "substitution_candidates_en": [
+       "Farmer carry"
+      ],
       "source_video": "https://www.youtube.com/watch?v=kfbS8bJmnN0"
      }
     },
@@ -12456,7 +13710,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -12491,7 +13749,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -12526,7 +13788,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -12561,7 +13827,10 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -12596,7 +13865,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -12631,7 +13904,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -12665,7 +13942,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -12699,7 +13980,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -12733,7 +14018,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -12767,7 +14056,11 @@
        "sets": 2,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -12801,7 +14094,11 @@
        "sets": 2,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -12853,7 +14150,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Plate Front Raise",
+       "Barbell Front Raise"
+      ]
      }
     },
     {
@@ -12887,7 +14188,11 @@
        "sets": 1,
        "reps": "6RM",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Seated Shoulder Press",
+       "Barbell Seated Shoulder Press"
+      ]
      }
     },
     {
@@ -12924,7 +14229,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dips",
+       "Triceps pushdown"
+      ]
      }
     },
     {
@@ -12961,7 +14270,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Pullover",
+       "Lat pulldown"
+      ]
      }
     },
     {
@@ -12994,7 +14307,11 @@
        "sets": 2,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Lat Pull Down Pronated Grip",
+       "Machine Lat Pulldown"
+      ]
      }
     },
     {
@@ -13027,7 +14344,11 @@
        "sets": 2,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "V-Bar Lat Pulldown",
+       "Neutral Grip Lat Pulldown"
+      ]
      }
     },
     {
@@ -13060,7 +14381,11 @@
        "sets": 3,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -13095,7 +14420,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -13130,7 +14459,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -13165,7 +14498,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -13200,7 +14537,10 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -13235,7 +14575,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -13270,7 +14614,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -13304,7 +14652,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -13338,7 +14690,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -13372,7 +14728,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -13406,7 +14766,11 @@
        "sets": 2,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -13440,7 +14804,11 @@
        "sets": 2,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -13492,7 +14860,10 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Lying Leg Curl"
+      ]
      }
     },
     {
@@ -13526,7 +14897,11 @@
        "sets": 1,
        "reps": "6RM",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Rack Pull",
+       "Deadlift"
+      ]
      }
     },
     {
@@ -13563,7 +14938,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Romanian deadlift",
+       "Good Morning With Band"
+      ]
      }
     },
     {
@@ -13600,7 +14979,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Assisted Pull Up Machine",
+       "Chin-up Negative"
+      ]
      }
     },
     {
@@ -13633,7 +15016,11 @@
        "sets": 2,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "EZ Bar Curl"
+      ]
      }
     },
     {
@@ -13666,7 +15053,11 @@
        "sets": 2,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -13699,7 +15090,11 @@
        "sets": 3,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Dead bug",
+       "Cable Kneeling Crunch"
+      ]
      }
     },
     {
@@ -13734,7 +15129,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -13769,7 +15168,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -13804,7 +15207,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -13839,7 +15246,10 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -13874,7 +15284,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -13909,7 +15323,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -13943,7 +15361,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -13977,7 +15399,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -14011,7 +15437,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -14045,7 +15475,11 @@
        "sets": 2,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -14079,7 +15513,11 @@
        "sets": 2,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -14131,7 +15569,10 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Straight Arm Pulldown"
+      ]
      }
     },
     {
@@ -14167,7 +15608,8 @@
        "rest_seconds": null
       },
       "substitution_candidates_en": [
-       "Hammer Lat Pulldown"
+       "Hammer Lat Pulldown",
+       "Lat pulldown"
       ]
      }
     },
@@ -14205,7 +15647,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -14242,7 +15688,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Assisted Pull Up Machine",
+       "Reverse Grip Lat Pulldown"
+      ]
      }
     },
     {
@@ -14275,7 +15725,11 @@
        "sets": 2,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Barbell bench press",
+       "Machine Chest Press"
+      ]
      }
     },
     {
@@ -14308,7 +15762,11 @@
        "sets": 2,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Barbell Incline Bench Press",
+       "Incline Smith Bench Press"
+      ]
      }
     },
     {
@@ -14341,7 +15799,11 @@
        "sets": 3,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Pull Aparts",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -14376,7 +15838,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -14411,7 +15877,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -14446,7 +15916,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -14481,7 +15955,10 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -14516,7 +15993,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -14551,7 +16032,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -14585,7 +16070,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -14619,7 +16108,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -14653,7 +16146,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -14687,7 +16184,11 @@
        "sets": 2,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -14721,7 +16222,11 @@
        "sets": 2,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -14773,7 +16278,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -14809,7 +16318,8 @@
        "rest_seconds": null
       },
       "substitution_candidates_en": [
-       "Machine T-Bar Row"
+       "Machine T-Bar Row",
+       "Chest Supported Row"
       ]
      }
     },
@@ -14847,7 +16357,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -14884,7 +16398,10 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -14917,7 +16434,11 @@
        "sets": 2,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Seated Shoulder Press",
+       "Machine Shoulder Press"
+      ]
      }
     },
     {
@@ -14950,7 +16471,11 @@
        "sets": 2,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Front Raise",
+       "Barbell Front Raise"
+      ]
      }
     },
     {
@@ -14983,7 +16508,11 @@
        "sets": 3,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -15018,7 +16547,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -15053,7 +16586,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -15088,7 +16625,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -15123,7 +16664,10 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -15158,7 +16702,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -15193,7 +16741,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -15227,7 +16779,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -15261,7 +16817,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -15295,7 +16855,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -15329,7 +16893,11 @@
        "sets": 2,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -15363,7 +16931,11 @@
        "sets": 2,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]
@@ -15415,7 +16987,11 @@
       "guide": {
        "vi": "Làm fatigue cơ.",
        "en": "Pre-fatigue the target muscles."
-      }
+      },
+      "substitution_candidates_en": [
+       "Split Squat",
+       "Goblet squat"
+      ]
      }
     },
     {
@@ -15451,7 +17027,8 @@
        "rest_seconds": null
       },
       "substitution_candidates_en": [
-       "Smith Squat Reverse Band"
+       "Smith Squat Reverse Band",
+       "Leg press"
       ]
      }
     },
@@ -15489,7 +17066,11 @@
       "guide": {
        "vi": "Sau khi hoàn thành set thứ 4 drop set 3 lần mỗi lần hạ 5% tạ.",
        "en": "After completing set 4, perform three consecutive drops, reducing the weight by 5% each time."
-      }
+      },
+      "substitution_candidates_en": [
+       "Hack Squat",
+       "Goblet squat"
+      ]
      }
     },
     {
@@ -15526,7 +17107,11 @@
       "guide": {
        "vi": "Pause 1s ở điểm căng nhất.",
        "en": "Pause for one second at the position of maximum muscle stretch."
-      }
+      },
+      "substitution_candidates_en": [
+       "Dumbbell Hip Thrust",
+       "Glute Bridge"
+      ]
      }
     },
     {
@@ -15559,7 +17144,11 @@
        "sets": 2,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Walking lunge",
+       "Smith Machine Lunge"
+      ]
      }
     },
     {
@@ -15592,7 +17181,11 @@
        "sets": 2,
        "reps": "10",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Pull Through",
+       "Cable Hip Abduction"
+      ]
      }
     },
     {
@@ -15625,7 +17218,11 @@
        "sets": 3,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -15660,7 +17257,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Neutral Grip Lat Pulldown",
+       "Assisted Pull Up Machine"
+      ]
      }
     },
     {
@@ -15695,7 +17296,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Single Arm Row",
+       "One-Arm Cable Row"
+      ]
      }
     },
     {
@@ -15730,7 +17335,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Band Face Pulls",
+       "Machine Reverse Fly"
+      ]
      }
     },
     {
@@ -15765,7 +17374,10 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Lateral Raise"
+      ]
      }
     },
     {
@@ -15800,7 +17412,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Reverse Fly",
+       "Cable Rope Face Pull"
+      ]
      }
     },
     {
@@ -15835,7 +17451,11 @@
        "sets": 2,
        "reps": "8",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Chest Fly",
+       "Dumbbell Chest Fly"
+      ]
      }
     },
     {
@@ -15869,7 +17489,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Machine Crunch",
+       "Floor Crunch"
+      ]
      }
     },
     {
@@ -15903,7 +17527,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Hanging Knee Raise",
+       "Active Straight Leg Drop"
+      ]
      }
     },
     {
@@ -15937,7 +17565,11 @@
        "sets": 2,
        "reps": "90",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Plank",
+       "Side Plank"
+      ]
      }
     },
     {
@@ -15971,7 +17603,11 @@
        "sets": 2,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Rope Tricep Extension",
+       "Dumbbell Overhead Tricep Extension"
+      ]
      }
     },
     {
@@ -16005,7 +17641,11 @@
        "sets": 2,
        "reps": "12",
        "rest_seconds": null
-      }
+      },
+      "substitution_candidates_en": [
+       "Cable Curl",
+       "Barbell Curl"
+      ]
      }
     }
    ]

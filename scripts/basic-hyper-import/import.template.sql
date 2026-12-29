@@ -82,7 +82,7 @@ begin
           v_plan := v_plan || jsonb_build_object('guide', case when v_exceptions ? format('%s/%s/%s', w, d, n)
             then jsonb_build_object('vi', (v_guide -> (n - 1) ->> 'vi') || (v_twice ->> 'vi'), 'en', (v_guide -> (n - 1) ->> 'en') || (v_twice ->> 'en')) else v_guide -> (n - 1) end);
         end if;
-        if e ? 'alt' then v_plan := v_plan || jsonb_build_object('substitution_candidates_en', jsonb_build_array(e -> 'alt')); end if;
+        if e ? 'swap' then v_plan := v_plan || jsonb_build_object('substitution_candidates_en', e -> 'swap'); end if;
         if e ? 'video' then v_plan := v_plan || jsonb_build_object('source_video', e -> 'video'); end if;
         insert into public.workout_template_items (template_id, position, exercise_id, sets, reps, rest_seconds, plan) values (v_id, v_place, (v_ids ->> v_key)::uuid, v_sets, v_reps, v_rest, v_plan);
         v_place := v_place + 1;

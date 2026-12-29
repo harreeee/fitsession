@@ -97,6 +97,14 @@ test('14: 45 source names, existing exercises reused and unchanged, 25 new ones 
   assert.ok((await day(1, 1)).every((r) => r.plan.how.vi && r.plan.how.en));
 });
 
+test('every exercise suggests a swap, and every suggestion is in the library', async () => {
+  const names = new Set((await admin('select name_en from workout_exercises')).map((e) => e.name_en));
+  for (const w of source.workouts) for (const i of w.items) {
+    assert.ok(i.plan.substitution_candidates_en?.length, i.exercise);
+    for (const n of i.plan.substitution_candidates_en) assert.ok(names.has(n), `${i.exercise}: ${n}`);
+  }
+});
+
 test('15, 17: running it again adds nothing, and nothing else changed', async () => {
   const first = await all();
   await as(null); await db.exec(read(IMPORT));
@@ -133,7 +141,7 @@ test('16: a trainer follows it alone, GPP included as choices', async () => {
 
 test('swapping an exercise keeps the training note and drops the words about the earlier one', () => {
   const plan = source.workouts[0].items[2].plan; const next = forOtherExercise(plan);
-  assert.equal(next.source_name, undefined); assert.equal(next.how, undefined); assert.deepEqual(next.guide, plan.guide); assert.deepEqual(plan.substitution_candidates_en, ['Incline Machine Bench Press']);
+  assert.equal(next.source_name, undefined); assert.equal(next.how, undefined); assert.deepEqual(next.guide, plan.guide); assert.equal(plan.substitution_candidates_en[0], 'Incline Machine Bench Press');
 });
 
 test('a client program with more than 60 workouts is refused; the undo removes the import only', async () => {

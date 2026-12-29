@@ -64,6 +64,22 @@ ALT = {
  't-bar-row': N('Chèo T-bar máy', 'Machine T-Bar Row', 'back', 'machine'),
  'hack-squat': N('Squat máy Smith dây kháng lực ngược', 'Smith Squat Reverse Band', 'legs', 'machine'),
 }
+# Suggestions for a swap, by library name. Asked for by the owner; the source itself names only those in ALT, which come first.
+SWAP = {
+ 'cable-fly': ['Machine Chest Fly', 'Dumbbell Chest Fly'], 'hammer-bench-press': ['Machine Chest Press', 'Dumbbell bench press'], 'incline-smith-bench-press': ['Dumbbell Incline Bench Press'],
+ 'db-pec-fly': ['Machine Chest Fly', 'Standing Cable Fly'], 'close-grip-cable-row': ['Seated cable row', 'Chest Supported Row'], 'wide-grip-cable-row': ['Seated cable row', 'Chest Supported Row'], 'db-shrug': ['Farmer carry'],
+ 'front-raise': ['Plate Front Raise', 'Barbell Front Raise'], 'machine-ohp': ['Dumbbell Seated Shoulder Press', 'Barbell Seated Shoulder Press'], 'dip-machine': ['Dips', 'Triceps pushdown'],
+ 'straight-arm-pulldown': ['Dumbbell Pullover', 'Lat pulldown'], 'wide-grip-lat-pulldown': ['Lat Pull Down Pronated Grip', 'Machine Lat Pulldown'], 'close-grip-lat-pulldown': ['V-Bar Lat Pulldown', 'Neutral Grip Lat Pulldown'],
+ 'face-pull': ['Band Face Pulls', 'Machine Reverse Fly'], 'leg-curl': ['Machine Lying Leg Curl'], 'block-pull-7cm': ['Rack Pull', 'Deadlift'], 'good-morning-variation': ['Romanian deadlift', 'Good Morning With Band'],
+ 'pull-up-negative': ['Assisted Pull Up Machine', 'Chin-up Negative'], 'db-curl': ['Cable Curl', 'EZ Bar Curl'], 'triceps-extension': ['Cable Rope Tricep Extension', 'Dumbbell Overhead Tricep Extension'], 'abs-roller': ['Dead bug', 'Cable Kneeling Crunch'],
+ 'db-pullover': ['Straight Arm Pulldown'], 'machine-lat-pulldown': ['Lat pulldown'], 'cable-chest-fly': ['Machine Chest Fly', 'Dumbbell Chest Fly'], 'chin-up-negative': ['Assisted Pull Up Machine', 'Reverse Grip Lat Pulldown'],
+ 'db-flat-bench-press': ['Barbell bench press', 'Machine Chest Press'], 'db-incline-bench-press': ['Barbell Incline Bench Press', 'Incline Smith Bench Press'], 'cable-pull-apart': ['Band Pull Aparts', 'Machine Reverse Fly'],
+ 't-bar-row': ['Chest Supported Row'], 'db-row': ['Machine Single Arm Row', 'One-Arm Cable Row'], 'lateral-raise': ['Cable Lateral Raise'], 'db-arnold-press': ['Dumbbell Seated Shoulder Press', 'Machine Shoulder Press'],
+ 'plate-front-raise': ['Front Raise', 'Barbell Front Raise'], 'rear-delt-raise': ['Machine Reverse Fly', 'Cable Rope Face Pull'], 'leg-extension': ['Split Squat', 'Goblet squat'], 'hack-squat': ['Leg press'], 'leg-press-wide': ['Hack Squat', 'Goblet squat'],
+ 'hip-thrust': ['Dumbbell Hip Thrust', 'Glute Bridge'], 'reverse-lunge': ['Walking lunge', 'Smith Machine Lunge'], 'glute-kickback': ['Cable Pull Through', 'Cable Hip Abduction'], 'hanging-leg-raise': ['Hanging Knee Raise', 'Active Straight Leg Drop'],
+ 'lat-pulldown': ['Neutral Grip Lat Pulldown', 'Assisted Pull Up Machine'], 'cable-crunch': ['Machine Crunch', 'Floor Crunch'], 'weighted-plank': ['Plank', 'Side Plank'], 'biceps-curl': ['Cable Curl', 'Barbell Curl'],
+}
+swaps = lambda key: ([ALT[key]['name_en']] if key in ALT else []) + SWAP.get(key, [])
 VIDEO = {'db-shrug': YT + 'kfbS8bJmnN0'}  # The library exercise is not changed; the video belongs to this program.
 DAYS = [
  ['cable-fly', 'hammer-bench-press', 'incline-smith-bench-press', 'db-pec-fly', 'close-grip-cable-row', 'wide-grip-cable-row', 'db-shrug'],
@@ -107,7 +123,7 @@ def row(key, text, block, order, guide=None, rpe=None):
     label, _, vi, en = X[key]
     plan = {'block': block, 'order': order, 'source_name': label, 'how': {'vi': vi, 'en': en}, 'prescription': rx, 'start': {'sets': sets, 'reps': reps, 'rest_seconds': rest}}
     if guide: plan['guide'] = {'vi': guide[0], 'en': guide[1]}
-    if key in ALT: plan['substitution_candidates_en'] = [ALT[key]['name_en']]
+    if swaps(key): plan['substitution_candidates_en'] = swaps(key)
     if key in VIDEO: plan['source_video'] = VIDEO[key]
     return {'exercise': key, 'sets': sets, 'reps': reps, 'rest_seconds': rest, 'plan': plan}
 
@@ -134,7 +150,7 @@ json.dump(data, open(os.path.join(HERE, 'program.json'), 'w'), ensure_ascii=Fals
 
 compact = lambda rows: '[\n' + ',\n'.join(json.dumps(r, ensure_ascii=False, separators=(',', ':')) for r in rows) + '\n]'
 J = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))
-source = [{'key': k, 'label': v[0], 'vi': v[2], 'en': v[3], **{a: b for a, b in v[1].items() if b}, **({'alt': ALT[k]['name_en']} if k in ALT else {}), **({'video': VIDEO[k]} if k in VIDEO else {})} for k, v in X.items()]
+source = [{'key': k, 'label': v[0], 'vi': v[2], 'en': v[3], **{a: b for a, b in v[1].items() if b}, **({'swap': swaps(k)} if swaps(k) else {}), **({'video': VIDEO[k]} if k in VIDEO else {})} for k, v in X.items()]
 source += [{'key': 'alt/' + k, **{a: b for a, b in v.items() if b}} for k, v in ALT.items()]
 sql = open(os.path.join(HERE, 'import.template.sql')).read()
 for name, value in {'EXERCISES': compact(source), 'DAYS': compact(DAYS), 'MAIN': compact(MAIN), 'EXCEPTIONS': J({f'{w}/{d}/{n}': t for (w, d, n), t in EXCEPTIONS.items()}),

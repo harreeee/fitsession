@@ -48,7 +48,7 @@ export function fromRoutine(routine: Routine, t: T, lang: Language): OwnWorkout 
   const fill = (item: ClientWorkoutItem): OwnExercise => ({
     id: item.exercise_id, name: item.exercise_name, name_en: item.exercise_name_en, title: rowNames(item, lang).library ? rowNames(item, lang).title : undefined,
     rows: Array.from({ length: Math.min(20, Math.max(1, setCount(item))) }, () => ({ kg: "", reps: "" })),
-    timed: isTimed(item) || undefined,
+    timed: isTimed(item) || undefined, swaps: item.plan?.substitution_candidates_en,
     target: [item.plan?.block.block_type === "superset" ? `${t("plan.superset")} ${item.plan.block.block_name}` : "", item.reps ? prescription(item, t) : "", item.notes].filter(Boolean).join(" · "),
     guide: item.plan?.guide?.[lang], how: item.plan?.how?.[lang], video: item.video_url || item.plan?.source_video || undefined, reps: repsBySet(item) || undefined,
   });

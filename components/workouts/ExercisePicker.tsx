@@ -23,7 +23,7 @@ export function ExerciseField({ name, onPick }: { name: string; onPick: (exercis
 }
 
 /** Search the exercise library and take one, or create the one that is missing by its name. */
-export default function ExercisePicker({ onPick, onClose }: { onPick: (exercise: Exercise) => void; onClose: () => void }) {
+export default function ExercisePicker({ onPick, onClose, instead }: { onPick: (exercise: Exercise) => void; onClose: () => void; /** The exercise to replace: suggestions for it come first. */ instead?: { exerciseId: string | null; names?: string[] } }) {
   const { t, lang } = useI18n();
   const [list, setList] = useState<Exercise[]>(cache);
   const [search, setSearch] = useState("");
@@ -39,6 +39,10 @@ export default function ExercisePicker({ onPick, onClose }: { onPick: (exercise:
     return () => { alive = false; };
   }, []);
   const query = plainText(search.trim());
+  const current = instead && list.find((x) => x.id === instead.exerciseId);
+  // What the program names; without that, others for the same part of the body.
+  const named = (instead?.names || []).map((n) => list.find((x) => x.name_en === n)).filter((x): x is Exercise => Boolean(x));
+  const suggested = named.length ? named : current?.category ? list.filter((x) => x.category === current.category && x.id !== current.id).slice(0, 4) : [];
   const shown = (query ? list.filter((x) => plainText(`${x.name} ${x.name_en || ""}`).includes(query)) : list).slice(0, 60);
   const name = search.trim().replace(/\s+/g, " ").slice(0, 120);
   const exact = list.some((x) => [x.name, x.name_en || ""].some((other) => other.trim().toLowerCase() === name.toLowerCase()));
@@ -59,9 +63,15 @@ export default function ExercisePicker({ onPick, onClose }: { onPick: (exercise:
   return (
     <div className="mt-2 rounded-xl border border-white/20 bg-[#141414] p-2">
       <div className="flex gap-2">
-        <input type="search" autoFocus value={search} maxLength={120} onChange={(e) => { setSearch(e.target.value); setMessage(""); }} aria-label={t("live.searchExercise")} placeholder={t("live.searchExercise")} className="min-h-12 w-full rounded-lg border border-white/20 bg-black px-3 text-base text-white outline-none focus:border-yellow-400" />
+        <input type="search" autoFocus={!instead} value={search} maxLength={120} onChange={(e) => { setSearch(e.target.value); setMessage(""); }} aria-label={t("live.searchExercise")} placeholder={t("live.searchExercise")} className="min-h-12 w-full rounded-lg border border-white/20 bg-black px-3 text-base text-white outline-none focus:border-yellow-400" />
         <button type="button" onClick={onClose} className="min-h-12 shrink-0 px-3 text-sm text-zinc-300">{t("common.cancel")}</button>
       </div>
+      {!name && suggested.length ? (
+        <div className="mt-2">
+          <p className="px-1 text-sm font-semibold text-yellow-200">{t("swap.suggested")}</p>
+          <div className="mt-1 flex flex-wrap gap-2">{suggested.map((x) => <button key={x.id} type="button" onClick={() => onPick(x)} className="min-h-12 rounded-xl border border-yellow-400/60 bg-yellow-400/10 px-3 text-left text-base font-semibold text-white">{libraryName(x, lang)}</button>)}</div>
+        </div>
+      ) : null}
       {name && !exact ? <button type="button" disabled={busy} onClick={() => void create()} className="mt-2 min-h-12 w-full rounded-lg border border-dashed border-yellow-400/60 px-3 py-2 text-left text-base font-semibold text-yellow-200 disabled:opacity-50">+ {t(busy ? "common.saving" : "live.create", { name })}</button> : null}
       {message ? <p role="alert" className="px-2 py-2 text-sm text-rose-200">{message}</p> : null}
       {!name ? <p className="px-2 pt-2 text-sm text-zinc-300">{t("live.createHint")}</p> : null}

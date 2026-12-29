@@ -7,12 +7,13 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import { torontoLocalToIso } from "@/lib/progress";
 import { supabase } from "@/lib/supabaseClient";
 import { describeSets, type SavedSet, type SetLog } from "@/lib/workouts";
+import IconButton from "@/components/workouts/IconButton";
 import { SET_GRID, setBadge, setInput } from "@/components/workouts/setInputs";
 
 type Row = { kg: string; reps: string };
 type LibraryExercise = { id: string; name: string; name_en: string | null };
 /** `target` is what the program or routine asks for, shown above the sets. */
-export type OwnExercise = { id: string | null; name: string; name_en: string | null; rows: Row[]; target?: string; title?: string; guide?: string; how?: string; video?: string; /** Reps of each set, when they differ. */ reps?: number[]; timed?: boolean; /** Set for a ticked piece of extra work. */ option?: string };
+export type OwnExercise = { id: string | null; name: string; name_en: string | null; rows: Row[]; target?: string; title?: string; guide?: string; how?: string; video?: string; /** Reps of each set, when they differ. */ reps?: number[]; timed?: boolean; /** Library names to swap to. */ swaps?: string[]; /** Set for a ticked piece of extra work. */ option?: string };
 /** Extra work to tick, as in a program's GPP. */
 export type OwnOption = { name: string; count: number; whole: boolean; exercises: OwnExercise[] };
 /** `sessionId` is set when an earlier workout is being changed. */
@@ -83,6 +84,7 @@ export default function OwnWorkoutForm({
   const [workout, setWorkout] = useState(start);
   const [library, setLibrary] = useState<LibraryExercise[]>([]);
   const [query, setQuery] = useState("");
+  const [swapping, setSwapping] = useState(-1);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const editing = Boolean(workout.sessionId);
@@ -197,8 +199,19 @@ export default function OwnWorkoutForm({
                   {exercise.video ? <a href={exercise.video} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300 underline">{t("workout.watch")}</a> : null}
                   {last?.length ? <p className="mt-0.5 text-sm text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
                 </div>
-                <button type="button" aria-label={`${t("workout.remove")} ${label(exercise)}`} onClick={() => change({ exercises: workout.exercises.filter((_, i) => i !== index) })} className="-mr-2 -mt-2 flex h-12 w-12 shrink-0 items-center justify-center text-2xl text-zinc-400">×</button>
+                <div className="flex shrink-0 gap-2">
+                  {exercise.swaps?.some((n) => library.some((l) => l.name_en === n)) ? <IconButton icon="swap" tone="gold" label={`${t("live.swap")}: ${label(exercise)}`} active={swapping === index} onClick={() => setSwapping(swapping === index ? -1 : index)} /> : null}
+                  <IconButton icon="remove" label={`${t("workout.remove")} ${label(exercise)}`} onClick={() => { setSwapping(-1); change({ exercises: workout.exercises.filter((_, i) => i !== index) }); }} />
+                </div>
               </div>
+              {swapping === index ? (
+                <div className="mt-2">
+                  <p className="text-sm font-semibold text-yellow-200">{t("swap.suggested")}</p>
+                  <div className="mt-1 flex flex-wrap gap-2">
+                    {library.filter((l) => l.name_en && exercise.swaps?.includes(l.name_en)).map((l) => <button key={l.id} type="button" onClick={() => { setSwapping(-1); change({ exercises: workout.exercises.map((e, i) => (i === index ? { ...e, id: l.id, name: l.name, name_en: l.name_en, title: undefined, how: undefined, video: undefined } : e)) }); }} className="min-h-12 rounded-xl border border-yellow-400/60 bg-yellow-400/10 px-3 text-left text-base font-semibold text-white">{libraryName(l)}</button>)}
+                  </div>
+                </div>
+              ) : null}
               <div className={SET_GRID}>
                 <span aria-hidden="true">{t("plan.setNo")}</span><span>{t("plan.weight")}</span><span>{t(exercise.timed ? "plan.seconds" : "workout.reps")}</span>
                 {exercise.rows.map((row, i) => (
@@ -212,10 +225,11 @@ export default function OwnWorkoutForm({
                   </div>
                 ))}
               </div>
-              <div className="mt-1 flex flex-wrap gap-x-5 text-sm font-semibold text-yellow-300">
-                {exercise.rows.length < 20 ? <button type="button" onClick={() => changeRows(index, [...exercise.rows, emptyRow()])} className="min-h-12">+ {t("draft.addSet")}</button> : null}
-                {firstKg && exercise.rows.some((r) => !r.kg.trim()) ? <button type="button" onClick={() => changeRows(index, exercise.rows.map((r) => (r.kg.trim() ? r : { ...r, kg: firstKg })))} className="min-h-12">{t("draft.copyWeight")}</button> : null}
-                {exercise.rows.length > 1 ? <button type="button" onClick={() => changeRows(index, exercise.rows.slice(0, -1))} className="min-h-12 text-zinc-300">{t("draft.removeSet")}</button> : null}
+              <div className="mt-2 flex items-center gap-2">
+                <IconButton icon="remove" label={t("draft.removeSet")} disabled={exercise.rows.length < 2} onClick={() => changeRows(index, exercise.rows.slice(0, -1))} />
+                <span className="min-w-14 text-center text-sm font-semibold text-zinc-200">{t("sets.count", { count: exercise.rows.length })}</span>
+                <IconButton icon="add" tone="gold" label={t("draft.addSet")} disabled={exercise.rows.length >= 20} onClick={() => changeRows(index, [...exercise.rows, emptyRow()])} />
+                <span className="ml-auto"><IconButton icon="copyDown" label={t("draft.copyWeight")} disabled={!firstKg} onClick={() => changeRows(index, exercise.rows.map((r) => (r.kg.trim() ? r : { ...r, kg: firstKg! })))} /></span>
               </div>
             </li>
           );
