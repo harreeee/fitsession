@@ -20,7 +20,7 @@ import { fromRoutine, isMissingMyFitness, loadMyFitness, MY_STORE, routineItems,
 import type { Program } from "@/lib/programs";
 import { getHomePathForRole } from "@/lib/roleHomePath";
 import { supabase } from "@/lib/supabaseClient";
-import { prescription } from "@/lib/workoutPlan";
+import { prescription, rowNames } from "@/lib/workoutPlan";
 import { inLanguage, lastSetsByName, setsByExercise, type Template, type WorkoutSession } from "@/lib/workouts";
 
 type Tab = "training" | "progress";
@@ -131,7 +131,7 @@ export default function MyFitnessPage() {
 
   const itemList = (items: Routine["items"]) => (
     <ul className="mt-1 space-y-1.5 text-sm text-zinc-200">
-      {items.map((item) => <li key={item.id}><span className="font-semibold text-white">{inLanguage(lang, item.exercise_name, item.exercise_name_en)}</span>{item.reps ? ` · ${prescription(item, t)}` : ""}{item.video_url ? <> · <a href={item.video_url} target="_blank" rel="noreferrer" className="text-yellow-300 underline">{t("workout.watch")}</a></> : null}</li>)}
+      {items.map((item) => <li key={item.id}><span className="font-semibold text-white">{rowNames(item, lang).title}</span>{item.plan?.block.choose ? <span className="text-zinc-400"> · {item.plan.block.block_name}</span> : null}{item.reps ? ` · ${prescription(item, t)}` : ""}{item.video_url || item.plan?.source_video ? <> · <a href={item.video_url || item.plan?.source_video} target="_blank" rel="noreferrer" className="text-yellow-300 underline">{t("workout.watch")}</a></> : null}</li>)}
     </ul>
   );
   const primary = "min-h-14 w-full rounded-2xl bg-yellow-400 px-4 text-base font-bold text-black";

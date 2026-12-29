@@ -12,9 +12,11 @@ import { SET_GRID, setBadge, setInput } from "@/components/workouts/setInputs";
 type Row = { kg: string; reps: string };
 type LibraryExercise = { id: string; name: string; name_en: string | null };
 /** `target` is what the program or routine asks for, shown above the sets. */
-export type OwnExercise = { id: string | null; name: string; name_en: string | null; rows: Row[]; target?: string };
+export type OwnExercise = { id: string | null; name: string; name_en: string | null; rows: Row[]; target?: string; title?: string; guide?: string; how?: string; video?: string; /** Reps of each set, when they differ. */ reps?: number[]; timed?: boolean; /** Set for a ticked piece of extra work. */ option?: string };
+/** Extra work to tick, as in a program's GPP. */
+export type OwnOption = { name: string; count: number; whole: boolean; exercises: OwnExercise[] };
 /** `sessionId` is set when an earlier workout is being changed. */
-export type OwnWorkout = { requestId: string; sessionId: string | null; performedAt: string | null; title: string; day: string; exercises: OwnExercise[]; notes: string; routineId?: string | null };
+export type OwnWorkout = { requestId: string; sessionId: string | null; performedAt: string | null; title: string; day: string; exercises: OwnExercise[]; notes: string; routineId?: string | null; options?: OwnOption[] };
 
 const emptyRow = (): Row => ({ kg: "", reps: "" });
 export const newOwnWorkout = (exercises: OwnExercise[] = [], title = ""): OwnWorkout => ({
@@ -112,7 +114,13 @@ export default function OwnWorkoutForm({
     change({ exercises: [...workout.exercises, { id: exercise.id ?? known?.id ?? null, name, name_en: exercise.name_en, rows: Array.from({ length: sets }, emptyRow) }] });
   }
 
-  const label = (e: { name: string; name_en: string | null }) => (lang === "en" ? e.name_en || e.name : e.name);
+  const libraryName = (e: { name: string; name_en: string | null }) => (lang === "en" ? e.name_en || e.name : e.name);
+  const label = (e: { name: string; name_en: string | null; title?: string }) => e.title || libraryName(e);
+  function pick(list: OwnExercise[], on: boolean) {
+    const ids = list.map((e) => e.option);
+    if (!on && workout.exercises.some((e) => e.option && ids.includes(e.option) && e.rows.some((r) => r.kg.trim() || r.reps.trim())) && !window.confirm(t("gpp.confirmRemove"))) return;
+    change({ exercises: on ? [...workout.exercises, ...list] : workout.exercises.filter((e) => !e.option || !ids.includes(e.option)) });
+  }
   const wanted = plain(query);
   const matches = useMemo(() => (wanted ? library.filter((e) => plain(`${e.name} ${e.name_en || ""}`).includes(wanted)).slice(0, 6) : []), [library, wanted]);
   const exact = library.some((e) => sameName(e.name, query) || sameName(e.name_en || "", query));
@@ -182,19 +190,23 @@ export default function OwnWorkoutForm({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="text-base font-semibold text-white">{label(exercise)}</h3>
+                  {exercise.title ? <p className="text-sm text-zinc-400">{libraryName(exercise)}</p> : null}
                   {exercise.target ? <p className="mt-0.5 text-sm text-zinc-300">{exercise.target}</p> : null}
+                  {exercise.guide ? <p className="mt-1 text-sm font-medium leading-5 text-yellow-100">{exercise.guide}</p> : null}
+                  {exercise.how ? <p className="mt-0.5 text-sm leading-5 text-zinc-300">{exercise.how}</p> : null}
+                  {exercise.video ? <a href={exercise.video} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300 underline">{t("workout.watch")}</a> : null}
                   {last?.length ? <p className="mt-0.5 text-sm text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
                 </div>
                 <button type="button" aria-label={`${t("workout.remove")} ${label(exercise)}`} onClick={() => change({ exercises: workout.exercises.filter((_, i) => i !== index) })} className="-mr-2 -mt-2 flex h-12 w-12 shrink-0 items-center justify-center text-2xl text-zinc-400">×</button>
               </div>
               <div className={SET_GRID}>
-                <span aria-hidden="true">{t("plan.setNo")}</span><span>{t("plan.weight")}</span><span>{t("workout.reps")}</span>
+                <span aria-hidden="true">{t("plan.setNo")}</span><span>{t("plan.weight")}</span><span>{t(exercise.timed ? "plan.seconds" : "workout.reps")}</span>
                 {exercise.rows.map((row, i) => (
                   <div key={i} className="contents">
                     <span aria-hidden="true" className={setBadge(Boolean(row.kg || row.reps))}>{i + 1}</span>
                     {(["kg", "reps"] as const).map((field) => (
                       <input key={field} inputMode={field === "kg" ? "decimal" : "numeric"} value={row[field]} aria-label={`${label(exercise)} · ${i + 1} · ${t(`workout.${field}`)}`}
-                        placeholder={String((field === "kg" ? last?.[i]?.weight_kg : last?.[i]?.reps) ?? "")}
+                        placeholder={String((field === "kg" ? last?.[i]?.weight_kg : exercise.reps?.[i] ?? last?.[i]?.reps) ?? "")}
                         onChange={(e) => changeRows(index, exercise.rows.map((r, n) => (n === i ? { ...r, [field]: e.target.value.replace(",", ".") } : r)))} className={setInput(Boolean(row[field]))} />
                     ))}
                   </div>
@@ -209,6 +221,27 @@ export default function OwnWorkoutForm({
           );
         })}
       </ol>
+
+      {workout.options?.length ? (
+        <fieldset className="mt-3 rounded-3xl border border-white/20 p-4">
+          <legend className="px-1 text-base font-semibold text-yellow-200">{t("gpp.title")}</legend>
+          <p className="text-sm text-zinc-300">{t("gpp.hint")}</p>
+          {workout.options.map((group) => {
+            const chosen = workout.exercises.filter((e) => group.exercises.some((x) => x.option === e.option));
+            const finished = chosen.filter((e) => e.rows.some((r) => r.kg.trim() || r.reps.trim())).length;
+            return (
+              <div key={group.name} className="mt-3 border-t border-white/10 pt-2">
+                <p className="flex justify-between gap-3 text-sm font-semibold text-zinc-200"><span>{group.name} · {group.whole ? t("plan.superset") : t("gpp.choose", { count: group.count, total: group.exercises.length })}</span><span className={finished === group.count ? "text-emerald-300" : "text-zinc-300"}>{finished === group.count ? t("gpp.done") : t("gpp.picked", { count: chosen.length, total: group.count })}</span></p>
+                {(group.whole ? [group.exercises] : group.exercises.map((e) => [e])).map((list) => {
+                  const on = chosen.some((e) => e.option === list[0].option);
+                  const full = !on && chosen.length >= group.count;
+                  return <label key={list[0].option} className={`flex min-h-12 items-center gap-3 py-1 text-base ${full ? "text-zinc-500" : "text-white"}`}><input type="checkbox" checked={on} disabled={full} onChange={(e) => pick(list, e.target.checked)} className="h-6 w-6 shrink-0 accent-yellow-400" /><span>{list.map(label).join(" + ")}<span className="block text-sm text-zinc-400">{list[0].target}</span></span></label>;
+                })}
+              </div>
+            );
+          })}
+        </fieldset>
+      ) : null}
 
       <div className="mt-3 rounded-3xl border border-white/10 bg-[#121212] p-4">
         <label className="text-base font-semibold text-white">{t("own.addExercise")}
