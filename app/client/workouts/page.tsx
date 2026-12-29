@@ -117,7 +117,13 @@ export default function ClientWorkoutsPage() {
       const assigned = await load(id);
       if (!alive || !assigned) return;
       // "+ Workout" on the home page: straight to writing, unless there is a plan to choose.
-      if (new URLSearchParams(window.location.search).has("new")) {
+      const query = new URLSearchParams(window.location.search);
+      const wanted = query.get("start") ? assigned.find((w) => w.id === query.get("start") && w.status === "active" && w.mode === "self") : null;
+      if (wanted || query.has("resume")) {
+        window.history.replaceState(null, "", window.location.pathname);
+        if (wanted) setLogging(wanted);
+        else if (draft) setOwn(draft);
+      } else if (query.has("new")) {
         window.history.replaceState(null, "", window.location.pathname);
         if (!assigned.some((w) => w.status === "active" && w.mode === "self")) setOwn(draft || newOwnWorkout());
       }

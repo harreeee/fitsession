@@ -39,6 +39,7 @@ export default function WeightPanel({
   userId,
   canWrite,
   onChanged,
+  openNew,
 }: {
   clientId: string;
   entries: WeightEntry[];
@@ -49,10 +50,12 @@ export default function WeightPanel({
   userId: string | null;
   canWrite: boolean;
   onChanged: () => void;
+  /** Opened from "Quick log": the form is ready to type in. */
+  openNew?: boolean;
 }) {
   const { t, date: formatDay, time: formatClock } = useI18n();
   const [range, setRange] = useState<Range>("30");
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<Draft | null>(() => (openNew ? { id: null, value: "", when: nowLocalInput(), notes: "" } : null));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [showAll, setShowAll] = useState(false);

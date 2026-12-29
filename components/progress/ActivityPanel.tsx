@@ -19,6 +19,7 @@ export default function ActivityPanel({
   userId,
   canWrite,
   onChanged,
+  openNew,
 }: {
   clientId: string;
   entries: ActivityEntry[];
@@ -27,9 +28,16 @@ export default function ActivityPanel({
   userId: string | null;
   canWrite: boolean;
   onChanged: () => void;
+  openNew?: boolean;
 }) {
   const { t, date: formatDay } = useI18n();
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const editableSource = viewer === "client" ? "client" : "coach";
+  // Steps are one total per date: open the form on today's saved total so saving replaces it.
+  const newDraft = (kind: "steps" | "cardio"): Draft => {
+    const own = entries.find((e) => e.kind === "steps" && e.activity_date === torontoDay() && e.source === editableSource);
+    return { kind, day: torontoDay(), steps: kind === "steps" && own ? String(own.steps ?? "") : "", duration: "", distance: "", type: "", notes: "" };
+  };
+  const [draft, setDraft] = useState<Draft | null>(() => (openNew ? newDraft("steps") : null));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -40,7 +48,6 @@ export default function ActivityPanel({
   const avg = averageLogged(byDay.map((d) => d.steps));
   const cardio = cardioMinutes(entries, week);
   const maxSteps = Math.max(goals?.daily_steps || 0, ...byDay.map((d) => d.steps || 0), 1);
-  const editableSource = viewer === "client" ? "client" : "coach";
   const recent = entries.slice(0, 8);
 
   async function save() {
@@ -162,11 +169,7 @@ export default function ActivityPanel({
               <button
                 key={kind}
                 type="button"
-                onClick={() => {
-                  // Steps are one total per date: open the form on today's saved total so saving replaces it.
-                  const own = entries.find((e) => e.kind === "steps" && e.activity_date === today && e.source === editableSource);
-                  setDraft({ kind, day: today, steps: kind === "steps" && own ? String(own.steps ?? "") : "", duration: "", distance: "", type: "", notes: "" });
-                }}
+                onClick={() => setDraft(newDraft(kind))}
                 className={`min-h-12 rounded-2xl text-sm font-bold ${kind === "steps" ? "bg-yellow-400 text-black" : "border border-white/15 text-white"}`}
               >
                 {t(kind === "steps" ? "progress.addSteps" : "progress.addCardio")}

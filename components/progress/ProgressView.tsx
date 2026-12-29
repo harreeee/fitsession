@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import WeightPanel from "@/components/progress/WeightPanel";
 import ActivityPanel from "@/components/progress/ActivityPanel";
@@ -21,7 +21,7 @@ import {
  * Weight and activity for one client. Used by the client (own data) and by coaching staff (the
  * client's data; staff can log on the client's behalf). Goals are set in GoalsView.
  */
-export default function ProgressView({ clientId, viewer, userId, canWrite }: { clientId: string; viewer: "client" | "staff"; userId: string | null; canWrite: boolean }) {
+export default function ProgressView({ clientId, viewer, userId, canWrite, log, strength }: { clientId: string; viewer: "client" | "staff"; userId: string | null; canWrite: boolean; log?: string | null; strength?: ReactNode }) {
   const { t } = useI18n();
   const [weights, setWeights] = useState<WeightEntry[]>([]);
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
@@ -51,6 +51,10 @@ export default function ProgressView({ clientId, viewer, userId, canWrite }: { c
     });
   }, [load]);
 
+  useEffect(() => {
+    if (!loading && log) document.getElementById(`progress-${log}`)?.scrollIntoView();
+  }, [loading, log]);
+
   if (loading) return <PageSkeleton />;
   if (error) return <p className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p>;
 
@@ -61,10 +65,11 @@ export default function ProgressView({ clientId, viewer, userId, canWrite }: { c
           {t("goal.myGoals")} <span aria-hidden="true">→</span>
         </Link>
       ) : null}
-      <WeightPanel clientId={clientId} entries={weights} goals={goals} unit={unit} onUnit={setUnit} viewer={viewer} userId={userId} canWrite={canWrite} onChanged={load} />
-      <ActivityPanel clientId={clientId} entries={activity} goals={goals} viewer={viewer} userId={userId} canWrite={canWrite} onChanged={load} />
+      {strength}
+      <div id="progress-weight" className="scroll-mt-24"><WeightPanel openNew={log === "weight"} clientId={clientId} entries={weights} goals={goals} unit={unit} onUnit={setUnit} viewer={viewer} userId={userId} canWrite={canWrite} onChanged={load} /></div>
+      <div id="progress-activity" className="scroll-mt-24"><ActivityPanel openNew={log === "activity"} clientId={clientId} entries={activity} goals={goals} viewer={viewer} userId={userId} canWrite={canWrite} onChanged={load} /></div>
       <MeasurementsPanel clientId={clientId} viewer={viewer} userId={userId} canWrite={canWrite} />
-      <RecoveryPanel clientId={clientId} viewer={viewer} />
+      <div id="progress-recovery" className="scroll-mt-24"><RecoveryPanel clientId={clientId} viewer={viewer} /></div>
     </div>
   );
 }

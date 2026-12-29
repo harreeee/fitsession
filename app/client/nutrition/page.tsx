@@ -33,6 +33,11 @@ import {
 
 type Editor = { draft: MealDraft; photoUrl: string | null; copiedFrom: string | null };
 
+function emptyMeal(day: string): Editor {
+  const eatenAt = day === today() ? nowLocalInput() : `${day}T12:00`;
+  return { draft: { id: null, version: null, eatenAt, mealType: mealTypeAt(eatenAt), mode: "detailed", photoPath: null, notes: "", items: [] }, photoUrl: null, copiedFrom: null };
+}
+
 const fmt = (n: number) => Math.round(n).toLocaleString();
 
 // Client nutrition: log meals with food details or a photo, see coach feedback, edit, copy.
@@ -41,7 +46,11 @@ export default function ClientNutritionPage() {
   const { t, date } = useI18n();
   const [ids, setIds] = useState<{ clientId: string; hasCoach: boolean } | null>(null);
   const [goals, setGoals] = useState<NutritionGoal[]>([]);
-  const [day, setDay] = useState(today());
+  // From a coach's note: straight to that day.
+  const [day, setDay] = useState(() => {
+    const wanted = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("day");
+    return wanted && /^\d{4}-\d{2}-\d{2}$/.test(wanted) && wanted <= today() ? wanted : today();
+  });
   const [meals, setMeals] = useState<Meal[]>([]);
   const [photos, setPhotos] = useState<Map<string, string>>(new Map());
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -62,6 +71,9 @@ export default function ClientNutritionPage() {
       const clientId = client?.id;
       if (!clientId) return setError(t("client.noAccount"));
       setIds({ clientId, hasCoach: Boolean(client?.assigned_nutrition_coach_id) });
+      const query = new URLSearchParams(window.location.search);
+      if (query.has("new") || query.has("day")) window.history.replaceState(null, "", window.location.pathname);
+      if (query.has("new")) setEditor(emptyMeal(today()));
       // Without goals (none set, or not available yet) the page shows the plain day total.
       const loaded = await loadGoals(clientId);
       if (alive) setGoals(loaded.nutrition);
@@ -100,9 +112,7 @@ export default function ClientNutritionPage() {
 
   function newMeal() {
     setMessage("");
-    const now = nowLocalInput();
-    const eatenAt = day === today() ? now : `${day}T12:00`;
-    setEditor({ draft: { id: null, version: null, eatenAt, mealType: mealTypeAt(eatenAt), mode: "detailed", photoPath: null, notes: "", items: [] }, photoUrl: null, copiedFrom: null });
+    setEditor(emptyMeal(day));
   }
 
   function editMeal(meal: Meal) {
