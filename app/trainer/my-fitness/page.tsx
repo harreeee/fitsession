@@ -139,6 +139,9 @@ export default function MyFitnessPage() {
       {items.map((item) => <li key={item.id}><span className="font-semibold text-white">{rowNames(item, lang).title}</span>{item.plan?.block.choose ? <span className="text-zinc-400"> · {item.plan.block.block_name}</span> : null}{item.reps ? ` · ${prescription(item, t)}` : ""}{item.video_url || item.plan?.source_video ? <> · <a href={item.video_url || item.plan?.source_video} target="_blank" rel="noreferrer" className="text-yellow-300 underline">{t("workout.watch")}</a></> : null}</li>)}
     </ul>
   );
+  // The one next step: the unfinished workout, or the program's next one.
+  const goOn = hasDraft ? { label: t("own.continue"), open: () => { const draft = readOwnDraft(userId); if (draft) open(draft); } }
+    : next ? { label: t("my.startNext", { name: inLanguage(lang, next.title, next.title_en) }), open: () => begin(fromRoutine(next, t, lang)) } : undefined;
   const primary = "min-h-14 w-full rounded-2xl bg-yellow-400 px-4 text-base font-bold text-black";
   const second = "min-h-12 w-full rounded-2xl border border-white/20 px-4 text-base font-semibold text-white";
 
@@ -180,19 +183,12 @@ export default function MyFitnessPage() {
 
             {tab === "training" ? (
               <div className="mt-4 space-y-4">
-                {hasDraft ? <button type="button" onClick={() => { const draft = readOwnDraft(userId); if (draft) open(draft); }} className={primary}>{t("own.continue")}</button>
-                  : next ? <button type="button" onClick={() => begin(fromRoutine(next, t, lang))} className={primary}>{t("my.startNext", { name: inLanguage(lang, next.title, next.title_en) })}</button>
-                    : null}
-                {!program || picking ? (
-                  <section className={card} aria-labelledby="pick-program">
-                    <div className="flex items-center justify-between gap-3"><h2 id="pick-program" className="text-xl font-semibold">{t("pick.title")}</h2>{program ? <button type="button" onClick={() => setPicking(false)} className="min-h-11 px-2 text-sm text-zinc-300">{t("common.close")}</button> : null}</div>
-                    <LibraryStart key={wanted || "all"} wanted={wanted} current={program?.source || undefined} onProgram={follow} onWorkout={begin} />
-                  </section>
-                ) : null}
-
+                {goOn && !program ? <button type="button" onClick={goOn.open} className={primary}>{goOn.label}</button> : null}
                 {program ? (
                   <div>
-                    <ProgramSummary program={program} staff={false} />
+                    <ProgramSummary program={program} staff={false}>
+                      {goOn ? <button type="button" onClick={goOn.open} className={`mt-4 ${primary}`}>{goOn.label}</button> : null}
+                    </ProgramSummary>
                     <details className="mt-2">
                       <summary className="flex min-h-12 cursor-pointer items-center text-base font-semibold text-yellow-300">{t("my.allDays")}</summary>
                       <ProgramDayList
@@ -205,6 +201,12 @@ export default function MyFitnessPage() {
                       </div>
                     </details>
                   </div>
+                ) : null}
+                {!program || picking ? (
+                  <section className={card} aria-labelledby="pick-program">
+                    <div className="flex items-center justify-between gap-3"><h2 id="pick-program" className="text-xl font-semibold">{t("pick.title")}</h2>{program ? <button type="button" onClick={() => setPicking(false)} className="min-h-11 px-2 text-sm text-zinc-300">{t("common.close")}</button> : null}</div>
+                    <LibraryStart key={wanted || "all"} wanted={wanted} current={program?.source || undefined} onContinue={goOn} onProgram={follow} onWorkout={begin} />
+                  </section>
                 ) : null}
                 {program && !picking ? <button type="button" onClick={() => setPicking(true)} className={second}>{t("pick.other")}</button> : null}
                 <button type="button" onClick={() => begin(newOwnWorkout())} className={second}>{t("my.startEmpty")}</button>

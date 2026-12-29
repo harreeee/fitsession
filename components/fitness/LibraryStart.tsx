@@ -17,7 +17,7 @@ export type Mine = { id: string; title: string; title_en: string | null; own: bo
  * The library for someone who trains alone, a client or a trainer: choose a program and it is theirs,
  * or do just one of its workouts. `onProgram` returns an error text, or nothing when it has started.
  */
-export default function LibraryStart({ current, wanted, onProgram, onWorkout }: { current?: string; /** Program to show opened. */ wanted?: string | null; onProgram: (name: string, track: string | null) => Promise<string | void>; onWorkout: (workout: OwnWorkout) => void }) {
+export default function LibraryStart({ current, onContinue, wanted, onProgram, onWorkout }: { current?: string; /** Opens the next workout of the current program. */ onContinue?: { label: string; open: () => void }; /** Program to show opened. */ wanted?: string | null; onProgram: (name: string, track: string | null) => Promise<string | void>; onWorkout: (workout: OwnWorkout) => void }) {
   const { t, lang } = useI18n();
   const [data, setData] = useState<{ mine: Mine; programs: Program[] } | null>(null);
   const [failed, setFailed] = useState(false);
@@ -80,7 +80,9 @@ export default function LibraryStart({ current, wanted, onProgram, onWorkout }: 
                 <div className="px-4 pb-4">
                   {program.goal ? <p className="mb-3 whitespace-pre-line text-sm leading-6 text-zinc-200">{inLanguage(lang, program.goal, program.goal_en)}</p> : null}
                   {message ? <p role="alert" className="mb-3 rounded-xl border border-rose-400/40 bg-rose-400/10 p-3 text-sm text-rose-100">{message}</p> : null}
-                  {mine ? <p className="text-base font-semibold text-emerald-300">{t("pick.current")}</p> : fromCoach ? null : (
+                  {mine ? (
+                    <div className="grid gap-2"><p className="text-base font-semibold text-emerald-300">{t("pick.current")}</p>{onContinue ? <button type="button" onClick={onContinue.open} className="min-h-14 rounded-2xl bg-yellow-400 px-4 text-lg font-bold text-black">{onContinue.label}</button> : null}</div>
+                  ) : fromCoach ? null : (
                     <div className="grid gap-2">{(tracks.length ? tracks : [null]).map((track) => <button key={track || "all"} type="button" disabled={busy} onClick={() => void start(program.name, track)} className="min-h-14 rounded-2xl bg-yellow-400 px-4 text-lg font-bold text-black disabled:opacity-50">{t(busy ? "common.loading" : "pick.start")}{track ? ` · ${trackName(track)}` : ""}</button>)}</div>
                   )}
                   <details className="mt-2" open={Boolean(fromCoach)}>
