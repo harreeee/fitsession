@@ -2,6 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
+import EditExercise from "@/components/programs/EditExercise";
+import LastAndNext from "@/components/workouts/LastAndNext";
+import { useLiftUnit } from "@/lib/liftUnit";
+import { itemGoal, nextWeights } from "@/lib/nextWeight";
 import MyMeasures from "@/components/fitness/MyMeasures";
 import LibraryStart from "@/components/fitness/LibraryStart";
 import ProgramDayList from "@/components/programs/ProgramDayList";
@@ -17,7 +21,7 @@ import { useI18n } from "@/lib/i18n";
 import { fromRoutine, isMissingMyFitness, loadMyFitness, MY_STORE, routineItems, type MyProgram, type PastProgram, type Routine } from "@/lib/myFitness";
 import { getHomePathForRole } from "@/lib/roleHomePath";
 import { supabase } from "@/lib/supabaseClient";
-import { prescription, rowNames } from "@/lib/workoutPlan";
+import { prescription, rowNames, setCount } from "@/lib/workoutPlan";
 import { inLanguage, lastSetsByName, setsByExercise, type WorkoutSession } from "@/lib/workouts";
 
 type Tab = "training" | "progress";
@@ -28,6 +32,7 @@ const DAY = 86400000;
 export default function MyFitnessPage() {
   const router = useRouter();
   const { t, lang, date } = useI18n();
+  const unit = useLiftUnit();
   const [userId, setUserId] = useState("");
   const [tab, setTab] = useState<Tab>("training");
   const [program, setProgram] = useState<MyProgram | null>(null);
@@ -134,9 +139,9 @@ export default function MyFitnessPage() {
     if (title) void run(supabase.rpc("save_my_routine", { p_request_id: crypto.randomUUID(), p_template_id: null, p_title: title.slice(0, 120), p_items: routineItems(session) }), t("my.kept"));
   }
 
-  const itemList = (items: Routine["items"]) => (
-    <ul className="mt-1 space-y-1.5 text-sm text-zinc-200">
-      {items.map((item) => <li key={item.id}><span className="font-semibold text-white">{rowNames(item, lang).title}</span>{item.plan?.block.choose ? <span className="text-zinc-400"> · {item.plan.block.block_name}</span> : null}{item.reps ? ` · ${prescription(item, t)}` : ""}{item.video_url || item.plan?.source_video ? <> · <a href={item.video_url || item.plan?.source_video} target="_blank" rel="noreferrer" className="text-yellow-300 underline">{t("workout.watch")}</a></> : null}</li>)}
+  const itemList = (dayId: string, items: Routine["items"]) => (
+    <ul className="mt-1 divide-y divide-white/[0.07] text-sm text-zinc-200">
+      {items.map((item) => { const last = lastByName.get(item.exercise_name); return <li key={item.id} className="py-2"><EditExercise dayId={dayId} item={item} library={MY_STORE.library} onSaved={() => load(userId)}><p className="text-base"><span className="font-semibold text-white">{rowNames(item, lang).title}</span>{item.plan?.block.choose ? <span className="text-zinc-400"> · {item.plan.block.block_name}</span> : null}{item.reps ? ` · ${prescription(item, t)}` : ""}{item.video_url || item.plan?.source_video ? <> · <a href={item.video_url || item.plan?.source_video} target="_blank" rel="noreferrer" className="text-yellow-300 underline">{t("workout.watch")}</a></> : null}</p><LastAndNext last={last} next={nextWeights(last, setCount(item), itemGoal(item), unit)} /></EditExercise></li>; })}
     </ul>
   );
   // The one next step: the unfinished workout, or the program's next one.
@@ -193,7 +198,7 @@ export default function MyFitnessPage() {
                       <summary className="flex min-h-12 cursor-pointer items-center text-base font-semibold text-yellow-300">{t("my.allDays")}</summary>
                       <ProgramDayList
                         program={program}
-                        details={(day) => { const items = program.days.find((d) => d.id === day.id)?.items || []; return <details><summary className="flex min-h-11 cursor-pointer items-center text-sm text-zinc-300 underline">{t("prog.exercises", { count: items.length })}</summary>{itemList(items)}</details>; }}
+                        details={(day) => { const items = program.days.find((d) => d.id === day.id)?.items || []; return <details><summary className="flex min-h-11 cursor-pointer items-center text-sm text-zinc-300 underline">{t("prog.exercises", { count: items.length })}</summary>{itemList(day.id, items)}</details>; }}
                         actions={(day) => { const full = program.days.find((d) => d.id === day.id); return full ? <button type="button" onClick={() => begin(fromRoutine(full, t, lang))} className="min-h-11 text-sm font-bold text-yellow-300">{t("prog.start")}</button> : null; }}
                       />
                       <div className="mt-2 flex flex-wrap gap-x-6">
@@ -222,7 +227,7 @@ export default function MyFitnessPage() {
                           </div>
                           <details>
                             <summary className="flex min-h-11 cursor-pointer items-center text-sm text-zinc-300 underline">{t("prog.exercises", { count: routine.items.length })}</summary>
-                            {itemList(routine.items)}
+                            {itemList(routine.id, routine.items)}
                             <button type="button" disabled={busy} onClick={() => { if (window.confirm(t("own.confirmDelete", { name: inLanguage(lang, routine.title, routine.title_en) }))) void run(supabase.rpc("delete_my_routine", { p_routine_id: routine.id }), t("my.removed")); }} className="min-h-12 text-sm font-semibold text-rose-200">{t("workout.remove")}</button>
                           </details>
                         </li>

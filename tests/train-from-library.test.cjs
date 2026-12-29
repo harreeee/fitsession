@@ -3,7 +3,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { withFoundation, read, M } = require('./with-foundation.cjs');
-const F = '20270118100000_train_from_library';
+const F = '20270118100000_train_from_library', E = '20270119100000_edit_program_exercise';
 let db, u, c, as, rows;
 const id = () => crypto.randomUUID();
 const admin = async (q, p = []) => { await as(null); return rows(q, p); };
@@ -16,7 +16,7 @@ before(async () => {
   await db.exec('alter table workout_templates add column if not exists goal text');
   for (const f of ['20261225180000_own_workouts', '20261227100000_workout_template_programs', '20261227110000_workout_program_import', '20261228110000_workout_program_goals', '20261229100000_advanced_programs', '20261230100000_client_programs', '20261231100000_workout_plan_details', '20261231110000_handbook_program_import', '20270116100000_staff_own_fitness', '20270117100000_longer_programs', '20270104100000_client_status_log']) await db.exec(read(M + f + '.sql'));
   await rows("insert into workout_exercises(name) values('Good morning')");
-  for (const f of ['20270117110000_basic_hyper_import', F, F]) await db.exec(read(M + f + '.sql'));
+  for (const f of ['20270117110000_basic_hyper_import', F, F, E, E]) await db.exec(read(M + f + '.sql'));
   await db.exec("update clients set status='active'");
   await rows("insert into session_packages(client_id,total_sessions,used_sessions,remaining_sessions,status) values($1,12,0,12,'active')", [c.A]);
 });
@@ -74,3 +74,31 @@ test('only for whom it is meant: no other client, no paused client, no visitor, 
   await as(null); await db.exec('set role anon'); await assert.rejects(rows('select library_to_train()'), /permission denied/); await db.exec('reset role');
 });
 test('unknown and draft programs are refused', async () => { for (const p of ['nope', 'HB-01']) await assert.rejects(start('clientA', p), /not available/); });
+
+const edit = (who, day, item, exercise, o = {}) => one(who, 'select edit_my_program_exercise($1,$2,$3,$4,$5,$6,$7)', [day, item, exercise, o.sets ?? 4, o.reps ?? '8', !!o.remove, !!o.following]);
+for (const who of ['ptA', 'clientA']) test(`${who} changes an exercise of their own program, here or in every later workout`, async () => {
+  await admin('delete from staff_fitness_programs');
+  const library = JSON.stringify(await admin('select * from workout_template_items order by id'));
+  if (who === 'ptA') await one(who, "select start_my_program($1,'BH-01',null)", [id()]); else await start(who, 'BH-01');
+  const read = async () => (who === 'ptA' ? (await one(who, 'select my_program()')).days
+    : await admin("select w.id, w.title, (select jsonb_agg(to_jsonb(i) order by i.position) from client_workout_items i where i.client_workout_id=w.id) items from client_workouts w order by w.program_position"));
+  const [squat] = await admin("select id, name from workout_exercises where name_en='Bulgarian Split Squat' or name ilike '%bulgarian%' limit 1");
+  let days = await read(); const day = days[5], hack = day.items[1], uses = days.filter((d) => d.items.some((i) => i.exercise_id === hack.exercise_id && !i.plan.block.choose)).length;
+  assert.equal(await edit(who, day.id, hack.id, hack.exercise_id, { sets: 5, reps: '6-8', following: true }), 1, 'numbers change only here');
+  days = await read(); assert.deepEqual([days[5].items[1].sets, days[5].items[1].reps, days[5].items[1].plan.source_name], [5, '6-8', hack.plan.source_name]);
+  assert.equal(await edit(who, day.id, hack.id, squat.id, { sets: 1, reps: '6-8', following: true }), uses);
+  days = await read(); const now = days[5].items[1], later = days[11].items.find((i) => i.exercise_id === squat.id);
+  assert.deepEqual([now.exercise_name, now.plan.source_name, now.plan.how, now.plan.block.order], [squat.name, undefined, undefined, hack.plan.block.order]);
+  assert.ok(uses > 1 && later); assert.notEqual(later.reps, '6-8', 'later workouts keep their own reps');
+  const fly = days[0].items[0]; await edit(who, days[0].id, fly.id, null, { remove: true });
+  days = await read(); assert.equal(days[0].items.length, 17); assert.ok(days[6].items.some((i) => i.exercise_id === fly.exercise_id));
+  await assert.rejects(edit(who, days[0].id, days[0].items[0].id, squat.id, { sets: 0 }), /1 to 20 sets/); await assert.rejects(edit(who, days[0].id, days[0].items[0].id, id()), /not found/);
+  for (const other of ['ptB', 'clientB', 'ptA', 'clientA'].filter((x) => x !== who)) await assert.rejects(edit(other, days[0].id, days[0].items[0].id, squat.id), /not found|Access|PAUSED/);
+  assert.equal(JSON.stringify(await admin('select * from workout_template_items order by id')), library, 'the library is untouched');
+});
+test('a program from a coach cannot be changed by the client', async () => {
+  const days = await admin("select id from workout_templates where program='GM-01'");
+  await one('ptA', 'select assign_client_program($1,$2,$3,$4)', [id(), c.A, 'GM-01', JSON.stringify(days.map((d) => ({ template_id: d.id, mode: 'self' })))]);
+  const [i] = await admin('select id, client_workout_id d, exercise_id e from client_workout_items limit 1');
+  await assert.rejects(edit('clientA', i.d, i.id, i.e), /not found/);
+});

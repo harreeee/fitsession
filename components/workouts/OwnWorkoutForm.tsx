@@ -8,14 +8,16 @@ import { unitName, useLiftUnit } from "@/lib/liftUnit";
 import { torontoLocalToIso } from "@/lib/progress";
 import WeightInput, { UnitSwitch } from "@/components/workouts/WeightInput";
 import { supabase } from "@/lib/supabaseClient";
-import { describeSets, type SavedSet, type SetLog } from "@/lib/workouts";
+import { type SavedSet, type SetLog } from "@/lib/workouts";
 import IconButton from "@/components/workouts/IconButton";
+import LastAndNext from "@/components/workouts/LastAndNext";
+import { goalOf, nextWeights } from "@/lib/nextWeight";
 import { SET_GRID, setBadge, setInput } from "@/components/workouts/setInputs";
 
 type Row = { kg: string; reps: string };
 type LibraryExercise = { id: string; name: string; name_en: string | null };
 /** `target` is what the program or routine asks for, shown above the sets. */
-export type OwnExercise = { id: string | null; name: string; name_en: string | null; rows: Row[]; target?: string; title?: string; guide?: string; how?: string; video?: string; /** Reps of each set, when they differ. */ reps?: number[]; timed?: boolean; /** Library names to swap to. */ swaps?: string[]; /** Set for a ticked piece of extra work. */ option?: string };
+export type OwnExercise = { id: string | null; name: string; name_en: string | null; rows: Row[]; target?: string; title?: string; guide?: string; how?: string; video?: string; /** Reps of each set, when they differ. */ reps?: number[]; /** Reps asked for, such as "10" or "8–12". */ goal?: string; timed?: boolean; /** Library names to swap to. */ swaps?: string[]; /** Set for a ticked piece of extra work. */ option?: string };
 /** Extra work to tick, as in a program's GPP. */
 export type OwnOption = { name: string; count: number; whole: boolean; exercises: OwnExercise[] };
 /** `sessionId` is set when an earlier workout is being changed. */
@@ -52,7 +54,7 @@ export type OwnStore = {
   library: () => Promise<LibraryExercise[]>;
   save: (workout: OwnWorkout, fields: { title: string; at: string | null; notes: string | null; exercises: unknown[] }) => Promise<{ id: string | null; error: string | null }>;
 };
-const CLIENT_STORE: OwnStore = {
+export const CLIENT_STORE: OwnStore = {
   hint: "own.hint",
   library: async () => ((await supabase.rpc("client_exercises")).data || []) as LibraryExercise[],
   save: async (workout, fields) => {
@@ -88,6 +90,7 @@ export default function OwnWorkoutForm({
   const [library, setLibrary] = useState<LibraryExercise[]>([]);
   const [query, setQuery] = useState("");
   const [swapping, setSwapping] = useState(-1);
+  const [swapSearch, setSwapSearch] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const editing = Boolean(workout.sessionId);
@@ -190,6 +193,7 @@ export default function OwnWorkoutForm({
       <ol className="mt-3 space-y-3">
         {workout.exercises.map((exercise, index) => {
           const last = lastByName.get(exercise.name);
+          const next = nextWeights(last, exercise.rows.length, exercise.timed ? () => null : goalOf(exercise.goal, exercise.reps), unit);
           const firstKg = exercise.rows.find((r) => r.kg.trim())?.kg;
           return (
             <li key={`${exercise.name}-${index}`} className="rounded-3xl border border-white/10 bg-[#121212] p-4">
@@ -201,18 +205,18 @@ export default function OwnWorkoutForm({
                   {exercise.guide ? <p className="mt-1 text-sm font-medium leading-5 text-yellow-100">{exercise.guide}</p> : null}
                   {exercise.how ? <p className="mt-0.5 text-sm leading-5 text-zinc-300">{exercise.how}</p> : null}
                   {exercise.video ? <a href={exercise.video} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300 underline">{t("workout.watch")}</a> : null}
-                  {last?.length ? <p className="mt-0.5 text-sm text-sky-300">{t("workout.last", { value: describeSets(last) })}</p> : null}
+                  <LastAndNext last={last} next={next} />
                 </div>
                 <div className="flex shrink-0 gap-2">
-                  {exercise.swaps?.some((n) => library.some((l) => l.name_en === n)) ? <IconButton icon="swap" tone="gold" label={`${t("live.swap")}: ${label(exercise)}`} active={swapping === index} onClick={() => setSwapping(swapping === index ? -1 : index)} /> : null}
+                  {library.length ? <IconButton icon="swap" tone="gold" label={`${t("live.swap")}: ${label(exercise)}`} active={swapping === index} onClick={() => { setSwapSearch(""); setSwapping(swapping === index ? -1 : index); }} /> : null}
                   <IconButton icon="remove" label={`${t("workout.remove")} ${label(exercise)}`} onClick={() => { setSwapping(-1); change({ exercises: workout.exercises.filter((_, i) => i !== index) }); }} />
                 </div>
               </div>
               {swapping === index ? (
                 <div className="mt-2">
-                  <p className="text-sm font-semibold text-yellow-200">{t("swap.suggested")}</p>
-                  <div className="mt-1 flex flex-wrap gap-2">
-                    {library.filter((l) => l.name_en && exercise.swaps?.includes(l.name_en)).map((l) => <button key={l.id} type="button" onClick={() => { setSwapping(-1); change({ exercises: workout.exercises.map((e, i) => (i === index ? { ...e, id: l.id, name: l.name, name_en: l.name_en, title: undefined, how: undefined, video: undefined } : e)) }); }} className="min-h-12 rounded-xl border border-yellow-400/60 bg-yellow-400/10 px-3 text-left text-base font-semibold text-white">{libraryName(l)}</button>)}
+                  <input type="search" value={swapSearch} onChange={(e) => setSwapSearch(e.target.value)} aria-label={t("edit.swapTo")} placeholder={t("edit.swapTo")} className={input} />
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {library.filter((l) => !has(l.name) && (swapSearch.trim() ? plain(`${l.name} ${l.name_en || ""}`).includes(plain(swapSearch)) : l.name_en && exercise.swaps?.includes(l.name_en))).slice(0, 8).map((l) => <button key={l.id} type="button" onClick={() => { setSwapping(-1); change({ exercises: workout.exercises.map((e, i) => (i === index ? { ...e, id: l.id, name: l.name, name_en: l.name_en, title: undefined, how: undefined, video: undefined } : e)) }); }} className="min-h-12 rounded-xl border border-yellow-400/60 bg-yellow-400/10 px-3 text-left text-base font-semibold text-white">{libraryName(l)}</button>)}
                   </div>
                 </div>
               ) : null}
@@ -221,8 +225,8 @@ export default function OwnWorkoutForm({
                 {exercise.rows.map((row, i) => (
                   <div key={i} className="contents">
                     <span aria-hidden="true" className={setBadge(Boolean(row.kg || row.reps))}>{i + 1}</span>
-                    <WeightInput kg={row.kg} hintKg={last?.[i]?.weight_kg} label={`${label(exercise)} · ${i + 1}`} className={setInput(Boolean(row.kg))} onChange={(kg) => changeRows(index, exercise.rows.map((r, n) => (n === i ? { ...r, kg } : r)))} />
-                    <input inputMode="numeric" value={row.reps} aria-label={`${label(exercise)} · ${i + 1} · ${t(exercise.timed ? "plan.seconds" : "workout.reps")}`} placeholder={String(exercise.reps?.[i] ?? last?.[i]?.reps ?? "")}
+                    <WeightInput kg={row.kg} hintKg={next.kg[i]} label={`${label(exercise)} · ${i + 1}`} className={setInput(Boolean(row.kg))} onChange={(kg) => changeRows(index, exercise.rows.map((r, n) => (n === i ? { ...r, kg } : r)))} />
+                    <input inputMode="numeric" value={row.reps} aria-label={`${label(exercise)} · ${i + 1} · ${t(exercise.timed ? "plan.seconds" : "workout.reps")}`} placeholder={String(exercise.reps?.[i] ?? (/^\d+$/.test(exercise.goal || "") ? exercise.goal : last?.[i]?.reps) ?? "")}
                       onChange={(e) => changeRows(index, exercise.rows.map((r, n) => (n === i ? { ...r, reps: e.target.value } : r)))} className={setInput(Boolean(row.reps))} />
                   </div>
                 ))}

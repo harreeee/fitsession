@@ -3,13 +3,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import OwnWorkoutForm, { fromSession, newOwnWorkout, readOwnDraft, type OwnWorkout } from "@/components/workouts/OwnWorkoutForm";
+import EditExercise from "@/components/programs/EditExercise";
+import LastAndNext from "@/components/workouts/LastAndNext";
+import { itemGoal, lastFor, nextWeights } from "@/lib/nextWeight";
+import OwnWorkoutForm, { CLIENT_STORE, fromSession, newOwnWorkout, readOwnDraft, type OwnWorkout } from "@/components/workouts/OwnWorkoutForm";
 import LibraryStart, { type Mine } from "@/components/fitness/LibraryStart";
 import ProgramDayList from "@/components/programs/ProgramDayList";
 import ProgramHistory from "@/components/programs/ProgramHistory";
 import ProgramSummary from "@/components/programs/ProgramSummary";
 import { BlockHeader, RowGuide } from "@/components/workouts/WorkoutPlan";
-import { prescription, rowNames, toBlocks } from "@/lib/workoutPlan";
+import { prescription, rowNames, setCount, toBlocks } from "@/lib/workoutPlan";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -22,10 +25,9 @@ import { loadTrainingOverview, programResult } from "@/lib/programApi";
 import type { ClientProgram } from "@/lib/programs";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
 import {
-  describeSets,
   inLanguage,
   isMissingWorkoutSchema,
-  lastSetsByItem,
+  allLastSets,
   lastSetsByName,
   loadClientWorkouts,
   loadWorkoutSessions,
@@ -41,7 +43,7 @@ import {
 export default function ClientWorkoutsPage() {
   const router = useRouter();
   const { t, lang, date: formatDay, time: formatClock } = useI18n();
-  useLiftUnit();
+  const unit = useLiftUnit();
   const [bookings, setBookings] = useState<{ id: string; starts_at: string; ends_at: string; trainer_name: string }[]>([]);
   const [clientId, setClientId] = useState<string | null>(null);
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
@@ -63,7 +65,7 @@ export default function ClientWorkoutsPage() {
   const load = useCallback(async (id: string) => {
     const [workoutRes, sessionRes, bookingRes, overviewRes] = await Promise.all([
       loadClientWorkouts(id),
-      loadWorkoutSessions(id, 20),
+      loadWorkoutSessions(id, 40),
       supabase
         .from("bookings")
         .select("id, trainer_id, starts_at, ends_at")
@@ -142,7 +144,7 @@ export default function ClientWorkoutsPage() {
     };
   }, [router, load, t]);
 
-  const lastSets = useMemo(() => lastSetsByItem(sessions), [sessions]);
+  const lastSets = useMemo(() => allLastSets(sessions), [sessions]);
   const titles = useMemo(() => new Map(workouts.map((w) => [w.id, inLanguage(lang, w.title, w.title_en)])), [workouts, lang]);
   const lastByName = useMemo(() => lastSetsByName(sessions), [sessions]);
   const recent = useMemo(() => [...lastByName.values()].map(([log]) => ({ name: log.exercise_name, name_en: log.exercise_name_en })), [lastByName]);
@@ -183,13 +185,13 @@ export default function ClientWorkoutsPage() {
   const activeWorkouts = workouts.filter((w) => w.status === "active" && w.program_position == null);
   const nextWorkout = program?.status === "active" ? workouts.find((w) => w.id === program.next_id) : undefined;
   const start = (workout: ClientWorkout) => { setMessage(""); setLogging(workout); window.scrollTo({ top: 0 }); };
+  const editable = (workout: ClientWorkout) => ownProgram && program?.status === "active" && program.days.some((d) => d.id === workout.id);
   const exerciseList = (workout: ClientWorkout) => (
     <ol className="mt-3 space-y-2">
       {toBlocks(sortItems(workout.client_workout_items)).flatMap(({ block, rows }) => rows.map((item, index) => {
-        const last = lastSets.get(item.id);
-        return (
-          <li key={item.id} className="rounded-2xl bg-black/40 p-3">
-            {block && index === 0 ? <div className="mb-2"><BlockHeader block={block} /></div> : null}
+        const last = lastFor(lastSets, item);
+        const body = (
+          <>
             <div className="flex items-start justify-between gap-2">
               <p className="font-medium text-white">{rowNames(item, lang).title}{rowNames(item, lang).library ? <span className="block text-sm font-normal text-zinc-400">{rowNames(item, lang).library}</span> : null}</p>
               {item.video_url || item.plan?.source_video ? (
@@ -202,7 +204,13 @@ export default function ClientWorkoutsPage() {
             </p>
             <RowGuide plan={item.plan} />
             {item.notes ? <p className="text-xs text-zinc-500">{item.notes}</p> : null}
-            {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last) })}</p> : null}
+            <LastAndNext last={last} next={nextWeights(item.target_kg === null ? last : undefined, setCount(item), itemGoal(item), unit)} />
+          </>
+        );
+        return (
+          <li key={item.id} className="rounded-2xl bg-black/40 p-3">
+            {block && index === 0 ? <div className="mb-2"><BlockHeader block={block} /></div> : null}
+            {editable(workout) ? <EditExercise dayId={workout.id} item={item} library={CLIENT_STORE.library} onSaved={() => load(clientId!)}>{body}</EditExercise> : body}
           </li>
         );
       }))}

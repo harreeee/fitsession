@@ -8,13 +8,15 @@ import WeightInput, { UnitSwitch } from "@/components/workouts/WeightInput";
 import SortList from "@/components/SortList";
 import ExercisePicker from "@/components/workouts/ExercisePicker";
 import IconButton from "@/components/workouts/IconButton";
+import LastAndNext from "@/components/workouts/LastAndNext";
 import NoteChips from "@/components/workouts/NoteChips";
 import { BlockHeader, ChooseRows, RowGuide, RowNotes } from "@/components/workouts/WorkoutPlan";
 import { checkinError } from "@/lib/checkin";
+import { goalOf, itemGoal, lastFor, nextWeights } from "@/lib/nextWeight";
 import { plannedReps, type OnlineResult } from "@/lib/onlineTeaching";
 import { SET_GRID, setBadge, setInput } from "@/components/workouts/setInputs";
 import { choices, forOtherExercise, isTimed, prescription, repsBySet, rowNames, setCount, toBlocks } from "@/lib/workoutPlan";
-import { describeSets, inLanguage, sortItems, type ClientWorkout, type ClientWorkoutItem, type SavedSet, type SetLog } from "@/lib/workouts";
+import { inLanguage, sortItems, type ClientWorkout, type ClientWorkoutItem, type SavedSet, type SetLog } from "@/lib/workouts";
 import {
   clearLocal,
   currentUserId,
@@ -292,11 +294,14 @@ export default function WorkoutLogger({
     if (kg) store({ ...rows, [itemId]: rows[itemId].map((row) => (row.kg.trim() ? row : { ...row, kg })) }, notes);
   }
 
-  // Fills what is still empty with the prescribed reps and the last or planned weight; the coach corrects the rest.
+  /** Last time and the weight for now, for any exercise done before. A weight the coach planned comes first. */
+  const lastOf = (item: ClientWorkoutItem) => (changes[item.id] ? lastSets.get(item.exercise_name) : lastFor(lastSets, item));
+  const nextOf = (item: ClientWorkoutItem) => nextWeights(item.target_kg === null ? lastOf(item) : undefined, rows[item.id].length, changes[item.id] ? goalOf(item.reps) : itemGoal(item), unit);
+
+  // Fills what is still empty with the prescribed reps and the planned or suggested weight; the coach corrects the rest.
   function fillAsPlanned() {
     store(Object.fromEntries(items.map((item) => [item.id, rows[item.id].map((row, index) => {
-      const last = lastSets.get(item.id);
-      const kg = last?.[index]?.weight_kg ?? last?.[0]?.weight_kg ?? item.target_kg;
+      const kg = item.target_kg ?? nextOf(item).kg[index];
       return { kg: row.kg.trim() || (kg == null ? "" : String(kg)), reps: row.reps.trim() || String(repsBySet(item)?.[index] ?? plannedReps(item.reps, index, timed(item))) };
     })])), notes);
   }
@@ -398,7 +403,8 @@ export default function WorkoutLogger({
   const list = (part: ClientWorkoutItem[]) => (
     <ol className="mt-4 space-y-4">
         {toBlocks(part).flatMap(({ block, rows: inBlock }) => inBlock.map((item, n) => {
-          const last = changes[item.id] ? undefined : lastSets.get(item.id);
+          const last = lastOf(item);
+          const next = nextOf(item);
           const names = rowNames(item, lang);
           const video = item.video_url || item.plan?.source_video;
           return (
@@ -415,7 +421,7 @@ export default function WorkoutLogger({
                   </p>
                   <RowGuide plan={item.plan} />
                   {workout.mode === "pt" && !changes[item.id] ? <RowNotes plan={item.plan && { ...item.plan, substitution_candidates_en: undefined }} /> : null}
-                  {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last) })}</p> : null}
+                  <LastAndNext last={last} next={next} />
                 </div>
                 {noteRequired ? (
                   <div className="flex shrink-0 gap-2">
@@ -433,12 +439,12 @@ export default function WorkoutLogger({
                 {rows[item.id].map((row, index) => (
                   <div key={index} className="contents">
                     <span aria-hidden="true" className={setBadge(Boolean(row.kg || row.reps))}>{index + 1}</span>
-                    <WeightInput kg={row.kg} hintKg={last?.[index]?.weight_kg ?? item.target_kg} label={`${names.title} · ${index + 1}`} className={setInput(Boolean(row.kg))} onChange={(kg) => update(item.id, index, "kg", kg)} />
+                    <WeightInput kg={row.kg} hintKg={item.target_kg ?? next.kg[index]} label={`${names.title} · ${index + 1}`} className={setInput(Boolean(row.kg))} onChange={(kg) => update(item.id, index, "kg", kg)} />
                     <input
                       inputMode="numeric"
                       aria-label={`${names.title} · ${index + 1} · ${t(timed(item) ? "plan.seconds" : "workout.reps")}`}
                       value={row.reps}
-                      placeholder={hint(repsBySet(item)?.[index] ?? last?.[index]?.reps ?? (/^\d+$/.test(item.reps) ? item.reps : null))}
+                      placeholder={hint(repsBySet(item)?.[index] ?? (/^\d+$/.test(item.reps) ? item.reps : last?.[index]?.reps ?? null))}
                       onChange={(event) => update(item.id, index, "reps", event.target.value)}
                       className={setInput(Boolean(row.reps))}
                     />

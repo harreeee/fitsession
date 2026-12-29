@@ -27,7 +27,7 @@ import {
   inLanguage,
   isMissingWorkoutSchema,
   isWorkoutChanged,
-  lastSetsByItem,
+  allLastSets,
   loadClientWorkouts,
   loadWorkoutSessions,
   recordedName,
@@ -73,7 +73,7 @@ export default function ClientWorkoutsPage() {
     const [clientRes, workoutRes, sessionRes, templateRes, exerciseRes, programRes, overviewRes] = await Promise.all([
       Promise.all([fetchMyClients(), fetchClientNames([clientId])]),
       loadClientWorkouts(clientId),
-      loadWorkoutSessions(clientId, 30),
+      loadWorkoutSessions(clientId, 40),
       supabase.from("workout_templates").select("*, workout_template_items(id, position, exercise_id, sets, reps, rest_seconds, notes, plan)").eq("is_active", true).eq("status", "ready").order("title"),
       supabase.from("workout_exercises").select("id, name, name_en, category, equipment, video_url, is_active").order("name"),
       supabase.from("workout_programs").select("*").order("position"),
@@ -127,7 +127,7 @@ export default function ClientWorkoutsPage() {
     void Promise.resolve().then(load);
   }, [access.ready, load]);
 
-  const lastSets = useMemo(() => lastSetsByItem(sessions), [sessions]);
+  const lastSets = useMemo(() => allLastSets(sessions), [sessions]);
   const titles = useMemo(() => new Map(workouts.map((w) => [w.id, inLanguage(lang, w.title, w.title_en)])), [workouts, lang]);
   const mainWorkouts = useMemo(() => new Set(workouts.filter((w) => w.program_counts !== false).map((w) => w.id)), [workouts]);
   const exerciseById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
