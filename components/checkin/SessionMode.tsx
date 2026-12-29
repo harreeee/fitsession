@@ -19,17 +19,6 @@ function Choices<V extends FollowType>({ label, options, value, disabled, onChan
   );
 }
 
-/** Before the scan: offline, online or nutrition follow. */
-export function FollowTypePicker({ value, onChange }: { value: FollowType; onChange: (value: FollowType) => void }) {
-  const { t } = useI18n();
-  return (
-    <div className="mt-6">
-      <p className="mb-2 text-xs font-black uppercase tracking-[0.13em] text-zinc-400">{t("scan.typeLabel")}</p>
-      <Choices label={t("scan.typeLabel")} options={["offline", "online", "nutrition"] as const} value={value} onChange={onChange} />
-    </div>
-  );
-}
-
 /** In the session record: the last chance to correct it before saving. */
 export function SessionModePicker({ value, clientMode, disabled, onChange }: { value: SessionMode; clientMode: ClientMode | null; disabled: boolean; onChange: (value: SessionMode) => void }) {
   const { t } = useI18n();

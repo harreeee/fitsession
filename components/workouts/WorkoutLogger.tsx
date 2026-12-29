@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
+import SortList from "@/components/SortList";
 import ExercisePicker from "@/components/workouts/ExercisePicker";
 import NoteChips from "@/components/workouts/NoteChips";
 import { BlockHeader, RowNotes } from "@/components/workouts/WorkoutPlan";
@@ -37,6 +38,7 @@ const hint = (value: number | string | null | undefined) => (value === null || v
 const sameDraft = (a: DraftPayload, b: DraftPayload) => JSON.stringify(sortedPayload(a)) === JSON.stringify(sortedPayload(b));
 const sortedPayload = (payload: DraftPayload) => ({
   notes: payload.notes,
+  order: payload.order || [],
   changes: Object.entries(payload.changes || {}).sort(([a], [b]) => a.localeCompare(b)).map(([id, change]) => [id, change?.exercise_id ?? null]),
   rows: Object.keys(payload.rows).sort().map((id) => [id, payload.rows[id].map((row) => [row.kg, row.reps])]),
 });
@@ -51,6 +53,13 @@ function sessionItems(workout: ClientWorkout, changes: Changes): ClientWorkoutIt
     ...own.filter((item) => changes[item.id] !== null).map((item) => (changes[item.id] ? { ...item, ...changes[item.id]!, video_url: null, target_kg: null, notes: null } : item)),
     ...added.map(([id, exercise], index) => ({ id, position: 1000 + index, ...exercise, video_url: null, sets: 3, reps: "10", rest_seconds: null, target_kg: null, notes: null, plan: null })),
   ];
+}
+
+/** Puts the exercises in the coach's order; ones not in it yet come last. */
+function inOrder(items: ClientWorkoutItem[], order: string[]) {
+  if (!order.length) return items;
+  const place = new Map(order.map((id, index) => [id, index]));
+  return items.map((item, index) => ({ item, at: place.get(item.id) ?? order.length + index })).sort((a, b) => a.at - b.at).map(({ item }) => item);
 }
 
 /** What the coach wants kept from this session: rows ready for the client's workout or the library. */
@@ -97,7 +106,9 @@ export default function WorkoutLogger({
 }) {
   const { t, lang, time: formatClock } = useI18n();
   const [changes, setChanges] = useState<Changes>({});
-  const items = sessionItems(workout, changes);
+  const [order, setOrder] = useState<string[]>([]);
+  const [sorting, setSorting] = useState(false);
+  const items = inOrder(sessionItems(workout, changes), order);
   const timed = (item: ClientWorkoutItem) => !changes[item.id] && isTimed(item);
   const [picking, setPicking] = useState("");
   const [keep, setKeep] = useState(false);
@@ -193,6 +204,7 @@ export default function WorkoutLogger({
       version.current = draft?.version ?? 0;
       if (source) {
         setChanges(source.changes || {});
+        setOrder(source.order || []);
         setRows(mergeRows(workout, source.rows, source.changes));
         setNotes(source.notes || "");
         setResumed(true);
@@ -219,12 +231,13 @@ export default function WorkoutLogger({
     };
   }, [workout, flush]);
 
-  function store(nextRows: Record<string, DraftRow[]>, nextNotes: string, nextChanges: Changes = changes) {
+  function store(nextRows: Record<string, DraftRow[]>, nextNotes: string, nextChanges: Changes = changes, nextOrder: string[] = order) {
     setRows(nextRows);
+    setOrder(nextOrder);
     setChanges(nextChanges);
     setNotes(nextNotes);
     if (closed.current) return;
-    const payload: DraftPayload = { rows: nextRows, notes: nextNotes, ...(Object.keys(nextChanges).length ? { changes: nextChanges } : {}) };
+    const payload: DraftPayload = { rows: nextRows, notes: nextNotes, ...(Object.keys(nextChanges).length ? { changes: nextChanges } : {}), ...(nextOrder.length ? { order: nextOrder } : {}) };
     pending.current = payload;
     if (userId.current) writeLocal(workout.id, userId.current, { requestId: requestId.current, version: version.current, payload });
     window.clearTimeout(timer.current);
@@ -391,7 +404,18 @@ export default function WorkoutLogger({
 
       {(online || scan) && workout.client_workout_items.length ? <button type="button" onClick={fillAsPlanned} className="mt-3 min-h-12 w-full rounded-2xl border border-yellow-400/50 text-sm font-bold text-yellow-200">{t("online.fill")}</button> : null}
 
-      <ol className="mt-4 space-y-4">
+      {noteRequired ? (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" aria-expanded={picking === "top"} onClick={() => setPicking(picking === "top" ? "" : "top")} className="min-h-12 rounded-2xl border border-white/20 px-2 text-sm font-bold text-white">+ {t("live.addExercise")}</button>
+            <button type="button" aria-pressed={sorting} disabled={items.length < 2} onClick={() => setSorting(!sorting)} className={`min-h-12 rounded-2xl border px-2 text-sm font-bold disabled:opacity-40 ${sorting ? "border-yellow-400 bg-yellow-400 text-black" : "border-white/20 text-white"}`}>{sorting ? t("sort.done") : `↕ ${t("sort.start")}`}</button>
+          </div>
+          {picking === "top" ? <ExercisePicker onClose={() => setPicking("")} onPick={(x) => takeExercise("new", { exercise_id: x.id, exercise_name: x.name, exercise_name_en: x.name_en })} /> : null}
+          {sorting ? <><p className="mt-3 text-sm text-zinc-300">{t("sort.hint")}</p><SortList items={items.map((item) => ({ id: item.id, name: recordedName(item, lang) }))} onChange={(ids) => store(rows, notes, changes, ids)} /></> : null}
+        </>
+      ) : null}
+
+      {sorting ? null : <ol className="mt-4 space-y-4">
         {toBlocks(items).flatMap(({ block, rows: inBlock }) => inBlock.map((item, n) => {
           const last = changes[item.id] ? undefined : lastSets.get(item.id);
           return (
@@ -457,9 +481,9 @@ export default function WorkoutLogger({
             </li>
           );
         }))}
-      </ol>
+      </ol>}
 
-      {noteRequired ? (
+      {noteRequired && !sorting ? (
         <div className="mt-3">
           {items.length ? null : <p className="mb-2 text-base text-zinc-200">{t("live.empty")}</p>}
           <button type="button" onClick={() => setPicking(picking === "new" ? "" : "new")} className="min-h-12 w-full rounded-2xl border border-dashed border-yellow-400/60 text-base font-semibold text-yellow-200">+ {t("live.addExercise")}</button>
@@ -483,7 +507,7 @@ export default function WorkoutLogger({
 
       {noteRequired ? <NoteChips value={notes} onChange={(text) => store(rows, text.slice(0, 2000))} /> : null}
       {noteRequired ? <p className="mt-2 text-sm text-zinc-300">{t("workout.partialOk")}</p> : null}
-      {oneOff !== undefined && items.length > 0 && (oneOff || Object.keys(changes).length) ? (
+      {oneOff !== undefined && items.length > 0 && (oneOff || order.length || Object.keys(changes).length) ? (
         <fieldset className="mt-4 rounded-2xl border border-white/15 p-3">
           <legend className="px-1 text-sm font-semibold text-zinc-200">{t("live.keepTitle")}</legend>
           {([[keep, setKeep, oneOff ? "live.keepNew" : "live.keepChanged"], [library, setLibrary, "live.keepLibrary"]] as const).map(([on, set, label]) => (

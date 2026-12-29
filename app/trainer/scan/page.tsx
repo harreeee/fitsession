@@ -16,16 +16,15 @@ import { fetchClientNames } from "@/lib/staffNames";
 import { getCurrentUserRole } from "../../../lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
 import ExpiredHint from "@/components/checkin/ExpiredHint";
-import OnlineClients from "@/components/checkin/OnlineClients";
 import AbsencePicker from "@/components/checkin/AbsencePicker";
 import SessionsToScan from "@/components/checkin/SessionsToScan";
 import OpenCheckins from "@/components/checkin/OpenCheckins";
 import NutritionAlerts from "@/components/goals/NutritionAlerts";
 import SessionEvaluations from "@/components/checkin/SessionEvaluations";
 import StaffCode from "@/components/checkin/StaffCode";
-import { FollowTypePicker, SessionModePicker, SessionTypeBadge } from "@/components/checkin/SessionMode";
+import { SessionModePicker, SessionTypeBadge } from "@/components/checkin/SessionMode";
 import { createQrReader, startQrReader } from "@/lib/qrCamera";
-import { defaultMode, sessionTypeKey, startMode, type ClientMode, type SessionMode } from "@/lib/sessionMode";
+import { sessionTypeKey, startMode, type ClientMode, type SessionMode } from "@/lib/sessionMode";
 import { checkinError, CLIENT_CODE, reopenCheckin, startCheckin, timeLeft, type Checkin, type DbError } from "@/lib/checkin";
 import { HOME_READY, playBadge, prepareCelebrations } from "@/lib/celebrate";
 import StaffBottomNav from "@/components/StaffBottomNav";
@@ -39,7 +38,7 @@ type SessionType = "training" | "nutrition_follow_up";
 
 type SessionStatus = "success" | "no_show" | "late_cancel";
 /** What the client's code did: finished the workout saved before, found it finished already, or found nothing saved. */
-type SavedSession = { state: "done"; client_id: string; client_name: string; title: string; remaining: number | null } | { state: "already"; client_id: string; client_name: string; at: string } | { state: "none"; qr: string };
+type SavedSession = { state: "done"; client_id: string; client_name: string; title: string; remaining: number | null; days: string[]; waiting: number } | { state: "already"; client_id: string; client_name: string; at: string } | { state: "none"; client_id: string; client_name: string; online: boolean };
 type MobileTab = "home" | "scan" | "client" | "profile";
 
 type LeadStatus =
@@ -353,9 +352,8 @@ function getLeadSourceLabel(source: string | null, detail: string | null) {
 export default function TrainerScanPage() {
   const { t, date, time } = useI18n();
   // Staff may pick the follow type first. Untouched, the client's setting decides, then the role.
-  const [scanType, setScanType] = useState<SessionType>("training");
-  // Online is a list to tap, offline is a scan. This device remembers the last one used.
-  const [pickedMode, setPickedMode] = useState<SessionMode | null>(null);
+  const [nothingSaved, setNothingSaved] = useState<{ id: string; name: string; online: boolean } | null>(null);
+  const [lastScannedUsed, setLastScannedUsed] = useState(1);
   const [onlineRecord, setOnlineRecord] = useState(false);
   const [showExtras, setShowExtras] = useState(false);
   const [copiedFrom, setCopiedFrom] = useState<string | null>(null);
@@ -403,8 +401,6 @@ export default function TrainerScanPage() {
   const [clientsToday, setClientsToday] = useState(0);
   const [lastScan, setLastScan] = useState<string | null>(null);
   const [scanMode, setScanMode] = useState<SessionType>("training");
-  const [selectedSessionStatus, setSelectedSessionStatus] =
-    useState<SessionStatus>("success");
   const [activeScanStatus, setActiveScanStatus] =
     useState<SessionStatus>("success");
   const [lastScannedType, setLastScannedType] =
@@ -1186,7 +1182,7 @@ export default function TrainerScanPage() {
     window.sessionStorage.removeItem(`fxa-session-draft:${trainerId}`);
     setShowNoteBox(false);setSessionTopic("");setSessionContent("");setTrainerNote("");clearSessionPhoto();setLastScannedHistoryId(null);setNoteMessage("");
     setRecordDue(null);setCheckinTick((n)=>n+1);
-    setScanType("training");setOnlineRecord(false);setCopiedFrom(null);setShowExtras(false);
+    setOnlineRecord(false);setCopiedFrom(null);setShowExtras(false);
   }
 
   // The next step replaces a long form: bring its start into view.
@@ -1241,7 +1237,7 @@ export default function TrainerScanPage() {
 
   async function startScanner(
     requestedMode: SessionType = "training",
-    requestedStatus: SessionStatus = selectedSessionStatus,
+    requestedStatus: SessionStatus = "success",
   ) {
     if (showNoteBox || lastScannedHistoryId) {
       setResult({
@@ -1254,6 +1250,7 @@ export default function TrainerScanPage() {
     }
 
     if (scannerStarted || scannerRef.current || cameraStartRef.current) return;
+    setNothingSaved(null);
 
     const environmentIssue = getCameraEnvironmentIssue();
     if (environmentIssue) {
@@ -1408,13 +1405,15 @@ export default function TrainerScanPage() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the coach is known
   },[trainerId]);
 
-  function showFinished(saved:Exclude<SavedSession,{state:"none"}>){
+  function showFinished(saved:SavedSession){
     toScanTop();setCheckinTick((n)=>n+1);
+    if(saved.state==="none"){setLastScannedClientName("");setResult({type:"",message:""});setNothingSaved({id:saved.client_id,name:saved.client_name,online:saved.online});return;}
     if(saved.state==="already"){setLastScannedClientName("");setLaterMessage(t("scan.already",{name:saved.client_name,time:time(saved.at)}));return;}
+    const used=saved.days.length;
     setLastScannedType("training");setLastScannedStatus("success");setRecordMode("offline");
-    setLastScannedClientId(saved.client_id);setLastScannedClientName(saved.client_name);setLastScannedRemaining(saved.remaining);setLastScannedAt(new Date().toISOString());
-    setResult({type:"success",message:t("scan.finished",{name:saved.client_name,title:saved.title,count:saved.remaining??0})});
-    void prepareCelebrations().then(()=>playBadge({value:t("celebrate.sessionSaved"),label:t("celebrate.sessionLeft",{name:saved.client_name,count:saved.remaining??0}),roll:saved.remaining===null?null:{from:saved.remaining+1,to:saved.remaining}}));
+    setLastScannedClientId(saved.client_id);setLastScannedClientName(saved.client_name);setLastScannedRemaining(saved.remaining);setLastScannedUsed(used);setLastScannedAt(new Date().toISOString());
+    setResult({type:"success",message:[t(used>1?"scan.finishedMany":"scan.finished",{name:saved.client_name,title:saved.title,used,days:saved.days.map((day)=>`${day.slice(8)}/${day.slice(5,7)}`).join(", "),count:saved.remaining??0}),saved.waiting?t("scan.stillWaiting",{count:saved.waiting}):""].filter(Boolean).join(" ")});
+    void prepareCelebrations().then(()=>playBadge({value:t("celebrate.sessionSaved"),label:t("celebrate.sessionLeft",{name:saved.client_name,count:saved.remaining??0}),roll:saved.remaining===null?null:{from:saved.remaining+used,to:saved.remaining}}));
     if(isValidUuid(trainerId))void fetchTrainerStats(trainerId);
   }
 
@@ -1448,8 +1447,7 @@ export default function TrainerScanPage() {
           const {data,error}=await supabase.rpc("finish_saved_session",{p_code:qrToken,p_booking_id:new URLSearchParams(window.location.search).get("bookingId")});
           if(error)throw new Error(checkinError(error,t));
           const saved=data as SavedSession;
-          if(saved.state!=="none")return showFinished(saved);
-          qrToken=saved.qr;
+          return showFinished(saved);
         }else{
           const {data,error}=await supabase.rpc("scan_client_code",{p_code:qrToken});
           if(error)throw new Error(checkinError(error,t));
@@ -1505,15 +1503,6 @@ export default function TrainerScanPage() {
     const draft={pending:pendingScanRef.current,clientId:lastScannedClientId,name:lastScannedClientName,type:lastScannedType,status:lastScannedStatus,mode:recordMode,clientMode,topic:sessionTopic,content:sessionContent,note:trainerNote,remaining:lastScannedRemaining,at:lastScannedAt,due:recordDue?.at||null};
     try { window.sessionStorage.setItem(`fxa-session-draft:${trainerId}`,JSON.stringify(draft)); } catch { /* Restricted storage must not crash the scanner. */ }
   },[trainerId,showNoteBox,lastScannedClientId,lastScannedClientName,lastScannedType,lastScannedStatus,recordMode,clientMode,sessionTopic,sessionContent,trainerNote,lastScannedRemaining,lastScannedAt,recordDue]);
-  useEffect(()=>{
-    if(!trainerId)return;
-    let alive=true;
-    void Promise.resolve().then(()=>{
-      if(!alive)return;
-      try{const last=window.localStorage.getItem(`fxa-follow-mode:${trainerId}`);if(last==="online"||last==="offline")setPickedMode((now)=>now??last);}catch{ /* Only a convenience. */ }
-    });
-    return()=>{alive=false;};
-  },[trainerId]);
   // Opened from the list of open check-ins on another screen.
   const openFromLink=useRef(showCheckin);
   useEffect(()=>{openFromLink.current=showCheckin;});
@@ -1660,7 +1649,6 @@ export default function TrainerScanPage() {
   }
 
 
-  const onlineList = scanType === "training" && (pickedMode ?? defaultMode(trainerRole)) === "online";
 
   return (
     <main className="min-h-screen bg-black pb-24 text-white md:pb-8">
@@ -1988,7 +1976,14 @@ export default function TrainerScanPage() {
             {result.type === "error" && !showNoteBox && !waiting && !scannerStarted ? <p role="alert" className={`mb-4 rounded-2xl border p-4 text-sm leading-6 ${getResultClass("error")}`}>{result.message}</p> : null}
             {result.type === "success" && result.message && !showNoteBox && !waiting && !scannerStarted ? <p role="status" className={`mb-4 rounded-2xl border p-4 text-base font-semibold leading-7 ${getResultClass("success")}`}>{result.message}</p> : null}
             {laterMessage && !showNoteBox && !waiting && !scannerStarted ? <p role="status" className="mb-4 rounded-2xl border border-yellow-400/40 bg-yellow-400/10 p-4 text-sm text-yellow-100">{laterMessage}</p> : null}
-            {trainerId && !scannerStarted && !showNoteBox && !waiting ? <SessionsToScan refresh={checkinTick} onScan={() => void startScanner("training", "success")} /> : null}
+            {nothingSaved && !showNoteBox && !waiting && !scannerStarted ? (
+              <section role="status" className="mb-4 rounded-2xl border border-yellow-400/50 bg-yellow-400/10 p-4">
+                <div className="flex items-center gap-3"><ClientAvatar id={nothingSaved.id} name={nothingSaved.name} /><p className="min-w-0 flex-1 text-lg font-semibold text-white">{nothingSaved.name}</p></div>
+                <p className="mt-3 text-base leading-7 text-yellow-100">{t(nothingSaved.online ? "scan.onlineNoScan" : "scan.nothingSaved")}</p>
+                <Link href={`/coaching/session?client=${nothingSaved.id}`} className="mt-3 flex min-h-14 w-full items-center justify-center rounded-2xl bg-yellow-400 px-4 text-base font-bold text-black">{t("scan.recordNow")}</Link>
+              </section>
+            ) : null}
+            {trainerId && !scannerStarted && !showNoteBox && !waiting ? <SessionsToScan refresh={checkinTick} onScan={() => void startScanner()} /> : null}
             {trainerId && !scannerStarted && !showNoteBox ? <OpenCheckins userId={trainerId} refresh={checkinTick} hideId={waiting?.id} onOpen={showCheckin} /> : null}
             {waiting && !scannerStarted ? (
               <StaffCode
@@ -2010,138 +2005,10 @@ export default function TrainerScanPage() {
                   </h2>
                 </div>
 
-                <FollowTypePicker
-                  value={scanType === "nutrition_follow_up" ? "nutrition" : pickedMode ?? defaultMode(trainerRole)}
-                  onChange={(next) => {
-                    setScanType(next === "nutrition" ? "nutrition_follow_up" : "training");
-                    if (next === "nutrition") return;
-                    setPickedMode(next);
-                    try { window.localStorage.setItem(`fxa-follow-mode:${trainerId}`, next); } catch { /* Only a convenience. */ }
-                  }}
-                />
-
-                <p className="mx-auto mt-4 max-w-md text-center text-sm leading-6 text-zinc-400">
-                  {scanType === "nutrition_follow_up" ? t("scan.nutritionBody") : onlineList ? null : t("scan.trainingBody")}
-                </p>
-
-                {scanType === "nutrition_follow_up" ? (
-                  <button
-                    type="button"
-                    onClick={() => startScanner("nutrition_follow_up", "success")}
-                    className="mt-6 flex w-full items-center justify-center gap-3 rounded-2xl bg-emerald-400 px-5 py-4 text-sm font-black uppercase tracking-[0.08em] text-black transition hover:bg-emerald-300 active:scale-[0.99]"
-                  >
-                    <span className="text-xl">⌗</span>
-                    {t("scan.startNutrition")}
-                  </button>
-                ) : onlineList ? (
-                  <>
-                    <div role="radiogroup" aria-label={t("scan.resultLabel")} className="mt-2 grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.08] p-1">
-                      {([["success", "scan.success"], ["no_show", "scan.noShow"], ["late_cancel", "scan.lateCancel"]] as const).map(([status, label]) => (
-                        <button key={status} type="button" role="radio" aria-checked={selectedSessionStatus === status} onClick={() => setSelectedSessionStatus(status)} className={`min-h-12 rounded-xl px-1 text-sm font-bold ${selectedSessionStatus === status ? "bg-white text-black" : "text-zinc-200"}`}>{t(label)}</button>
-                      ))}
-                    </div>
-                    <OnlineClients refresh={checkinTick} onPick={(qr) => markSession(qr, "training", selectedSessionStatus, true)} />
-                  </>
-                ) : (
-                <div className="mt-6">
-                  <p className="mb-3 text-xs font-black uppercase tracking-[0.13em] text-zinc-400">
-                    {t("scan.resultLabel")}
-                  </p>
-
-                  <div className="space-y-3">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSessionStatus("success")}
-                      className={`w-full rounded-2xl border p-4 text-left transition ${
-                        selectedSessionStatus === "success"
-                          ? "border-yellow-400 bg-yellow-400/[0.08] shadow-[0_0_0_1px_rgba(252,180,38,0.12)]"
-                          : "border-white/15 bg-[#101010] hover:border-white/30"
-                      }`}
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${selectedSessionStatus === "success" ? "bg-yellow-400 text-black" : "border border-white/20 text-white"}`}>
-                          ✓
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className={`text-base font-black ${selectedSessionStatus === "success" ? "text-yellow-400" : "text-white"}`}>
-                              {t("scan.success")}
-                            </p>
-                            <span className="rounded-full bg-yellow-400/10 px-2 py-1 text-[9px] font-black uppercase text-yellow-400">
-                              {t("scan.default")}
-                            </span>
-                          </div>
-                          <p className="mt-1 text-xs text-zinc-400">
-                            {t("scan.successSub")}
-                          </p>
-                        </div>
-                        <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${selectedSessionStatus === "success" ? "border-yellow-400 bg-yellow-400 shadow-[inset_0_0_0_4px_#000]" : "border-zinc-500"}`} />
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSessionStatus("no_show")}
-                      className={`w-full rounded-2xl border p-4 text-left transition ${
-                        selectedSessionStatus === "no_show"
-                          ? "border-orange-400 bg-orange-400/[0.08]"
-                          : "border-white/15 bg-[#101010] hover:border-white/30"
-                      }`}
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/20 text-lg text-white">
-                          ✓
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-base font-black text-white">{t("scan.noShow")}</p>
-                          <p className="mt-1 text-xs text-zinc-400">
-                            {t("scan.noShowSub")}
-                          </p>
-                        </div>
-                        <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${selectedSessionStatus === "no_show" ? "border-orange-400 bg-orange-400 shadow-[inset_0_0_0_4px_#000]" : "border-zinc-500"}`} />
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setSelectedSessionStatus("late_cancel")}
-                      className={`w-full rounded-2xl border p-4 text-left transition ${
-                        selectedSessionStatus === "late_cancel"
-                          ? "border-orange-500 bg-orange-500/[0.08]"
-                          : "border-white/15 bg-[#101010] hover:border-white/30"
-                      }`}
-                    >
-                      <div className="flex items-center gap-4">
-                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-orange-500/60 text-lg text-orange-400">
-                          ◷
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-base font-black text-white">{t("scan.lateCancel")}</p>
-                          <p className="mt-1 text-xs text-zinc-400">
-                            {t("scan.lateCancelSub")}
-                          </p>
-                        </div>
-                        <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${selectedSessionStatus === "late_cancel" ? "border-orange-500 bg-orange-500 shadow-[inset_0_0_0_4px_#000]" : "border-zinc-500"}`} />
-                      </div>
-                    </button>
-
-                  </div>
-
-                  <div className="mt-4 rounded-xl border border-white/10 bg-[#0c0c0c] p-3 text-xs leading-5 text-zinc-500">
-                    {t("scan.selected")}: <span className="font-bold text-white">{selectedSessionStatus === "no_show" ? t("scan.noShow") : selectedSessionStatus === "late_cancel" ? t("scan.lateCancel") : t("scan.success")}</span> · {t("scan.deducts")}
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => startScanner("training", selectedSessionStatus)}
-                    className="mt-5 flex w-full items-center justify-center gap-3 rounded-2xl bg-yellow-400 px-5 py-4 text-sm font-black uppercase tracking-[0.08em] text-black transition hover:bg-yellow-300 active:scale-[0.99]"
-                  >
-                    <span className="text-xl">⌗</span>
-                    {t("scan.start")}
-                  </button>
-                  {selectedSessionStatus !== "success" ? <AbsencePicker onPick={(qr) => void markSession(qr, "training", selectedSessionStatus)} /> : null}
-                </div>
-                )}
+                <p className="mx-auto mt-3 max-w-md text-center text-base leading-7 text-zinc-300">{t("scan.oneWay")}</p>
+                <button type="button" onClick={() => void startScanner()} className="mt-6 min-h-16 w-full rounded-2xl bg-yellow-400 px-5 text-lg font-bold text-black transition hover:bg-yellow-300 active:scale-[0.99]">{t("scan.finishSession")}</button>
+                <Link href="/coaching/session" className="mt-3 flex min-h-12 w-full items-center justify-center rounded-2xl border border-white/20 px-4 text-base font-semibold text-white">{t("scan.toSession")}</Link>
+                <AbsencePicker onPick={(qr, status) => markSession(qr, "training", status)} />
               </div>
             ) : null}
 
@@ -2223,12 +2090,7 @@ export default function TrainerScanPage() {
                     <ClientEmail id={lastScannedClientId} />
                   </div>
                 </div>
-                <p className="mt-3 text-base leading-7 text-yellow-100">{t(lastScannedType === "training" && lastScannedStatus === "success" ? "scan.nothingSaved" : "scan.notSavedYet")}</p>
-                {lastScannedClientId && lastScannedType === "training" && lastScannedStatus === "success" ? (
-                  <Link href={`/coaching/session?client=${lastScannedClientId}`} onClick={() => closeRecord()} className="mt-3 flex min-h-12 w-full items-center justify-center rounded-2xl border border-white/20 px-4 text-base font-bold text-white">
-                    {t("scan.saveWorkoutFirst")}
-                  </Link>
-                ) : null}
+                <p className="mt-3 text-base leading-7 text-yellow-100">{t("scan.notSavedYet")}</p>
               </section>
             ) : null}
 
@@ -2287,7 +2149,7 @@ export default function TrainerScanPage() {
                       <span className="font-semibold text-white">
                         {lastScannedType === "nutrition_follow_up"
                           ? "0 training sessions"
-                          : "1 training session"}
+                          : `${lastScannedUsed} training session${lastScannedUsed > 1 ? "s" : ""}`}
                       </span>
                     </div>
                     <div className="flex items-center justify-between gap-4">

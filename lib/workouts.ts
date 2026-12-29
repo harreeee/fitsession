@@ -91,6 +91,8 @@ export type ClientWorkout = {
 };
 
 export type SetLog = {
+  /** Place in the session as the coach did it; missing for older sessions. */
+  sort?: number | null;
   id: string;
   created_at: string;
   item_id: string | null;
@@ -160,7 +162,7 @@ export async function loadClientWorkouts(clientId: string) {
 export async function loadWorkoutSessions(clientId: string, limit = 20) {
   return supabase
     .from("workout_sessions")
-    .select("*, workout_set_logs(id, created_at, item_id, exercise_name, exercise_name_en, set_no, weight_kg, reps)")
+    .select("*, workout_set_logs(id, created_at, item_id, exercise_name, exercise_name_en, set_no, weight_kg, reps, sort)")
     .eq("client_id", clientId)
     .order("performed_at", { ascending: false })
     .limit(limit);
@@ -227,7 +229,7 @@ export function describeSets(logs: SetLog[], kg: string) {
 /** The sets of one session by exercise, in the order they were done. */
 export function setsByExercise(session: Pick<WorkoutSession, "workout_set_logs">) {
   const groups = new Map<string, SetLog[]>();
-  const logs = [...(session.workout_set_logs || [])].sort((a, b) => a.created_at.localeCompare(b.created_at) || a.set_no - b.set_no);
+  const logs = [...(session.workout_set_logs || [])].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.created_at.localeCompare(b.created_at) || a.set_no - b.set_no);
   for (const log of logs) groups.set(log.exercise_name, [...(groups.get(log.exercise_name) || []), log]);
   return groups;
 }

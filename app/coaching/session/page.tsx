@@ -176,6 +176,27 @@ export default function StartSessionPage() {
     backToClients(t("live.savedLater", { name: client.full_name }));
   }
 
+  // An online session with only a note: recorded at once, nothing is scanned.
+  async function finishOnlineNote() {
+    if (!client) return;
+    if (!note.trim()) return setError(t("workout.needNote"));
+    setBusy(true);
+    setError("");
+    const { data: code, error: codeError } = await supabase.from("clients").select("qr_token").eq("id", client.id).maybeSingle();
+    const { data, error: noteError } = codeError || !code?.qr_token ? { data: null, error: codeError || { message: t("common.unavailable") } } : await supabase.rpc("finalize_session", {
+      p_request_id: noteId.current, p_qr_token: code.qr_token, p_session_type: "training", p_session_status: "success", p_topic: t("record.defaultTopic"), p_content: note.trim(), p_note: null, p_photo_path: null, p_booking_id: null, p_session_mode: "online",
+    });
+    const { data: rows } = await supabase.rpc("online_session_clients");
+    setBusy(false);
+    if (rows) setOnline(rows as OnlineClient[]);
+    if (noteError) return setError(checkinError(noteError, t));
+    const row = ((rows || []) as OnlineClient[]).find((item) => item.id === client.id);
+    setUsed({ workout_session_id: "", remaining: (data as { remaining_after?: number } | null)?.remaining_after ?? row?.remaining ?? null, online_left: row?.online_left ?? null, offline_left: row?.offline_left ?? null });
+    setResult("");
+    setStep("done");
+    window.scrollTo({ top: 0 });
+  }
+
   /** The session is saved already; this only keeps its workout. Says which part failed, if any. */
   async function keepWorkout(row: ClientWorkout, after: AfterSave) {
     const problems: string[] = [];
@@ -213,7 +234,7 @@ export default function StartSessionPage() {
   const left = useSessionsLeft(clients.map((c) => c.id));
   const matches = query ? clients.filter((c) => plainText(`${c.full_name} ${emailOf(c.id)}`).includes(query)).slice(0, 30) : [];
 
-  const tabs = ([["assigned", "live.tabAssigned", assigned], ["library", "live.tabToday", true], ["note", "live.tabNote", picked?.mode !== "online"]] as const).filter(([, , on]) => on);
+  const tabs = ([["assigned", "live.tabAssigned", assigned], ["library", "live.tabToday", true], ["note", "live.tabNote", true]] as const).filter(([, , on]) => on);
   const shownTab = tab || (assigned ? "assigned" : "library");
   const atStudio = picked?.mode !== "online";
   const steps: { id: Step; label: string }[] = [
@@ -374,8 +395,12 @@ export default function StartSessionPage() {
                   <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, 2000))} rows={2} placeholder={t("workout.noteHint")} className="mt-2 w-full rounded-xl border border-white/20 bg-black px-3 py-2 text-base font-normal text-white outline-none placeholder:text-zinc-500 focus:border-yellow-400" />
                 </label>
                 <NoteChips value={note} onChange={setNote} />
-                <button type="button" disabled={busy || !note.trim()} onClick={() => void saveNote(true)} className="mt-4 min-h-14 w-full rounded-2xl bg-yellow-400 px-3 text-base font-bold text-black disabled:opacity-40">{t("live.saveScan")}</button>
-                <button type="button" disabled={busy || !note.trim()} onClick={() => void saveNote(false)} className="mt-2 min-h-12 w-full rounded-2xl border border-white/20 text-sm font-bold text-zinc-200 disabled:opacity-40">{t("live.saveOnly")}</button>
+                {picked && onlineLeft(picked) > 0 ? <button type="button" disabled={busy || !note.trim()} onClick={() => void finishOnlineNote()} className="mt-4 min-h-14 w-full rounded-2xl bg-yellow-400 px-3 text-base font-bold text-black disabled:opacity-40">{t("online.finish")}</button> : null}
+                {picked ? <p className="mt-2 text-center text-sm text-zinc-300">{t(onlineLeft(picked) > 0 ? "online.leftBefore" : "online.usedUp", { count: onlineLeft(picked) })}</p> : null}
+                {atStudio ? <>
+                  <button type="button" disabled={busy || !note.trim()} onClick={() => void saveNote(true)} className={`mt-4 min-h-14 w-full rounded-2xl px-3 text-base font-bold disabled:opacity-40 ${picked ? "border border-yellow-400 text-yellow-200" : "bg-yellow-400 text-black"}`}>{t(picked ? "live.saveScanOffline" : "live.saveScan")}</button>
+                  <button type="button" disabled={busy || !note.trim()} onClick={() => void saveNote(false)} className="mt-2 min-h-12 w-full rounded-2xl border border-white/20 text-sm font-bold text-zinc-200 disabled:opacity-40">{t("live.saveOnly")}</button>
+                </> : null}
               </div>
             ) : null}
             <Link href={`/coaching/clients/${client.id}`} className="flex min-h-11 items-center justify-center text-sm text-zinc-300 underline">{t("session.editWorkouts")}</Link>
