@@ -201,43 +201,11 @@ export async function POST(request: NextRequest) {
     let authUserId = cleanClient.profile_id;
 
     if (authUserId) {
-      // Already linked: only reset the password of that same client account.
-      const { data: linkedProfile } = await supabaseAdmin
-        .from("profiles")
-        .select("id, email, role")
-        .eq("id", authUserId)
-        .maybeSingle();
-
-      const linked = linkedProfile as ProfileRow | null;
-
-      if (linked && linked.role && linked.role !== "client") {
-        console.error(
-          "[client-activate] Refused: client is linked to a non-client profile.",
-          cleanClient.id
-        );
-        return NextResponse.json(
-          { error: "This account cannot be activated here. Please ask the studio." },
-          { status: 403 }
-        );
-      }
-
-      const { error: updateUserError } =
-        await supabaseAdmin.auth.admin.updateUserById(authUserId, {
-          password,
-          email_confirm: true,
-          user_metadata: {
-            full_name: cleanClient.full_name,
-            role: "client",
-          },
-        });
-
-      if (updateUserError) {
-        console.error("[client-activate] Password update failed:", updateUserError.message);
-        return NextResponse.json(
-          { error: "Could not activate the account. Please try again." },
-          { status: 500 }
-        );
-      }
+      // Already has an account: a new password only comes from "Forgot password".
+      return NextResponse.json(
+        { error: "Tài khoản này đã kích hoạt. Hãy dùng “Quên mật khẩu?” ở trang đăng nhập. / This account is already active. Use “Forgot password?” on the sign-in page." },
+        { status: 409 }
+      );
     } else {
       // Not linked yet: never take over an existing profile found by email.
       const { data: existingProfiles, error: existingProfilesError } =

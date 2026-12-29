@@ -70,7 +70,7 @@ export default function AdminClientActivatePage() {
               </p>
 
               <p>
-                3. Press Generate First-Time Code.
+                3. Press “Gửi mã kích hoạt” (Send the activation code).
               </p>
 
               <p>

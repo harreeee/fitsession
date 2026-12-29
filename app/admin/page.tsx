@@ -3,6 +3,7 @@
 import { loadOpenHolds, type PackageHold } from "@/lib/clientStatus";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import PasswordHelp from "@/components/admin/PasswordHelp";
 import LockRequestsAlert from "@/components/admin/LockRequestsAlert";
 import FXABrandLogo from "@/components/FXABrandLogo";
 import { useRouter } from "next/navigation";
@@ -322,6 +323,7 @@ export default function AdminDashboardPage() {
           ) : null}
         </div>
 
+        <PasswordHelp />
         <LockRequestsAlert />
         <section className="mb-6">
           <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-zinc-600">{t("admin.workCenter")}</h2>
