@@ -7,8 +7,8 @@ import { supabase } from "@/lib/supabaseClient";
 type Made = { kind: "reset" | "activate"; code: string; email: string; emailed: boolean; link: string };
 const ERRORS: Record<string, MessageKey> = { paused: "access.paused", no_email: "access.noEmail" };
 
-/** Admins and managers: a code that lets the client set a new password, or activate the app the first time. */
-export default function AccountAccess({ clientId, hasApp }: { clientId: string; hasApp: boolean }) {
+/** A code that lets a client or a staff member set a new password, or a client activate the app the first time. */
+export default function AccountAccess({ clientId, staffId, hasApp }: { clientId?: string; staffId?: string; hasApp: boolean }) {
   const { t } = useI18n();
   const [made, setMade] = useState<Made | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,7 +23,7 @@ export default function AccountAccess({ clientId, hasApp }: { clientId: string; 
     setCopied(false);
     try {
       const { data } = await supabase.auth.getSession();
-      const response = await fetch("/api/admin/clients/password", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` }, body: JSON.stringify({ client_id: clientId }) });
+      const response = await fetch("/api/admin/account-code", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` }, body: JSON.stringify(staffId ? { staff_id: staffId } : { client_id: clientId }) });
       const body = await response.json();
       if (response.ok) setMade(body as Made);
       else setError(ERRORS[body.error] || "access.failed");

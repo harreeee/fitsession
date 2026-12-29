@@ -1,6 +1,7 @@
 "use client";
 
 import FXABrandLogo from "@/components/FXABrandLogo";
+import StaffPassword from "@/components/admin/StaffPassword";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -639,6 +640,8 @@ export default function AdminTrainersPage() {
               </p>
             </div>
           </section>
+
+          {!loading && tableRows.length ? <StaffPassword staff={tableRows.filter((row) => row.active)} /> : null}
 
           <section className="mb-4 rounded-2xl border border-white/10 bg-white/[0.06] p-5">
             <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">

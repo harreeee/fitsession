@@ -15,8 +15,8 @@ export async function POST(request: NextRequest) {
     const code = newResetCode();
     const { data, error } = await db.rpc("password_ask", { p_email: email, p_hash: hashCode(code), p_ip: ip, p_can_email: canEmail });
     if (error) return console.error("[password] Ask failed.", error.message);
-    const target = data as { client_id: string; email: string } | null;
-    if (target && (await sendCodeEmail({ to: target.email, code, kind: "reset" }))) await db.rpc("password_emailed", { p_client_id: target.client_id });
+    const target = data as { profile_id: string; email: string } | null;
+    if (target && (await sendCodeEmail({ to: target.email, code, kind: "reset" }))) await db.rpc("password_emailed", { p_profile_id: target.profile_id });
   });
   return NextResponse.json({ ok: true, byEmail: canEmail });
 }

@@ -57,8 +57,8 @@ export default function ForgotPasswordPage() {
         return setBusy(false);
       }
       const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-      // Stays busy: the next page replaces this one.
-      router.replace(signInError ? "/login?reset=1" : "/client");
+      // The sign-in page opens the right home for clients and staff. Stays busy until then.
+      router.replace(signInError ? "/login?reset=1" : "/login");
     } catch {
       setError("forgot.failed");
       setBusy(false);
