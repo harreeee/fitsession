@@ -11,7 +11,7 @@ import LanguageToggle from "@/components/LanguageToggle";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 
 // Pages that sign people in or run full screen keep their own layout.
-const BARE_PATHS = ["/client/login", "/client/activate"];
+const BARE_PATHS = ["/client/login", "/client/activate", "/client/forgot"];
 
 type NavItem = { href: string; label: MessageKey; icon: string; match: (path: string, tab: string | null) => boolean };
 

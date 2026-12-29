@@ -33,6 +33,12 @@ export default function LoginPage() {
     () => false,
   );
 
+  const wasReset = useSyncExternalStore(
+    never,
+    () => new URLSearchParams(window.location.search).has("reset"),
+    () => false,
+  );
+
   useEffect(() => {
     let alive = true;
     void prepareCelebrations();
@@ -140,6 +146,7 @@ export default function LoginPage() {
       ) : (
         <form onSubmit={handleSignIn}>
           {paused ? <p role="alert" className="mt-3 rounded-2xl border border-amber-300/40 bg-amber-300/10 p-4 text-base leading-6 text-amber-50"><b className="block">{t("paused.title")}</b>{t("paused.body")}{paused.since ? ` ${t("paused.since", { date: date(paused.since, { day: "numeric", month: "long", year: "numeric" }) })}` : ""}</p> : null}
+          {wasReset && !error && !paused ? <p className="mt-3 text-base leading-6 text-yellow-300">{t("forgot.done")}</p> : null}
           {activated && !error ? <p className="mt-3 text-base leading-6 text-yellow-300">{t("auth.activated")}</p> : null}
           <AuthField
             name="email"
@@ -175,7 +182,12 @@ export default function LoginPage() {
           {error ? <AuthError>{t(error)}</AuthError> : null}
           <AuthSubmit busy={busy}>{t(busy ? "auth.signingIn" : "auth.signIn")}</AuthSubmit>
 
-          <p className="mt-5 text-base text-zinc-300">
+          <p className="mt-4">
+            <Link href="/client/forgot" className="inline-flex min-h-11 items-center text-base font-bold text-fxa-accent underline underline-offset-4">
+              {t("forgot.link")}
+            </Link>
+          </p>
+          <p className="mt-1 text-base text-zinc-300">
             {t("auth.newClient")}{" "}
             <Link href="/client/activate" className="inline-block py-2 font-bold text-fxa-accent underline underline-offset-4">
               {t("auth.setUp")}

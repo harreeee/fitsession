@@ -23,6 +23,7 @@ import { supabase } from "../../../../lib/supabaseClient";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import QRCode from "qrcode";
+import AccountAccess from "@/components/admin/AccountAccess";
 import { useDailyCode } from "@/lib/useDailyCode";
 
 import { getCurrentUserRole } from "../../../../lib/checkUserRole";
@@ -47,7 +48,6 @@ type ClientDetail = {
   date_of_birth: string | null;
   qr_token: string | null;
   profile_id: string | null;
-  activation_code: string | null;
   status: string | null;
   client_note: string | null;
   client_source: string | null;
@@ -126,13 +126,6 @@ const CLIENT_SOURCE_OPTIONS = [
 
 // 8 characters from an alphabet without look-alikes (no 0/O, 1/I/L):
 // 31^8 ≈ 8.5e11 combinations, generated with a cryptographic RNG.
-const ACTIVATION_CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-
-function generateActivationCode() {
-  const bytes = new Uint32Array(8);
-  crypto.getRandomValues(bytes);
-  return Array.from(bytes, (value) => ACTIVATION_CODE_ALPHABET[value % ACTIVATION_CODE_ALPHABET.length]).join("");
-}
 
 function formatDate(value: string | null | undefined) {
   return formatBusinessDate(value);
@@ -392,9 +385,6 @@ function AdminClientDetailPageContent() {
   const [editClientNote, setEditClientNote] = useState("");
   const [savingClientInfo, setSavingClientInfo] = useState(false);
 
-  const [activationCode, setActivationCode] = useState("");
-  const [generatingActivationCode, setGeneratingActivationCode] =
-    useState(false);
 
   const [packageName, setPackageName] = useState("");
   const [packageTotalSessions, setPackageTotalSessions] = useState("");
@@ -490,7 +480,7 @@ function AdminClientDetailPageContent() {
         supabase
           .from("clients")
           .select(
-            "id, client_code, full_name, email, phone, gender, date_of_birth, qr_token, profile_id, activation_code, status, client_note, client_source, client_source_other, sales_person_id, assigned_trainer_id, assigned_nutrition_coach_id, session_mode, created_at",
+            "id, client_code, full_name, email, phone, gender, date_of_birth, qr_token, profile_id, status, client_note, client_source, client_source_other, sales_person_id, assigned_trainer_id, assigned_nutrition_coach_id, session_mode, created_at",
           )
           .eq("id", clientId)
           .maybeSingle(),
@@ -586,7 +576,6 @@ function AdminClientDetailPageContent() {
     setEditClientSource(cleanClient.client_source || "");
     setEditClientSourceOther(cleanClient.client_source_other || "");
     setEditClientNote(cleanClient.client_note || "");
-    setActivationCode(cleanClient.activation_code || "");
 
     setPackageName("");
     setPackageTotalSessions("");
@@ -616,41 +605,6 @@ function AdminClientDetailPageContent() {
     await fetchSessionHistory();
 
     setLoading(false);
-  }
-
-  async function generateClientActivationCode() {
-    if (!client) return;
-
-    if (!isAdmin) {
-      alert("Only admins can generate activation codes.");
-      return;
-    }
-
-    if (!client.email) {
-      alert("Please save a client email before generating an activation code.");
-      return;
-    }
-
-    const nextCode = generateActivationCode();
-
-    setGeneratingActivationCode(true);
-
-    const { error } = await supabase.from("clients").update({activation_code:nextCode}).eq("id",client.id).select("id").single();
-
-    if (error) {
-      alert(error.message);
-      setGeneratingActivationCode(false);
-      return;
-    }
-
-    setActivationCode(nextCode);
-    setClient({
-      ...client,
-      activation_code: nextCode,
-    });
-
-    setGeneratingActivationCode(false);
-    alert(`Activation code generated: ${nextCode}`);
   }
 
   async function saveClientInfo(event: FormEvent<HTMLFormElement>) {
@@ -1536,23 +1490,7 @@ function AdminClientDetailPageContent() {
 
               <p className="mt-3 text-sm text-gray-300">{client.profile_id ? "Mã của hôm nay, đổi mỗi ngày / Today's code, changes daily" : "Mã cố định, khách chưa có app / Permanent code, no app login yet"}</p>
 
-              {isAdmin && (
-                <button
-                  type="button"
-                  onClick={generateClientActivationCode}
-                  disabled={generatingActivationCode}
-                  className="mt-5 rounded-2xl border border-yellow-400 px-5 py-3 text-sm font-semibold uppercase text-yellow-400 transition hover:bg-yellow-400 hover:text-black disabled:opacity-60"
-                >
-                  {generatingActivationCode
-                    ? "Generating..."
-                    : "Generate Activation Code"}
-                </button>
-              )}
-
-              <p className="mt-3 text-xs text-gray-400">
-                Activation Code:{" "}
-                <span className="text-yellow-300">{activationCode || "-"}</span>
-              </p>
+              {isAdmin || userRole === "manager" ? <AccountAccess clientId={client.id} hasApp={Boolean(client.profile_id)} /> : null}
             </section>
           </section>
 
