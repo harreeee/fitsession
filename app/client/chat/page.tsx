@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import ChatThread from "@/components/chat/ChatThread";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -32,6 +33,7 @@ export default function ClientChatPage() {
 
   return (
     <div>
+      <Link href="/client/coach" className="-mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300">← {t("nav.coach")}</Link>
       <PageTitle title={t("chat.title")} />
       {error ? <p className="text-base text-rose-200">{error}</p> : ids ? <ChatThread {...ids} viewer="client" startText={about ? `${t("mealPlan.askStart", { meal: about })} ` : ""} /> : <PageSkeleton />}
     </div>

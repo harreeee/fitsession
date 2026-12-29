@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { addDays, businessDate } from "@/lib/businessTime";
 import { plain } from "@/lib/foods";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 import { torontoLocalToIso } from "@/lib/progress";
 import { supabase } from "@/lib/supabaseClient";
 import { describeSets, type SavedSet, type SetLog } from "@/lib/workouts";
@@ -11,9 +11,10 @@ import { SET_GRID, setBadge, setInput } from "@/components/workouts/setInputs";
 
 type Row = { kg: string; reps: string };
 type LibraryExercise = { id: string; name: string; name_en: string | null };
-export type OwnExercise = { id: string | null; name: string; name_en: string | null; rows: Row[] };
+/** `target` is what the program or routine asks for, shown above the sets. */
+export type OwnExercise = { id: string | null; name: string; name_en: string | null; rows: Row[]; target?: string };
 /** `sessionId` is set when an earlier workout is being changed. */
-export type OwnWorkout = { requestId: string; sessionId: string | null; performedAt: string | null; title: string; day: string; exercises: OwnExercise[]; notes: string };
+export type OwnWorkout = { requestId: string; sessionId: string | null; performedAt: string | null; title: string; day: string; exercises: OwnExercise[]; notes: string; routineId?: string | null };
 
 const emptyRow = (): Row => ({ kg: "", reps: "" });
 export const newOwnWorkout = (exercises: OwnExercise[] = [], title = ""): OwnWorkout => ({
@@ -40,10 +41,25 @@ function writeOwnDraft(userId: string, workout: OwnWorkout | null) {
   }
 }
 
+/** Where the workout is kept. A client's own workouts by default; a trainer's private ones otherwise. */
+export type OwnStore = {
+  hint: MessageKey;
+  library: () => Promise<LibraryExercise[]>;
+  save: (workout: OwnWorkout, fields: { title: string; at: string | null; notes: string | null; exercises: unknown[] }) => Promise<{ id: string | null; error: string | null }>;
+};
+const CLIENT_STORE: OwnStore = {
+  hint: "own.hint",
+  library: async () => ((await supabase.rpc("client_exercises")).data || []) as LibraryExercise[],
+  save: async (workout, fields) => {
+    const { data, error } = await supabase.rpc("save_own_workout", { p_request_id: workout.requestId, p_session_id: workout.sessionId, p_title: fields.title, p_performed_at: fields.at, p_notes: fields.notes, p_exercises: fields.exercises });
+    return { id: typeof data === "string" ? data : null, error: error?.message || null };
+  },
+};
+
 const input = "min-h-12 w-full rounded-xl border border-white/15 bg-black px-3 text-base text-white outline-none placeholder:text-zinc-500 focus:border-yellow-400";
 const sameName = (a: string, b: string) => plain(a) === plain(b);
 
-/** A workout the client did alone: any exercises, or just a note. */
+/** A workout done alone, by a client or by a trainer: any exercises, or just a note. */
 export default function OwnWorkoutForm({
   userId,
   start,
@@ -51,6 +67,7 @@ export default function OwnWorkoutForm({
   recent,
   onSaved,
   onClose,
+  store = CLIENT_STORE,
 }: {
   userId: string;
   start: OwnWorkout;
@@ -58,6 +75,7 @@ export default function OwnWorkoutForm({
   recent: { name: string; name_en: string | null }[];
   onSaved: (sets: SavedSet[], sessionId: string | null, changed: boolean) => void;
   onClose: () => void;
+  store?: OwnStore;
 }) {
   const { t, lang } = useI18n();
   const [workout, setWorkout] = useState(start);
@@ -70,11 +88,11 @@ export default function OwnWorkoutForm({
 
   useEffect(() => {
     let alive = true;
-    void supabase.rpc("client_exercises").then(({ data }) => { if (alive) setLibrary((data || []) as LibraryExercise[]); });
+    void store.library().then((list) => { if (alive) setLibrary(list); });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [store]);
 
   function change(patch: Partial<OwnWorkout>) {
     const next = { ...workout, ...patch };
@@ -117,20 +135,18 @@ export default function OwnWorkoutForm({
     const at = kept || (workout.day === today ? new Date().toISOString() : torontoLocalToIso(`${workout.day}T12:00`));
     setBusy(true);
     setMessage("");
-    const { data, error } = await supabase.rpc("save_own_workout", {
-      p_request_id: workout.requestId,
-      p_session_id: workout.sessionId,
-      p_title: workout.title.trim() || t("own.defaultTitle"),
-      p_performed_at: at,
-      p_notes: workout.notes.trim() || null,
-      p_exercises: done.map((e) => ({ exercise_id: e.id, name: e.name, sets: e.rows.map((r) => ({ weight_kg: r.kg.trim() || null, reps: r.reps.trim() || null })) })),
+    const saved = await store.save(workout, {
+      title: workout.title.trim() || t("own.defaultTitle"),
+      at,
+      notes: workout.notes.trim() || null,
+      exercises: done.map((e) => ({ exercise_id: e.id, name: e.name, sets: e.rows.map((r) => ({ weight_kg: r.kg.trim() || null, reps: r.reps.trim() || null })) })),
     });
     setBusy(false);
-    if (error) return setMessage(`${t("own.notSaved")} ${error.message}`);
+    if (saved.error) return setMessage(`${t("own.notSaved")} ${saved.error}`);
     if (!editing) writeOwnDraft(userId, null);
     onSaved(
       done.flatMap((e) => e.rows.map((r) => ({ exercise_name: e.name, exercise_name_en: e.name_en, weight_kg: r.kg.trim() ? Number(r.kg) : null, reps: r.reps.trim() ? Number(r.reps) : null }))),
-      typeof data === "string" ? data : null,
+      saved.id,
       editing,
     );
   }
@@ -144,7 +160,7 @@ export default function OwnWorkoutForm({
   return (
     <section aria-label={t("own.title")}>
       <div className="flex items-start justify-between gap-3">
-        <p className="text-sm leading-6 text-zinc-300">{t("own.hint")}</p>
+        <p className="text-sm leading-6 text-zinc-300">{t(store.hint)}</p>
         <button type="button" onClick={onClose} className="min-h-12 shrink-0 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white">{t(editing ? "workout.cancel" : "own.close")}</button>
       </div>
 
@@ -166,6 +182,7 @@ export default function OwnWorkoutForm({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <h3 className="text-base font-semibold text-white">{label(exercise)}</h3>
+                  {exercise.target ? <p className="mt-0.5 text-sm text-zinc-300">{exercise.target}</p> : null}
                   {last?.length ? <p className="mt-0.5 text-sm text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
                 </div>
                 <button type="button" aria-label={`${t("workout.remove")} ${label(exercise)}`} onClick={() => change({ exercises: workout.exercises.filter((_, i) => i !== index) })} className="-mr-2 -mt-2 flex h-12 w-12 shrink-0 items-center justify-center text-2xl text-zinc-400">×</button>

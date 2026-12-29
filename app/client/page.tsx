@@ -8,6 +8,7 @@ import { useDailyCode } from "@/lib/useDailyCode";
 import ExpiryNotice from "@/components/client/ExpiryNotice";
 import { termText } from "@/lib/packageStatus";
 
+import { createPortal } from "react-dom";
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabaseClient";
 import { fetchStaffNames } from "@/lib/staffNames";
@@ -23,7 +24,13 @@ import SessionNotices from "@/components/checkin/SessionNotices";
 import HomeFeedback from "@/components/feedback/HomeFeedback";
 import type { MyFeedback } from "@/lib/feedback";
 import { HOME_READY } from "@/lib/celebrate";
-import HomeProgressCard from "@/components/progress/HomeProgressCard";
+import TodayPlan from "@/components/client/TodayPlan";
+import { QuickLog, TodayActions } from "@/components/client/TodayActions";
+import WeekSummary from "@/components/client/WeekSummary";
+import { useUnreadChat } from "@/components/client/UnreadChat";
+import { PHOTO_CHANGED } from "@/components/client/ClientChrome";
+import { readOwnDraft } from "@/components/workouts/OwnWorkoutForm";
+import { loadToday, planToday, type TodayData } from "@/lib/today";
 
 type ClientData = {
   id: string;
@@ -328,7 +335,9 @@ function ClientPortal() {
   const [homeSegment, setHomeSegment] = useState<"upcoming" | "history">("upcoming");
   const [homeHistory, setHomeHistory] = useState<HomeHistoryRow[]>([]);
   const [homeHistoryState, setHomeHistoryState] = useState<"idle" | "loading" | "error" | "ready">("idle");
-  const [team, setTeam] = useState<{ role: "pt" | "coach"; name: string }[]>([]);
+  const [day, setDay] = useState<{ data: TodayData; ownDraft: boolean } | null>(null);
+  const [bookingsFailed, setBookingsFailed] = useState(false);
+  const unreadChat = useUnreadChat();
 
 
   const [client, setClient] = useState<ClientData | null>(null);
@@ -354,6 +363,12 @@ function ClientPortal() {
   const [checkingRole, setCheckingRole] = useState(true);
   const searchParams = useSearchParams();
   const activeTab: "home" | "account" = searchParams.get("tab") === "account" ? "account" : "home";
+  // The code button in the header opens the same full-screen code from any page.
+  const showQr = showQrFullscreen || searchParams.get("qr") === "1";
+  function closeQr() {
+    setShowQrFullscreen(false);
+    if (searchParams.get("qr")) router.replace("/client", { scroll: false });
+  }
 
   const [clientPhotoPath, setClientPhotoPath] = useState("");
   const [clientPhotoUrl, setClientPhotoUrl] = useState("");
@@ -470,6 +485,7 @@ function ClientPortal() {
       }
 
       await loadClientProfilePhoto(photoPath);
+      window.dispatchEvent(new Event(PHOTO_CHANGED));
       clearProfilePhotoSelection();
       setProfilePhotoMessage(t("client.photoSaved"));
     } catch (error) {
@@ -504,6 +520,7 @@ function ClientPortal() {
       clearProfilePhotoSelection();
       setClientPhotoPath("");
       setClientPhotoUrl("");
+      window.dispatchEvent(new Event(PHOTO_CHANGED));
       setProfilePhotoMessage(t("client.photoRemoved"));
     } catch (error) {
       setProfilePhotoMessage(getErrorMessage(error));
@@ -559,13 +576,15 @@ function ClientPortal() {
       .select("id, trainer_id, starts_at, ends_at, status, notes")
       .eq("client_id", clientId)
       .eq("status", "booked")
-      .gte("starts_at", new Date().toISOString())
+      // An appointment that is going on now is still today's.
+      .gte("ends_at", new Date().toISOString())
       .order("starts_at", { ascending: true })
       .limit(3);
 
     if (bookingError) {
       console.log("Upcoming bookings error:", bookingError.message);
       setUpcomingBookings([]);
+      setBookingsFailed(true);
       return;
     }
 
@@ -630,19 +649,6 @@ function ClientPortal() {
     if (next === "history" && homeHistoryState === "idle") void loadHomeHistory();
   }
 
-  // Latest weight, today's steps and the assigned coaching team. Quietly empty when
-  // the progress tables are not available yet.
-  async function loadHomeExtras(current: ClientData) {
-    const staffIds = [current.assigned_trainer_id, current.assigned_nutrition_coach_id].filter((id): id is string => Boolean(id));
-    if (!staffIds.length) return setTeam([]);
-    const names = await fetchStaffNames(staffIds);
-    const members: { role: "pt" | "coach"; name: string }[] = [];
-    if (current.assigned_trainer_id && names.get(current.assigned_trainer_id)) members.push({ role: "pt", name: names.get(current.assigned_trainer_id)! });
-    if (current.assigned_nutrition_coach_id && names.get(current.assigned_nutrition_coach_id)) members.push({ role: "coach", name: names.get(current.assigned_nutrition_coach_id)! });
-    setTeam(members);
-  }
-
-
   async function fetchClientPortal() {
     setLoading(true);
 
@@ -697,7 +703,8 @@ function ClientPortal() {
     }
 
     await fetchUpcomingBookings(cleanClient.id);
-    await loadHomeExtras(cleanClient);
+    const userId = userData.user.id;
+    void loadToday(cleanClient.id, userId).then((data) => setDay({ data, ownDraft: Boolean(readOwnDraft(userId)) }));
 
     // Feedback, surveys and points; stays hidden if the database does not have them.
     const { data: feedbackData, error: feedbackError } = await supabase.rpc("my_feedback");
@@ -825,30 +832,29 @@ function ClientPortal() {
           <div className="fade-up space-y-4">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
-                <p className="text-xs font-medium text-zinc-400">{t("client.welcome")}</p>
-                <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight text-white">
-                  {getFirstName(client.full_name)} <span aria-hidden="true">👋</span>
-                </h1>
+                <p className="text-sm text-zinc-300">{formatDay(new Date(), { weekday: "long", day: "numeric", month: "long" })}</p>
+                <h1 className="mt-0.5 truncate text-[28px] font-semibold leading-tight tracking-tight text-white">{t("today.hello", { name: getFirstName(client.full_name) })}</h1>
               </div>
-              <StatusPill status={client.status} />
+              {client.status !== "active" ? <StatusPill status={client.status} /> : null}
             </div>
 
+            <TodayPlan
+              items={day ? planToday({ ownDraft: day.ownDraft, openDraft: day.data.openDraft, bookings: upcomingBookings, program: day.data.program, selfWorkouts: day.data.selfWorkouts, workoutsToday: day.data.workoutsToday }) : []}
+              workoutDone={Boolean(day?.data.workoutsToday)}
+              ready={Boolean(day)}
+              failed={bookingsFailed}
+            />
             {activePackage && !hold ? <ExpiryNotice expiresAt={activePackage.expires_at} remaining={Number(activePackage.remaining_sessions ?? 0)} /> : null}
-            <PlanLink clientId={client.id} onlyNew />
-            <HomeProgressCard clientId={client.id} />
-            <nav aria-label={t("home.quickLog")} className="grid grid-cols-3 gap-2">
-              {([
-                ["/client/nutrition", "home.logMeal"],
-                ["/client/progress", "home.logWeight"],
-                ["/client/workouts?new=1", "home.logWorkout"],
-              ] as const).map(([href, label]) => (
-                <Link key={href} href={href} prefetch className="flex min-h-12 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-2 text-center text-xs font-bold text-white active:scale-[0.98]">
-                  + {t(label)}
-                </Link>
-              ))}
-            </nav>
-
             <SessionNotices onNew={refreshAfterSession} />
+            <TodayActions data={day?.data || null} unread={unreadChat || 0} survey={feedback?.data.surveys[0] || null} resume={Boolean(day?.ownDraft)} />
+            <QuickLog />
+
+            <PlanLink clientId={client.id} onlyNew />
+            <NewDocuments clientId={client.id} />
+            {/* An open survey is already one of today's actions. */}
+            {feedback && !feedback.data.surveys.length ? <HomeFeedback data={feedback.data} now={feedback.now} /> : null}
+            <WeekSummary data={day?.data || null} />
+
             <section className="overflow-hidden rounded-[28px] border border-white/[0.08] bg-[#0e0e0e] p-4">
               <ClientCheckin name={client.full_name}>
               <button
@@ -907,25 +913,6 @@ function ClientPortal() {
               </>
               ) : null}
             </section>
-            <NewDocuments clientId={client.id} />
-
-
-            {team.length ? (
-              <section className="rounded-3xl border border-white/[0.08] bg-[#101010] p-4">
-                <p className="text-[11px] uppercase tracking-widest text-zinc-500">{t("home.team")}</p>
-                <ul className="mt-2 space-y-1 text-sm">
-                  {team.map((member) => (
-                    <li key={member.role} className="flex justify-between gap-3">
-                      <span className="text-zinc-400">{t(member.role === "pt" ? "home.pt" : "home.coach")}</span>
-                      <span className="font-semibold text-white">{member.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
-
-            {feedback ? <HomeFeedback data={feedback.data} now={feedback.now} /> : null}
-
             <section className="rounded-[28px] border border-white/[0.08] bg-[#0d0d0d] p-4">
               <div role="tablist" aria-label={t("client.scheduleTitle")} className="grid grid-cols-2 gap-1 rounded-2xl bg-white/[0.05] p-1">
                 {(["upcoming", "history"] as const).map((segment) => (
@@ -1010,17 +997,6 @@ function ClientPortal() {
                 </Link>
               ) : null}
             </section>
-
-            <Link
-              href="/client/workouts"
-              className="flex min-h-16 items-center justify-between gap-3 rounded-3xl border border-yellow-400/25 bg-yellow-400/[0.06] px-5 py-4 transition active:scale-[0.98]"
-            >
-              <div>
-                <p className="text-base font-semibold text-white">{t("workout.myWorkouts")}</p>
-                <p className="mt-0.5 text-xs text-zinc-400">{t("workout.myWorkoutsHint")}</p>
-              </div>
-              <ChevronRightIcon className="h-5 w-5 shrink-0 text-yellow-300" />
-            </Link>
 
             <section className="grid grid-cols-2 gap-3">
               <Link
@@ -1219,12 +1195,14 @@ function ClientPortal() {
       </div>
 
 
-      {showQrFullscreen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black p-4">
+      {/* In the body: the page animates in, and a fixed layer inside it would not fill the screen. */}
+      {showQr ? createPortal(
+
+        <div role="dialog" aria-modal="true" aria-label={t("client.qrTitle")} className="fixed inset-0 z-[120] flex items-center justify-center bg-black p-4">
           <div className="fxa-safe-top relative flex h-full w-full max-w-sm flex-col items-center justify-center">
             <button
               type="button"
-              onClick={() => setShowQrFullscreen(false)}
+              onClick={closeQr}
               className="absolute right-0 top-4 flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-xl text-white"
               aria-label={t("client.closeFull")}
             >
@@ -1242,12 +1220,13 @@ function ClientPortal() {
                   alt={t("client.qrTitle")}
                   className="h-[min(78vw,340px)] w-[min(78vw,340px)] rounded-2xl object-contain"
                 />
-              ) : null}
+              ) : <p className="flex h-[min(78vw,340px)] w-[min(78vw,340px)] items-center justify-center p-6 text-center text-base text-zinc-700">{t("client.qrMissing")}</p>}
             </div>
 
             <p className="mt-5 text-center text-sm font-medium text-white">{client.full_name}</p>
           </div>
-        </div>
+        </div>,
+        document.body,
       ) : null}
     </div>
   );

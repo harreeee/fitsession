@@ -42,7 +42,7 @@ export default function StaffToolsShortcut() {
   // These screens carry their own link to Staff Tools; floating here it covered their buttons.
   if (OWN_LINK.includes(pathname)) return null;
   // On phones it would cover names and tabs of the coaching screens; Home in the bottom bar has it.
-  const place = pathname.startsWith("/coaching") || pathname === "/trainer/today" ? "hidden md:block " : "";
+  const place = pathname.startsWith("/coaching") || pathname === "/trainer/today" || pathname === "/trainer/my-fitness" ? "hidden md:block " : "";
 
   return (
     <Link

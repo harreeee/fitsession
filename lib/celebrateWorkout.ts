@@ -8,7 +8,9 @@ import type { useI18n } from "@/lib/i18n";
  * small badge confirms what was saved.
  */
 export async function celebrateWorkout(o: {
-  clientId: string;
+  /** Missing for a trainer's own workout, which brings its `earlier` weights along. */
+  clientId?: string;
+  earlier?: { exercise_name: string; weight_kg: number | null }[];
   clientName?: string;
   sets: SavedSet[];
   sessionId: string | null;
@@ -18,7 +20,7 @@ export async function celebrateWorkout(o: {
 }) {
   const { t, lang } = o;
   const [earlier] = await Promise.all([
-    o.sessionId ? loadEarlierWeights(o.clientId, [...new Set(o.sets.map((set) => set.exercise_name))], o.sessionId) : [],
+    o.earlier || (o.sessionId && o.clientId ? loadEarlierWeights(o.clientId, [...new Set(o.sets.map((set) => set.exercise_name))], o.sessionId) : []),
     prepareCelebrations(),
   ]);
   const best = personalBest(o.sets, earlier);
