@@ -160,7 +160,7 @@ export async function loadClientWorkouts(clientId: string) {
     .order("created_at", { ascending: false });
 }
 
-export async function loadWorkoutSessions(clientId: string, limit = 20) {
+export async function loadWorkoutSessions(clientId: string, limit = 40) {
   return supabase
     .from("workout_sessions")
     .select("*, workout_set_logs(id, created_at, item_id, exercise_name, exercise_name_en, set_no, weight_kg, reps, sort)")
@@ -223,6 +223,9 @@ export function lastSetsByItem(sessions: WorkoutSession[]) {
   return result;
 }
 
+/** Last sets by place in a program and by exercise name; `lastFor` picks between them. */
+export const allLastSets = (sessions: WorkoutSession[]) => new Map([...lastSetsByName(sessions), ...lastSetsByItem(sessions)]);
+
 /** In the unit chosen on this device. */
 export function describeSets(logs: SetLog[]) {
   return logs.map((log) => (log.weight_kg === null ? `×${log.reps ?? "–"}` : `${showLift(log.weight_kg).replace(" ", "")}×${log.reps ?? "–"}`)).join(", ");
@@ -239,6 +242,8 @@ export function setsByExercise(session: Pick<WorkoutSession, "workout_set_logs">
 /** The latest sets of each exercise in any session, newest session first. */
 export function lastSetsByName(sessions: WorkoutSession[]) {
   const result = new Map<string, SetLog[]>();
-  for (const session of sessions) for (const [name, logs] of setsByExercise(session)) if (!result.has(name)) result.set(name, logs);
+  const weighed = (logs?: SetLog[]) => Boolean(logs?.some((log) => log.weight_kg !== null));
+  // A session without weights does not hide the one before it that has them.
+  for (const session of sessions) for (const [name, logs] of setsByExercise(session)) if (!result.has(name) || (!weighed(result.get(name)) && weighed(logs))) result.set(name, logs);
   return result;
 }

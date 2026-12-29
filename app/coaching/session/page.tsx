@@ -28,7 +28,7 @@ import { onlineLeft, type OnlineClient, type OnlineResult } from "@/lib/onlineTe
 import {
   inLanguage,
   isMissingWorkoutSchema,
-  lastSetsByItem,
+  allLastSets,
   loadClientWorkouts,
   loadWorkoutSessions,
   recordedName,
@@ -85,7 +85,7 @@ export default function StartSessionPage() {
     setTab("");
     noteId.current = crypto.randomUUID();
     setBusy(true);
-    const [workoutRes, sessionRes, drafts, overview] = await Promise.all([loadClientWorkouts(picked.id), loadWorkoutSessions(picked.id, 20), loadOpenDraftIds(), loadTrainingOverview([picked.id])]);
+    const [workoutRes, sessionRes, drafts, overview] = await Promise.all([loadClientWorkouts(picked.id), loadWorkoutSessions(picked.id, 40), loadOpenDraftIds(), loadTrainingOverview([picked.id])]);
     setProgram(overview.data[0]?.program || null);
     setOpenDrafts(drafts);
     setBusy(false);
@@ -220,7 +220,7 @@ export default function StartSessionPage() {
   // The rest of the program in its order, then single workouts.
   const otherWorkouts = workouts.filter((w) => w.id !== nextWorkout?.id && !w.one_off).sort((a, b) => (a.program_position ?? 99) - (b.program_position ?? 99));
 
-  const lastSets = useMemo(() => lastSetsByItem(sessions), [sessions]);
+  const lastSets = useMemo(() => allLastSets(sessions), [sessions]);
   const query = plainText(search.trim());
   const bookedIds = new Map(booked.map((b) => [b.client_id, b.starts_at]));
   const todayClients = clients.filter((c) => bookedIds.has(c.id));

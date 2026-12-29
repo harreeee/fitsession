@@ -50,7 +50,7 @@ export function fromRoutine(routine: Routine, t: T, lang: Language): OwnWorkout 
     rows: Array.from({ length: Math.min(20, Math.max(1, setCount(item))) }, () => ({ kg: "", reps: "" })),
     timed: isTimed(item) || undefined, swaps: item.plan?.substitution_candidates_en,
     target: [item.plan?.block.block_type === "superset" ? `${t("plan.superset")} ${item.plan.block.block_name}` : "", item.reps ? prescription(item, t) : "", item.notes].filter(Boolean).join(" · "),
-    guide: item.plan?.guide?.[lang], how: item.plan?.how?.[lang], video: item.video_url || item.plan?.source_video || undefined, reps: repsBySet(item) || undefined,
+    guide: item.plan?.guide?.[lang], how: item.plan?.how?.[lang], video: item.video_url || item.plan?.source_video || undefined, reps: repsBySet(item) || undefined, goal: item.reps || undefined,
   });
   const exercises = routine.items.filter((item) => !item.plan?.block.choose).slice(0, 30).map(fill);
   const options = choices(routine.items).map(({ rows, count, whole, block }) => ({ name: block.block_name, count, whole, exercises: rows.map((item) => ({ ...fill(item), option: item.id })) }));
