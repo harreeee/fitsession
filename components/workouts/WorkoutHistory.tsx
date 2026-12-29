@@ -1,6 +1,7 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n";
+import { useLiftUnit } from "@/lib/liftUnit";
 import { describeSets, recordedName, setsByExercise, type WorkoutSession } from "@/lib/workouts";
 
 /** Recorded workouts, newest first, with the sets grouped by exercise. */
@@ -23,6 +24,7 @@ export default function WorkoutHistory({
   program?: { main: Set<string>; onCount?: (session: WorkoutSession, counted: boolean) => void };
 }) {
   const { t, lang, date: formatDay, time: formatClock } = useI18n();
+  useLiftUnit();
 
   if (sessions.length === 0) {
     return <p className="rounded-2xl border border-white/10 bg-black/30 p-4 text-sm text-zinc-400">{t("workout.noHistory")}</p>;
@@ -51,7 +53,7 @@ export default function WorkoutHistory({
             <ul className="mt-2 space-y-1 text-sm text-zinc-300">
               {[...groups.entries()].map(([name, logs]) => (
                 <li key={name}>
-                  <span className="text-zinc-100">{recordedName(logs[0], lang)}</span>: {describeSets(logs, t("workout.kg"))}
+                  <span className="text-zinc-100">{recordedName(logs[0], lang)}</span>: {describeSets(logs)}
                 </li>
               ))}
             </ul>

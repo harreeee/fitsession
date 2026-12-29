@@ -1,5 +1,6 @@
 import { playBadge, playWorkoutDone, prepareCelebrations } from "@/lib/celebrate";
 import { loadEarlierWeights, personalBest, recordedName, summarizeSets, type SavedSet } from "@/lib/workouts";
+import { liftNumber, liftUnit, showLift, unitName } from "@/lib/liftUnit";
 import type { useI18n } from "@/lib/i18n";
 
 /**
@@ -27,11 +28,11 @@ export async function celebrateWorkout(o: {
   const { sets: count, volumeKg } = summarizeSets(o.sets);
   if (!count) return;
   const setsText = t(count === 1 ? "celebrate.set" : "celebrate.sets", { count });
-  const detail = volumeKg ? t("celebrate.setsVolume", { sets: setsText, kg: volumeKg.toLocaleString() }) : setsText;
+  const detail = volumeKg ? t("celebrate.setsVolume", { sets: setsText, kg: `${Math.round(liftNumber(volumeKg)).toLocaleString()} ${unitName(liftUnit())}` }) : setsText;
   if (o.staff && !best) return playBadge({ value: t("celebrate.workoutSaved"), label: detail });
   playWorkoutDone({
     title: o.staff && o.clientName ? o.clientName : t("celebrate.workout"),
     detail,
-    best: best ? { label: t("celebrate.best"), detail: `${recordedName(best, lang)} · ${best.weight_kg} ${t("workout.kg")}` } : null,
+    best: best ? { label: t("celebrate.best"), detail: `${recordedName(best, lang)} · ${showLift(best.weight_kg!)}` } : null,
   });
 }

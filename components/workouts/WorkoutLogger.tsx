@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
+import { showLift, unitName, useLiftUnit } from "@/lib/liftUnit";
+import WeightInput, { UnitSwitch } from "@/components/workouts/WeightInput";
 import SortList from "@/components/SortList";
 import ExercisePicker from "@/components/workouts/ExercisePicker";
 import IconButton from "@/components/workouts/IconButton";
@@ -107,6 +109,7 @@ export default function WorkoutLogger({
   onCancel: () => void;
 }) {
   const { t, lang, time: formatClock } = useI18n();
+  const unit = useLiftUnit();
   const [changes, setChanges] = useState<Changes>({});
   const [order, setOrder] = useState<string[]>([]);
   const [sorting, setSorting] = useState(false);
@@ -407,12 +410,12 @@ export default function WorkoutLogger({
                   {names.library ? <p className="text-sm text-zinc-400">{names.library}</p> : null}
                   <p className="text-sm text-zinc-300">
                     {prescription(item, t)}
-                    {item.target_kg !== null ? ` · ${item.target_kg} ${t("workout.kg")}` : ""}
+                    {item.target_kg !== null ? ` · ${showLift(item.target_kg)}` : ""}
                     {item.notes ? ` · ${item.notes}` : ""}
                   </p>
                   <RowGuide plan={item.plan} />
                   {workout.mode === "pt" && !changes[item.id] ? <RowNotes plan={item.plan && { ...item.plan, substitution_candidates_en: undefined }} /> : null}
-                  {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
+                  {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last) })}</p> : null}
                 </div>
                 {noteRequired ? (
                   <div className="flex shrink-0 gap-2">
@@ -425,19 +428,12 @@ export default function WorkoutLogger({
               {picking === item.id ? <ExercisePicker instead={{ exerciseId: item.exercise_id, names: workout.client_workout_items.find((own) => own.id === item.id)?.plan?.substitution_candidates_en }} onClose={() => setPicking("")} onPick={(x) => takeExercise(item.id, { exercise_id: x.id, exercise_name: x.name, exercise_name_en: x.name_en })} /> : null}
               <div className={SET_GRID}>
                 <span>{t("plan.setNo")}</span>
-                <span>{t("plan.weight")}</span>
+                <span>{t("lift.weight", { unit: unitName(unit) })}</span>
                 <span>{t(timed(item) ? "plan.seconds" : "workout.reps")}</span>
                 {rows[item.id].map((row, index) => (
                   <div key={index} className="contents">
                     <span aria-hidden="true" className={setBadge(Boolean(row.kg || row.reps))}>{index + 1}</span>
-                    <input
-                      inputMode="decimal"
-                      aria-label={`${names.title} · ${index + 1} · ${t("workout.kg")}`}
-                      value={row.kg}
-                      placeholder={hint(last?.[index]?.weight_kg ?? item.target_kg)}
-                      onChange={(event) => update(item.id, index, "kg", event.target.value)}
-                      className={setInput(Boolean(row.kg))}
-                    />
+                    <WeightInput kg={row.kg} hintKg={last?.[index]?.weight_kg ?? item.target_kg} label={`${names.title} · ${index + 1}`} className={setInput(Boolean(row.kg))} onChange={(kg) => update(item.id, index, "kg", kg)} />
                     <input
                       inputMode="numeric"
                       aria-label={`${names.title} · ${index + 1} · ${t(timed(item) ? "plan.seconds" : "workout.reps")}`}
@@ -472,7 +468,10 @@ export default function WorkoutLogger({
           {t("draft.close")}
         </button>
       </div>
-      <p role="status" className={`mt-2 text-xs ${saveState === "offline" || saveState === "conflict" ? "font-semibold text-amber-200" : "text-zinc-400"}`}>{stateText}</p>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <p role="status" className={`min-w-0 text-xs ${saveState === "offline" || saveState === "conflict" ? "font-semibold text-amber-200" : "text-zinc-400"}`}>{stateText}</p>
+        <UnitSwitch />
+      </div>
       {resumed ? (
         <p className="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-yellow-400/[0.08] p-3 text-xs text-yellow-100">
           {t("draft.resumed")}

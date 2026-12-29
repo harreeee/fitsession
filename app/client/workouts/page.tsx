@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import OwnWorkoutForm, { fromSession, newOwnWorkout, readOwnDraft, type OwnWorkout } from "@/components/workouts/OwnWorkoutForm";
+import LibraryStart, { type Mine } from "@/components/fitness/LibraryStart";
 import ProgramDayList from "@/components/programs/ProgramDayList";
 import ProgramHistory from "@/components/programs/ProgramHistory";
 import ProgramSummary from "@/components/programs/ProgramSummary";
@@ -16,6 +17,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { fetchStaffNames } from "@/lib/staffNames";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
+import { showLift, useLiftUnit } from "@/lib/liftUnit";
 import { loadTrainingOverview, programResult } from "@/lib/programApi";
 import type { ClientProgram } from "@/lib/programs";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
@@ -39,6 +41,7 @@ import {
 export default function ClientWorkoutsPage() {
   const router = useRouter();
   const { t, lang, date: formatDay, time: formatClock } = useI18n();
+  useLiftUnit();
   const [bookings, setBookings] = useState<{ id: string; starts_at: string; ends_at: string; trainer_name: string }[]>([]);
   const [clientId, setClientId] = useState<string | null>(null);
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
@@ -52,6 +55,9 @@ export default function ClientWorkoutsPage() {
   const [logging, setLogging] = useState<ClientWorkout | null>(null);
   const [userId, setUserId] = useState("");
   const [own, setOwn] = useState<OwnWorkout | null>(null);
+  const [picking, setPicking] = useState(false);
+  // Started by the client from the library, so theirs to stop.
+  const [ownProgram, setOwnProgram] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
 
   const load = useCallback(async (id: string) => {
@@ -78,6 +84,7 @@ export default function ClientWorkoutsPage() {
     const workoutRows = (workoutRes.data || []) as ClientWorkout[];
     setWorkouts(workoutRows);
     setProgram(overviewRes.data[0]?.program || null);
+    if (overviewRes.data[0]?.program) void supabase.rpc("library_to_train").then(({ data }) => setOwnProgram(Boolean((data as { mine: Mine } | null)?.mine?.own)));
     setVersion((n) => n + 1);
     const sessionRows = (sessionRes.data || []) as WorkoutSession[];
     setSessions(sessionRows);
@@ -122,6 +129,9 @@ export default function ClientWorkoutsPage() {
         window.history.replaceState(null, "", window.location.pathname);
         if (wanted) setLogging(wanted);
         else if (draft) setOwn(draft);
+      } else if (query.has("library")) {
+        window.history.replaceState(null, "", window.location.pathname);
+        setPicking(true);
       } else if (query.has("new")) {
         window.history.replaceState(null, "", window.location.pathname);
         if (!assigned.some((w) => w.status === "active" && w.mode === "self")) setOwn(draft || newOwnWorkout());
@@ -145,6 +155,22 @@ export default function ClientWorkoutsPage() {
   function closeOwn() {
     setOwn(null);
     setHasDraft(Boolean(readOwnDraft(userId)));
+  }
+  /** Chosen is started: the program is the client's and its first workout opens. */
+  async function follow(name: string, track: string | null) {
+    if (program && !window.confirm(t("my.confirmReplaceProgram", { name: inLanguage(lang, program.title, program.title_en) }))) return;
+    const { error: failure } = await supabase.rpc("start_library_program", { p_request_id: crypto.randomUUID(), p_program: name, p_track: track });
+    if (failure) return /COACH_PROGRAM/.test(failure.message) ? t("pick.coachShort") : failure.message;
+    const [rows, overview] = await Promise.all([load(clientId!), loadTrainingOverview([clientId!])]);
+    setPicking(false);
+    const first = rows?.find((w) => w.id === overview.data[0]?.program?.next_id);
+    if (first) start(first);
+  }
+  async function stop(id: string) {
+    if (!window.confirm(t("my.confirmEnd"))) return;
+    const { error: failure } = await supabase.rpc("stop_library_program", { p_program_id: id });
+    setMessage(failure ? failure.message : t("my.ended"));
+    void load(clientId!);
   }
   async function deleteOwn(session: WorkoutSession) {
     if (!clientId || !window.confirm(t("own.confirmDelete", { name: session.title || "" }))) return;
@@ -172,11 +198,11 @@ export default function ClientWorkoutsPage() {
             </div>
             <p className="text-xs text-zinc-400">
               {prescription(item, t)}
-              {item.target_kg !== null ? ` · ${item.target_kg} ${t("workout.kg")}` : ""}
+              {item.target_kg !== null ? ` · ${showLift(item.target_kg)}` : ""}
             </p>
             <RowGuide plan={item.plan} />
             {item.notes ? <p className="text-xs text-zinc-500">{item.notes}</p> : null}
-            {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
+            {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last) })}</p> : null}
           </li>
         );
       }))}
@@ -251,8 +277,19 @@ export default function ClientWorkoutsPage() {
                 />
               </div>
             ) : null}
+            {clientId && !error ? (picking || (!program && !activeWorkouts.length) ? (
+              <section className="mt-4 rounded-3xl border border-white/15 bg-[#0e0e0e] p-4" aria-labelledby="pick-program">
+                <div className="flex items-center justify-between gap-3"><h2 id="pick-program" className="text-xl font-semibold">{t("pick.title")}</h2>{program || activeWorkouts.length ? <button type="button" onClick={() => setPicking(false)} className="min-h-11 px-2 text-sm text-zinc-300">{t("common.close")}</button> : null}</div>
+                <LibraryStart current={program?.source || undefined} onProgram={follow} onWorkout={(workout) => { if (!readOwnDraft(userId) || window.confirm(t("own.confirmReplace"))) openOwn(workout); }} />
+              </section>
+            ) : (
+              <div className="mt-4 grid gap-1">
+                <button type="button" onClick={() => setPicking(true)} className="min-h-14 w-full rounded-2xl border border-yellow-400/60 px-4 text-base font-bold text-yellow-200">{t(program ? "pick.other" : "pick.title")}</button>
+                {ownProgram && program ? <button type="button" onClick={() => void stop(program.id)} className="min-h-11 text-sm font-semibold text-rose-200">{t("my.endProgram")}</button> : null}
+              </div>
+            )) : null}
             {clientId && !error ? (
-              <button type="button" onClick={() => openOwn(readOwnDraft(userId) || newOwnWorkout())} className={`mb-4 mt-4 min-h-14 w-full rounded-2xl px-4 text-base font-black ${program ? "border border-yellow-400/60 text-yellow-300" : "bg-yellow-400 text-black"}`}>
+              <button type="button" onClick={() => openOwn(readOwnDraft(userId) || newOwnWorkout())} className={`mb-4 mt-4 min-h-14 w-full rounded-2xl px-4 text-base font-black border border-white/20 text-white`}>
                 {hasDraft ? t("own.continue") : `+ ${t("own.start")}`}
               </button>
             ) : null}

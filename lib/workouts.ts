@@ -1,4 +1,5 @@
 import type { Language } from "@/lib/i18n";
+import { showLift } from "@/lib/liftUnit";
 import { supabase } from "@/lib/supabaseClient";
 import type { ItemPlan, SessionPlan } from "@/lib/workoutPlan";
 
@@ -222,8 +223,9 @@ export function lastSetsByItem(sessions: WorkoutSession[]) {
   return result;
 }
 
-export function describeSets(logs: SetLog[], kg: string) {
-  return logs.map((log) => (log.weight_kg === null ? `×${log.reps ?? "–"}` : `${log.weight_kg}${kg}×${log.reps ?? "–"}`)).join(", ");
+/** In the unit chosen on this device. */
+export function describeSets(logs: SetLog[]) {
+  return logs.map((log) => (log.weight_kg === null ? `×${log.reps ?? "–"}` : `${showLift(log.weight_kg).replace(" ", "")}×${log.reps ?? "–"}`)).join(", ");
 }
 
 /** The sets of one session by exercise, in the order they were done. */
