@@ -11,6 +11,7 @@ import { BlockHeader, ProgramDetails } from "@/components/workouts/WorkoutPlan";
 import { supabase } from "@/lib/supabaseClient";
 import { forOtherExercise, trackName } from "@/lib/workoutPlan";
 import { useI18n, type MessageKey } from "@/lib/i18n";
+import { ExerciseField } from "@/components/workouts/ExercisePicker";
 import { fetchMyClients } from "@/lib/staffNames";
 import { inTrainingOrder, NO_FILTER, type Program, type ProgramFilter } from "@/lib/programs";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
@@ -287,12 +288,10 @@ export default function WorkoutLibraryPage() {
                   {item.plan && item.plan.block.order !== draft.items[index - 1]?.plan?.block.order ? <div className="mb-2"><BlockHeader block={item.plan.block} coach /></div> : null}
                   <div className="flex items-center gap-2">
                     <span className="w-6 text-sm text-zinc-500">{index + 1}</span>
-                    <select aria-label={t("workout.exercise")} value={item.exercise_id} onChange={(e) => updateItem(index, { exercise_id: e.target.value, plan: forOtherExercise(item.plan) })} className={input}>
-                      <option value="">{t("workout.exercise")}…</option>
-                      {exercises.filter((exercise) => exercise.is_active || exercise.id === item.exercise_id).map((exercise) => (
-                        <option key={exercise.id} value={exercise.id}>{libraryName(exercise, lang)}{exercise.is_active ? "" : ` (${t("workout.hiddenExercise")})`}</option>
-                      ))}
-                    </select>
+                    <ExerciseField name={exerciseById.has(item.exercise_id) ? libraryName(exerciseById.get(item.exercise_id)!, lang) : ""} onPick={(exercise) => {
+                      setExercises((list) => (list.some((x) => x.id === exercise.id) ? list : [...list, exercise].sort((a, b) => a.name.localeCompare(b.name))));
+                      updateItem(index, { exercise_id: exercise.id, plan: forOtherExercise(item.plan) });
+                    }} />
                   </div>
                   <div className="mt-2 grid grid-cols-3 items-end gap-2">
                     <label className="text-xs font-semibold text-yellow-300">{t("workout.sets")}<input inputMode="numeric" value={item.sets} onChange={(e) => updateItem(index, { sets: Number(e.target.value.replace(/\D/g, "")) || 0 })} className={PLAN_INPUT} /></label>

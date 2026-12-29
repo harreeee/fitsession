@@ -13,6 +13,7 @@ import ProgramDayList from "@/components/programs/ProgramDayList";
 import ProgramHistory from "@/components/programs/ProgramHistory";
 import ProgramSummary from "@/components/programs/ProgramSummary";
 import { PlanRows, SessionNotes } from "@/components/workouts/WorkoutPlan";
+import { ExerciseField } from "@/components/workouts/ExercisePicker";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
@@ -27,7 +28,6 @@ import {
   isMissingWorkoutSchema,
   isWorkoutChanged,
   lastSetsByItem,
-  libraryName,
   loadClientWorkouts,
   loadWorkoutSessions,
   recordedName,
@@ -293,20 +293,7 @@ export default function ClientWorkoutsPage() {
             <ol className="space-y-3">
               {editing.items.map((item, index) => (
                 <li key={item.id || `new-${index}`} className="rounded-2xl border border-white/[0.08] bg-black/40 p-3">
-                  <select
-                    aria-label={t("workout.exercise")}
-                    value={item.exercise_id || ""}
-                    onChange={(e) => {
-                      const exercise = exercises.find((x) => x.id === e.target.value);
-                      patchItem(index, { exercise_id: exercise?.id || null, exercise_name: exercise?.name || item.exercise_name, exercise_name_en: exercise ? exercise.name_en : item.exercise_name_en, video_url: exercise ? exercise.video_url : item.video_url });
-                    }}
-                    className={input}
-                  >
-                    {!item.exercise_id ? <option value="">{recordedName(item, lang) || `${t("workout.exercise")}…`}</option> : null}
-                    {exercises.filter((exercise) => exercise.is_active || exercise.id === item.exercise_id).map((exercise) => (
-                      <option key={exercise.id} value={exercise.id}>{exercise.id === item.exercise_id ? recordedName(item, lang) : libraryName(exercise, lang)}{exercise.is_active ? "" : ` (${t("workout.hiddenExercise")})`}</option>
-                    ))}
-                  </select>
+                  <ExerciseField name={recordedName(item, lang)} onPick={(exercise) => patchItem(index, { exercise_id: exercise.id, exercise_name: exercise.name, exercise_name_en: exercise.name_en, video_url: exercise.video_url })} />
                   <div className="mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-4">
                     <label className="text-xs font-semibold text-yellow-300">{t("workout.sets")}<input inputMode="numeric" value={item.sets} onChange={(e) => patchItem(index, { sets: Number(e.target.value.replace(/\D/g, "")) || 0 })} className={PLAN_INPUT} /></label>
                     <label className="text-xs font-semibold text-yellow-300">{t("workout.reps")}<input value={item.reps} onChange={(e) => patchItem(index, { reps: e.target.value.slice(0, 20) })} className={PLAN_INPUT} /></label>
