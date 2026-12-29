@@ -131,7 +131,7 @@ export default function ClientWorkoutsPage() {
   const titles = useMemo(() => new Map(workouts.map((w) => [w.id, inLanguage(lang, w.title, w.title_en)])), [workouts, lang]);
   const mainWorkouts = useMemo(() => new Set(workouts.filter((w) => w.program_counts !== false).map((w) => w.id)), [workouts]);
   const exerciseById = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
-  const canEdit = relation === "assigned" && access.role !== "manager";
+  const canEdit = relation !== "none" && access.role !== "manager";
   const canRecord = access.role !== "manager" && relation !== "none";
   // A workout with a place belongs to a program and is shown there; the rest are single workouts.
   const single = workouts.filter((w) => w.program_position == null);
@@ -269,13 +269,12 @@ export default function ClientWorkoutsPage() {
         {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
         {message ? <p role="status" className="mt-4 rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}
 
-        {relation === "substitute" ? <p className="mt-4 rounded-2xl border border-sky-300/20 bg-sky-300/[0.06] p-4 text-sm text-sky-100">{t("session.coveringHint")}</p> : null}
-        {relation === "other" ? <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-zinc-300">{t("session.otherHint")}</p> : null}
         {relation === "none" && !error ? <p className="mt-4 rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-zinc-300">{t("session.notAssigned")}</p> : null}
 
         {logging ? (
           <div className="mt-4">
             <WorkoutLogger
+              noteRequired
               workout={logging}
               lastSets={lastSets}
               onCancel={() => setLogging(null)}

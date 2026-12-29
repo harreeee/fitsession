@@ -83,7 +83,7 @@ export default function TemplateCard({ template, program, exercises, clients, on
         <div className="mt-4 border-t border-white/10 pt-4">
           {clients.length ? (
             <>
-              <ClientPicker label={t("lib.assignTo", { title })} clients={clients} value={clientId} onChange={(id) => { setClientId(id); setRequestId(newRequestId()); }} />
+              <ClientPicker showLeft label={t("lib.assignTo", { title })} clients={clients} value={clientId} onChange={(id) => { setClientId(id); setRequestId(newRequestId()); }} />
               <OptionalBlocks template={template} exercises={exercises} chosen={optional} onChange={(blocks) => { setOptional(blocks); setRequestId(newRequestId()); }} />
               <div role="radiogroup" aria-label={t("workout.mode")} className="mt-3 grid grid-cols-2 gap-2">
                 {(["pt", "self"] as const).map((m) => (

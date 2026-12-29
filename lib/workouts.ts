@@ -80,6 +80,8 @@ export type ClientWorkout = {
   created_at: string;
   updated_at: string;
   template_id?: string | null;
+  /** Started for one session only. */
+  one_off?: boolean;
   /** Missing until migration 20261230100000 has run. A position means it is one of its program's workouts. */
   title_en?: string | null;
   client_program_id?: string | null;
