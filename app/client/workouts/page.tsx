@@ -280,7 +280,7 @@ export default function ClientWorkoutsPage() {
             {clientId && !error ? (picking || (!program && !activeWorkouts.length) ? (
               <section className="mt-4 rounded-3xl border border-white/15 bg-[#0e0e0e] p-4" aria-labelledby="pick-program">
                 <div className="flex items-center justify-between gap-3"><h2 id="pick-program" className="text-xl font-semibold">{t("pick.title")}</h2>{program || activeWorkouts.length ? <button type="button" onClick={() => setPicking(false)} className="min-h-11 px-2 text-sm text-zinc-300">{t("common.close")}</button> : null}</div>
-                <LibraryStart current={program?.source || undefined} onProgram={follow} onWorkout={(workout) => { if (!readOwnDraft(userId) || window.confirm(t("own.confirmReplace"))) openOwn(workout); }} />
+                <LibraryStart current={program?.source || undefined} onContinue={nextWorkout?.mode === "self" ? { label: t("prog.startNext"), open: () => start(nextWorkout) } : undefined} onProgram={follow} onWorkout={(workout) => { if (!readOwnDraft(userId) || window.confirm(t("own.confirmReplace"))) openOwn(workout); }} />
               </section>
             ) : (
               <div className="mt-4 grid gap-1">
