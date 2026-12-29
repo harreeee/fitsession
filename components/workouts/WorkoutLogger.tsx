@@ -3,12 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
+import ExercisePicker from "@/components/workouts/ExercisePicker";
+import NoteChips from "@/components/workouts/NoteChips";
 import { BlockHeader, RowNotes } from "@/components/workouts/WorkoutPlan";
 import { checkinError } from "@/lib/checkin";
 import { plannedReps, type OnlineResult } from "@/lib/onlineTeaching";
 import { SET_GRID, setBadge, setInput } from "@/components/workouts/setInputs";
 import { isTimed, prescription, toBlocks } from "@/lib/workoutPlan";
-import { describeSets, inLanguage, recordedName, sortItems, type ClientWorkout, type SavedSet, type SetLog } from "@/lib/workouts";
+import { describeSets, inLanguage, recordedName, sortItems, type ClientWorkout, type ClientWorkoutItem, type SavedSet, type SetLog } from "@/lib/workouts";
 import {
   clearLocal,
   currentUserId,
@@ -19,6 +21,7 @@ import {
   writeLocal,
   type DraftPayload,
   type DraftRow,
+  type SessionExercise,
 } from "@/lib/workoutDraft";
 
 const AUTOSAVE_MS = 700;
@@ -34,13 +37,30 @@ const hint = (value: number | string | null | undefined) => (value === null || v
 const sameDraft = (a: DraftPayload, b: DraftPayload) => JSON.stringify(sortedPayload(a)) === JSON.stringify(sortedPayload(b));
 const sortedPayload = (payload: DraftPayload) => ({
   notes: payload.notes,
+  changes: Object.entries(payload.changes || {}).sort(([a], [b]) => a.localeCompare(b)).map(([id, change]) => [id, change?.exercise_id ?? null]),
   rows: Object.keys(payload.rows).sort().map((id) => [id, payload.rows[id].map((row) => [row.kg, row.reps])]),
 });
 
+type Changes = Record<string, SessionExercise | null>;
+/** The exercises of this session: the workout's own, with the coach's swaps, removals and additions. */
+function sessionItems(workout: ClientWorkout, changes: Changes): ClientWorkoutItem[] {
+  const own = sortItems(workout.client_workout_items);
+  const ids = new Set(own.map((item) => item.id));
+  const added = Object.entries(changes).filter((entry): entry is [string, SessionExercise] => Boolean(entry[1]) && !ids.has(entry[0]));
+  return [
+    ...own.filter((item) => changes[item.id] !== null).map((item) => (changes[item.id] ? { ...item, ...changes[item.id]!, video_url: null, target_kg: null, notes: null } : item)),
+    ...added.map(([id, exercise], index) => ({ id, position: 1000 + index, ...exercise, video_url: null, sets: 3, reps: "10", rest_seconds: null, target_kg: null, notes: null, plan: null })),
+  ];
+}
+
+/** What the coach wants kept from this session: rows ready for the client's workout or the library. */
+export type KeptItem = Pick<ClientWorkoutItem, "id" | "exercise_id" | "exercise_name" | "exercise_name_en" | "video_url" | "sets" | "reps" | "rest_seconds" | "target_kg" | "notes" | "plan">;
+export type AfterSave = { scan: boolean; keep: boolean; library: boolean; title: string; items: KeptItem[] };
+
 /** Draft rows for the exercises the workout has now; extra typed sets are kept. */
-function mergeRows(workout: ClientWorkout, saved?: Record<string, DraftRow[]>) {
+function mergeRows(workout: ClientWorkout, saved?: Record<string, DraftRow[]>, changes: Changes = {}) {
   return Object.fromEntries(
-    workout.client_workout_items.map((item) => {
+    [...workout.client_workout_items, ...sessionItems(workout, changes).filter((item) => item.position >= 1000)].map((item) => {
       const rows = saved?.[item.id] || [];
       return [item.id, rows.length >= item.sets ? rows : [...rows, ...emptyRows(item.sets - rows.length)]];
     }),
@@ -57,6 +77,8 @@ export default function WorkoutLogger({
   lastSets,
   online,
   noteRequired,
+  scan,
+  oneOff,
   onSaved,
   onCancel,
 }: {
@@ -66,11 +88,21 @@ export default function WorkoutLogger({
   online?: { left: number };
   /** Coaches must write a note; which exercises were done is up to them. */
   noteRequired?: boolean;
-  onSaved: (sets: SavedSet[], sessionId: string | null, used: OnlineResult | null) => void;
+  /** The client's code ends the session: offer saving and opening the camera in one tap. */
+  scan?: boolean;
+  /** Chosen for this session only, so keeping it makes a new workout for the client. */
+  oneOff?: boolean;
+  onSaved: (sets: SavedSet[], sessionId: string | null, used: OnlineResult | null, after: AfterSave) => void | Promise<void>;
   onCancel: () => void;
 }) {
   const { t, lang, time: formatClock } = useI18n();
-  const items = sortItems(workout.client_workout_items);
+  const [changes, setChanges] = useState<Changes>({});
+  const items = sessionItems(workout, changes);
+  const timed = (item: ClientWorkoutItem) => !changes[item.id] && isTimed(item);
+  const [picking, setPicking] = useState("");
+  const [keep, setKeep] = useState(false);
+  const [library, setLibrary] = useState(false);
+  const [title, setTitle] = useState(workout.title);
   const [rows, setRows] = useState<Record<string, DraftRow[]>>(() => mergeRows(workout));
   const [notes, setNotes] = useState("");
   const [ready, setReady] = useState(false);
@@ -160,7 +192,8 @@ export default function WorkoutLogger({
       requestId.current = (useLocal ? local.requestId : draft?.request_id) || crypto.randomUUID();
       version.current = draft?.version ?? 0;
       if (source) {
-        setRows(mergeRows(workout, source.rows));
+        setChanges(source.changes || {});
+        setRows(mergeRows(workout, source.rows, source.changes));
         setNotes(source.notes || "");
         setResumed(true);
         setSaveState(useLocal ? "offline" : "saved");
@@ -186,11 +219,12 @@ export default function WorkoutLogger({
     };
   }, [workout, flush]);
 
-  function store(nextRows: Record<string, DraftRow[]>, nextNotes: string) {
+  function store(nextRows: Record<string, DraftRow[]>, nextNotes: string, nextChanges: Changes = changes) {
     setRows(nextRows);
+    setChanges(nextChanges);
     setNotes(nextNotes);
     if (closed.current) return;
-    const payload = { rows: nextRows, notes: nextNotes };
+    const payload: DraftPayload = { rows: nextRows, notes: nextNotes, ...(Object.keys(nextChanges).length ? { changes: nextChanges } : {}) };
     pending.current = payload;
     if (userId.current) writeLocal(workout.id, userId.current, { requestId: requestId.current, version: version.current, payload });
     window.clearTimeout(timer.current);
@@ -199,6 +233,22 @@ export default function WorkoutLogger({
 
   function update(itemId: string, index: number, field: keyof DraftRow, value: string) {
     store({ ...rows, [itemId]: rows[itemId].map((row, i) => (i === index ? { ...row, [field]: value.replace(",", ".") } : row)) }, notes);
+  }
+
+  // Only this session: the client's program keeps its own exercise.
+  function takeExercise(id: string, exercise: SessionExercise) {
+    const key = id === "new" ? `x-${crypto.randomUUID()}` : id;
+    store({ ...rows, [key]: emptyRows(id === "new" ? 3 : rows[id].length) }, notes, { ...changes, [key]: exercise });
+    setPicking("");
+  }
+  function leaveOut(id: string) {
+    const next = { ...changes };
+    if (workout.client_workout_items.some((item) => item.id === id)) next[id] = null;
+    else delete next[id];
+    store(rows, notes, next);
+  }
+  function putBack() {
+    store(rows, notes, Object.fromEntries(Object.entries(changes).filter(([, change]) => change)));
   }
 
   function addSet(itemId: string) {
@@ -222,7 +272,7 @@ export default function WorkoutLogger({
     store(Object.fromEntries(items.map((item) => [item.id, rows[item.id].map((row, index) => {
       const last = lastSets.get(item.id);
       const kg = last?.[index]?.weight_kg ?? last?.[0]?.weight_kg ?? item.target_kg;
-      return { kg: row.kg.trim() || (kg == null ? "" : String(kg)), reps: row.reps.trim() || plannedReps(item.reps, index, isTimed(item)) };
+      return { kg: row.kg.trim() || (kg == null ? "" : String(kg)), reps: row.reps.trim() || plannedReps(item.reps, index, timed(item)) };
     })])), notes);
   }
 
@@ -251,10 +301,10 @@ export default function WorkoutLogger({
     onCancel();
   }
 
-  async function save(deduct = false) {
+  async function save(deduct = false, thenScan = false) {
     const sets = items.flatMap((item) =>
       rows[item.id]
-        .map((row, index) => ({ item_id: item.id, set_no: index + 1, weight_kg: row.kg.trim() === "" ? null : Number(row.kg), reps: row.reps.trim() === "" ? null : Number(row.reps) }))
+        .map((row, index) => ({ key: item.id, set_no: index + 1, weight_kg: row.kg.trim() === "" ? null : Number(row.kg), reps: row.reps.trim() === "" ? null : Number(row.reps) }))
         .filter((set) => set.weight_kg !== null || set.reps !== null),
     );
     if (noteRequired && !notes.trim()) {
@@ -273,7 +323,7 @@ export default function WorkoutLogger({
     await flush();
     const { data, error } = await supabase.rpc(deduct ? "finish_online_workout" : "log_workout_session", {
       p_client_workout_id: workout.id,
-      p_sets: sets,
+      p_sets: sets.map(({ key, ...set }) => (changes[key] ? { ...set, item_id: null, exercise_id: changes[key]!.exercise_id } : { ...set, item_id: key })),
       p_notes: notes.trim() || null,
       p_request_id: requestId.current,
     });
@@ -293,13 +343,21 @@ export default function WorkoutLogger({
     pending.current = null;
     window.clearTimeout(timer.current);
     if (userId.current) clearLocal(workout.id, userId.current);
-    onSaved(
+    await onSaved(
       sets.map((set) => {
-        const item = items.find((row) => row.id === set.item_id)!;
-        return { exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, weight_kg: set.weight_kg, reps: isTimed(item) ? null : set.reps };
+        const item = items.find((row) => row.id === set.key)!;
+        return { exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, weight_kg: set.weight_kg, reps: timed(item) ? null : set.reps };
       }),
       used?.workout_session_id ?? (typeof data === "string" ? data : null),
       used,
+      { scan: thenScan, keep, library, title: title.trim() || workout.title, items: items.map((item) => {
+        const filled = rows[item.id].filter((row) => row.kg.trim() || row.reps.trim());
+        const same = !changes[item.id];
+        const kg = filled.find((row) => row.kg.trim())?.kg;
+        const reps = filled.find((row) => row.reps.trim())?.reps;
+        return { id: same ? item.id : "", exercise_id: item.exercise_id, exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, video_url: item.video_url, rest_seconds: item.rest_seconds, notes: item.notes, plan: same ? item.plan : null,
+          sets: same ? item.sets : Math.max(1, filled.length || item.sets), reps: same ? item.reps : reps || item.reps, target_kg: kg ? Number(kg) : item.target_kg };
+      }) },
     );
   }
 
@@ -331,11 +389,11 @@ export default function WorkoutLogger({
         </p>
       ) : null}
 
-      {online ? <button type="button" onClick={fillAsPlanned} className="mt-3 min-h-12 w-full rounded-2xl border border-yellow-400/50 text-sm font-bold text-yellow-200">{t("online.fill")}</button> : null}
+      {(online || scan) && workout.client_workout_items.length ? <button type="button" onClick={fillAsPlanned} className="mt-3 min-h-12 w-full rounded-2xl border border-yellow-400/50 text-sm font-bold text-yellow-200">{t("online.fill")}</button> : null}
 
       <ol className="mt-4 space-y-4">
         {toBlocks(items).flatMap(({ block, rows: inBlock }) => inBlock.map((item, n) => {
-          const last = lastSets.get(item.id);
+          const last = changes[item.id] ? undefined : lastSets.get(item.id);
           return (
             <li key={item.id} className="rounded-2xl border border-white/[0.08] bg-black/40 p-3">
               {block && n === 0 ? <div className="mb-3 border-b border-white/[0.08] pb-2"><BlockHeader block={block} coach={workout.mode === "pt"} /></div> : null}
@@ -347,7 +405,7 @@ export default function WorkoutLogger({
                     {item.target_kg !== null ? ` · ${item.target_kg} ${t("workout.kg")}` : ""}
                     {item.notes ? ` · ${item.notes}` : ""}
                   </p>
-                  {workout.mode === "pt" ? <RowNotes plan={item.plan} /> : null}
+                  {workout.mode === "pt" && !changes[item.id] ? <RowNotes plan={item.plan} /> : null}
                   {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last, t("workout.kg")) })}</p> : null}
                 </div>
                 {item.video_url ? (
@@ -356,10 +414,17 @@ export default function WorkoutLogger({
                   </a>
                 ) : null}
               </div>
+              {noteRequired ? (
+                <div className="flex gap-x-5 text-sm font-semibold">
+                  <button type="button" onClick={() => setPicking(picking === item.id ? "" : item.id)} className="min-h-11 text-yellow-300">{t("live.swap")}</button>
+                  <button type="button" onClick={() => leaveOut(item.id)} className="min-h-11 text-zinc-300">{t("live.leaveOut")}</button>
+                </div>
+              ) : null}
+              {picking === item.id ? <ExercisePicker onClose={() => setPicking("")} onPick={(x) => takeExercise(item.id, { exercise_id: x.id, exercise_name: x.name, exercise_name_en: x.name_en })} /> : null}
               <div className={SET_GRID}>
                 <span>{t("plan.setNo")}</span>
                 <span>{t("plan.weight")}</span>
-                <span>{t(isTimed(item) ? "plan.seconds" : "workout.reps")}</span>
+                <span>{t(timed(item) ? "plan.seconds" : "workout.reps")}</span>
                 {rows[item.id].map((row, index) => (
                   <div key={index} className="contents">
                     <span aria-hidden="true" className={setBadge(Boolean(row.kg || row.reps))}>{index + 1}</span>
@@ -373,7 +438,7 @@ export default function WorkoutLogger({
                     />
                     <input
                       inputMode="numeric"
-                      aria-label={`${recordedName(item, lang)} · ${index + 1} · ${t(isTimed(item) ? "plan.seconds" : "workout.reps")}`}
+                      aria-label={`${recordedName(item, lang)} · ${index + 1} · ${t(timed(item) ? "plan.seconds" : "workout.reps")}`}
                       value={row.reps}
                       placeholder={hint(last?.[index]?.reps ?? (/^\d+$/.test(item.reps) ? item.reps : null))}
                       onChange={(event) => update(item.id, index, "reps", event.target.value)}
@@ -394,6 +459,15 @@ export default function WorkoutLogger({
         }))}
       </ol>
 
+      {noteRequired ? (
+        <div className="mt-3">
+          {items.length ? null : <p className="mb-2 text-base text-zinc-200">{t("live.empty")}</p>}
+          <button type="button" onClick={() => setPicking(picking === "new" ? "" : "new")} className="min-h-12 w-full rounded-2xl border border-dashed border-yellow-400/60 text-base font-semibold text-yellow-200">+ {t("live.addExercise")}</button>
+          {picking === "new" ? <ExercisePicker onClose={() => setPicking("")} onPick={(x) => takeExercise("new", { exercise_id: x.id, exercise_name: x.name, exercise_name_en: x.name_en })} /> : null}
+          {Object.values(changes).some((change) => change === null) ? <button type="button" onClick={putBack} className="min-h-11 text-sm text-zinc-300 underline">{t("live.putBack")}</button> : null}
+        </div>
+      ) : null}
+
       <label className="mt-4 block text-sm text-zinc-300">
         {t(noteRequired ? "workout.noteRequired" : "workout.notes")}
         <textarea
@@ -407,7 +481,17 @@ export default function WorkoutLogger({
         />
       </label>
 
-      {noteRequired ? <p className="mt-1 text-sm text-zinc-300">{t("workout.partialOk")}</p> : null}
+      {noteRequired ? <NoteChips value={notes} onChange={(text) => store(rows, text.slice(0, 2000))} /> : null}
+      {noteRequired ? <p className="mt-2 text-sm text-zinc-300">{t("workout.partialOk")}</p> : null}
+      {oneOff !== undefined && items.length > 0 && (oneOff || Object.keys(changes).length) ? (
+        <fieldset className="mt-4 rounded-2xl border border-white/15 p-3">
+          <legend className="px-1 text-sm font-semibold text-zinc-200">{t("live.keepTitle")}</legend>
+          {([[keep, setKeep, oneOff ? "live.keepNew" : "live.keepChanged"], [library, setLibrary, "live.keepLibrary"]] as const).map(([on, set, label]) => (
+            <label key={label} className="flex min-h-12 items-center gap-3 text-base text-white"><input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="h-6 w-6 accent-yellow-400" />{t(label)}</label>
+          ))}
+          {library || (keep && oneOff) ? <label className="mt-1 block text-sm text-zinc-200">{t("live.keepName")}<input value={title} maxLength={120} onChange={(e) => setTitle(e.target.value)} className="mt-1 min-h-12 w-full rounded-xl border border-white/20 bg-black px-3 text-base text-white outline-none focus:border-yellow-400" /></label> : null}
+        </fieldset>
+      ) : null}
       {message ? (
         <p role="alert" className="mt-3 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-200">
           {message}
@@ -420,8 +504,13 @@ export default function WorkoutLogger({
         </button>
       ) : null}
       {online ? <p className="mt-2 text-center text-sm text-zinc-300">{t(online.left > 0 ? "online.leftBefore" : "online.usedUp", { count: online.left })}</p> : null}
-      <button type="button" onClick={() => void save()} disabled={saving || saveState === "conflict"} className={`mt-3 min-h-12 w-full rounded-2xl text-sm font-bold disabled:opacity-50 ${online ? "border border-white/20 text-zinc-200" : "bg-yellow-400 text-black"}`}>
-        {saving ? t("workout.saving") : t(online ? "online.saveOnly" : "workout.finish")}
+      {scan ? (
+        <button type="button" onClick={() => void save(false, true)} disabled={saving || saveState === "conflict"} className={`mt-4 min-h-14 w-full rounded-2xl px-3 text-base font-bold disabled:opacity-50 ${online ? "border border-yellow-400 text-yellow-200" : "bg-yellow-400 text-black"}`}>
+          {saving ? t("workout.saving") : t(online ? "live.saveScanOffline" : "live.saveScan")}
+        </button>
+      ) : null}
+      <button type="button" onClick={() => void save()} disabled={saving || saveState === "conflict"} className={`mt-3 min-h-12 w-full rounded-2xl text-sm font-bold disabled:opacity-50 ${online || scan ? "border border-white/20 text-zinc-200" : "bg-yellow-400 text-black"}`}>
+        {saving ? t("workout.saving") : t(scan ? "live.saveOnly" : online ? "online.saveOnly" : "workout.finish")}
       </button>
     </section>
   );

@@ -18,6 +18,7 @@ import { useI18n } from "@/lib/i18n";
 import ExpiredHint from "@/components/checkin/ExpiredHint";
 import OnlineClients from "@/components/checkin/OnlineClients";
 import AbsencePicker from "@/components/checkin/AbsencePicker";
+import SessionsToScan from "@/components/checkin/SessionsToScan";
 import OpenCheckins from "@/components/checkin/OpenCheckins";
 import NutritionAlerts from "@/components/goals/NutritionAlerts";
 import SessionEvaluations from "@/components/checkin/SessionEvaluations";
@@ -1397,8 +1398,18 @@ export default function TrainerScanPage() {
     }catch{return null;}
   }
 
+  // Opened by "Save and scan": the camera starts by itself, once.
+  const startOnOpen=useRef(false);
+  useEffect(()=>{
+    if(!trainerId||startOnOpen.current||new URLSearchParams(window.location.search).get("start")!=="1")return;
+    startOnOpen.current=true;
+    const url=new URL(window.location.href);url.searchParams.delete("start");window.history.replaceState(null,"",url);
+    void Promise.resolve().then(()=>startScanner("training","success"));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the coach is known
+  },[trainerId]);
+
   function showFinished(saved:Exclude<SavedSession,{state:"none"}>){
-    toScanTop();
+    toScanTop();setCheckinTick((n)=>n+1);
     if(saved.state==="already"){setLastScannedClientName("");setLaterMessage(t("scan.already",{name:saved.client_name,time:time(saved.at)}));return;}
     setLastScannedType("training");setLastScannedStatus("success");setRecordMode("offline");
     setLastScannedClientId(saved.client_id);setLastScannedClientName(saved.client_name);setLastScannedRemaining(saved.remaining);setLastScannedAt(new Date().toISOString());
@@ -1977,6 +1988,7 @@ export default function TrainerScanPage() {
             {result.type === "error" && !showNoteBox && !waiting && !scannerStarted ? <p role="alert" className={`mb-4 rounded-2xl border p-4 text-sm leading-6 ${getResultClass("error")}`}>{result.message}</p> : null}
             {result.type === "success" && result.message && !showNoteBox && !waiting && !scannerStarted ? <p role="status" className={`mb-4 rounded-2xl border p-4 text-base font-semibold leading-7 ${getResultClass("success")}`}>{result.message}</p> : null}
             {laterMessage && !showNoteBox && !waiting && !scannerStarted ? <p role="status" className="mb-4 rounded-2xl border border-yellow-400/40 bg-yellow-400/10 p-4 text-sm text-yellow-100">{laterMessage}</p> : null}
+            {trainerId && !scannerStarted && !showNoteBox && !waiting ? <SessionsToScan refresh={checkinTick} onScan={() => void startScanner("training", "success")} /> : null}
             {trainerId && !scannerStarted && !showNoteBox ? <OpenCheckins userId={trainerId} refresh={checkinTick} hideId={waiting?.id} onOpen={showCheckin} /> : null}
             {waiting && !scannerStarted ? (
               <StaffCode
@@ -2465,6 +2477,7 @@ export default function TrainerScanPage() {
             ) : null}
 
             {!scannerStarted && !showNoteBox && result.type === "success" ? (
+              <>
               <button
                 type="button"
                 onClick={() => {
@@ -2482,6 +2495,8 @@ export default function TrainerScanPage() {
               >
                 Scan Another
               </button>
+              <Link href="/coaching/session" className="mt-3 flex min-h-12 items-center justify-center rounded-2xl border border-white/20 text-base font-bold text-white">{t("session.nextClient")}</Link>
+              </>
             ) : null}
           </div>
         </section>

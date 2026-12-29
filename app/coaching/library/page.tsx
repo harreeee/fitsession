@@ -54,7 +54,7 @@ export default function WorkoutLibraryPage() {
       fetchMyClients(),
       supabase.from("workout_programs").select("*").order("position").order("name"),
     ]);
-    setClients(clientRes.data.filter((client) => client.relation === "assigned"));
+    setClients(clientRes.data);
     // Missing before migration 20261228110000: programs then show only their code.
     setPrograms((programRes.data || []) as Program[]);
     const failure = templateRes.error || exerciseRes.error;

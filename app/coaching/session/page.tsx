@@ -3,11 +3,16 @@
 import ClientAvatar from "@/components/ClientAvatar";
 import ClientEmail from "@/components/ClientEmail";
 import { plainText, useClientEmails, useSessionsLeft } from "@/lib/clientCards";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
 import ExpiredHint from "@/components/checkin/ExpiredHint";
-import WorkoutLogger from "@/components/workouts/WorkoutLogger";
+import SessionsToScan, { SCAN_NOW } from "@/components/checkin/SessionsToScan";
+import EarlierSessions from "@/components/workouts/EarlierSessions";
+import NoteChips from "@/components/workouts/NoteChips";
+import TemplatePicker from "@/components/workouts/TemplatePicker";
+import WorkoutLogger, { type AfterSave } from "@/components/workouts/WorkoutLogger";
 import TrainerNav from "@/components/TrainerNav";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
 import { supabase } from "@/lib/supabaseClient";
@@ -15,13 +20,12 @@ import { useI18n } from "@/lib/i18n";
 import { fetchMyClients, type MyClient } from "@/lib/staffNames";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import { addDays, businessDate, torontoInstant } from "@/lib/businessTime";
-import { assignWorkouts, loadTrainingOverview, newRequestId, programError, programResult } from "@/lib/programApi";
-import { inTrainingOrder, type ClientProgram } from "@/lib/programs";
+import { loadTrainingOverview, programError, programResult } from "@/lib/programApi";
+import { type ClientProgram } from "@/lib/programs";
 import { loadOpenDraftIds } from "@/lib/workoutDraft";
 import { checkinError } from "@/lib/checkin";
 import { onlineLeft, type OnlineClient, type OnlineResult } from "@/lib/onlineTeaching";
 import {
-  byProgram,
   inLanguage,
   isMissingWorkoutSchema,
   lastSetsByItem,
@@ -56,8 +60,13 @@ export default function StartSessionPage() {
   const [programNames, setProgramNames] = useState<{ name: string; title: string; title_en: string | null }[]>([]);
   const [program, setProgram] = useState<ClientProgram | null>(null);
   const [result, setResult] = useState("");
-  const [requestId, setRequestId] = useState(newRequestId);
-  const [templateId, setTemplateId] = useState("");
+  const router = useRouter();
+  const [oneOff, setOneOff] = useState(false);
+  const [tab, setTab] = useState<"assigned" | "library" | "note" | "">("");
+  const [note, setNote] = useState("");
+  const [saved, setSaved] = useState("");
+  const [tick, setTick] = useState(0);
+  const noteId = useRef("");
   const [workout, setWorkout] = useState<ClientWorkout | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -71,7 +80,10 @@ export default function StartSessionPage() {
     setError("");
     setResult("");
     setUsed(null);
-    setTemplateId("");
+    setSaved("");
+    setNote("");
+    setTab("");
+    noteId.current = crypto.randomUUID();
     setBusy(true);
     const [workoutRes, sessionRes, drafts, overview] = await Promise.all([loadClientWorkouts(picked.id), loadWorkoutSessions(picked.id, 20), loadOpenDraftIds(), loadTrainingOverview([picked.id])]);
     setProgram(overview.data[0]?.program || null);
@@ -119,12 +131,19 @@ export default function StartSessionPage() {
   }, [access.ready, access.userId, chooseClient, t]);
 
 
-  // A library workout for this online session only; the client's program stays as it is.
-  async function startOnline() {
-    if (!client || !templateId) return;
+  function open(row: ClientWorkout, once = false) {
+    setWorkout(row);
+    setOneOff(once);
+    setStep("log");
+    window.scrollTo({ top: 0 });
+  }
+
+  // A library workout, or an empty one, for this session only; the client's program stays as it is.
+  async function startOnce(templateId: string | null) {
+    if (!client) return;
     setBusy(true);
     setError("");
-    const { data: id, error: rpcError } = await supabase.rpc("start_online_workout", { p_client_id: client.id, p_template_id: templateId });
+    const { data: id, error: rpcError } = await supabase.rpc("start_session_workout", { p_client_id: client.id, p_template_id: templateId, p_title: t("record.defaultTopic") });
     const { data: rows } = rpcError ? { data: null } : await loadClientWorkouts(client.id);
     setBusy(false);
     const found = ((rows || []) as ClientWorkout[]).find((w) => w.id === id);
@@ -132,36 +151,53 @@ export default function StartSessionPage() {
       const said = rpcError && !rpcError.hint ? programError(rpcError) : null;
       return setError(!rpcError ? t("common.unavailable") : said && "key" in said ? t(said.key) : checkinError(rpcError, t));
     }
-    setWorkouts(((rows || []) as ClientWorkout[]).filter((w) => w.status === "active"));
-    setWorkout(found);
-    setStep("log");
+    open(found, true);
   }
 
-  async function assignAndStart() {
-    if (!client || !templateId) return;
+  function backToClients(message: string) {
+    setSaved(message);
+    setStep("client");
+    setClient(null);
+    setWorkout(null);
+    setSearch("");
+    setTick((n) => n + 1);
+    window.scrollTo({ top: 0 });
+  }
+
+  async function saveNote(scan: boolean) {
+    if (!client) return;
+    if (!note.trim()) return setError(t("workout.needNote"));
     setBusy(true);
-    const { ids, error: rpcError } = await assignWorkouts({ requestId, clientId: client.id, items: [{ template_id: templateId, mode: "pt" }], confirmDuplicate: (titles) => window.confirm(t("prog.duplicate", { titles })) });
-    if (rpcError || !ids) {
-      setBusy(false);
-      const said = rpcError ? programError(rpcError) : null;
-      setError(said ? ("key" in said ? t(said.key) : said.text) : "");
-      return;
-    }
-    setRequestId(newRequestId());
-    const { data: rows } = await loadClientWorkouts(client.id);
+    setError("");
+    const { error: noteError } = await supabase.rpc("save_session_note", { p_id: noteId.current, p_client_id: client.id, p_topic: t("record.defaultTopic"), p_note: note.trim() });
     setBusy(false);
-    const active = ((rows || []) as ClientWorkout[]).filter((w) => w.status === "active");
-    setWorkouts(active);
-    const created = active.find((w) => w.id === ids[0]);
-    if (created) {
-      setWorkout(created);
-      setStep("log");
-    }
+    if (noteError) return setError(checkinError(noteError, t));
+    if (scan) return router.push(SCAN_NOW);
+    backToClients(t("live.savedLater", { name: client.full_name }));
   }
 
+  /** The session is saved already; this only keeps its workout. Says which part failed, if any. */
+  async function keepWorkout(row: ClientWorkout, after: AfterSave) {
+    const problems: string[] = [];
+    const items = after.items.map((item) => ({ ...item, id: oneOff ? null : item.id || null }));
+    if (after.keep && client) {
+      const { error: keepError } = oneOff
+        ? await supabase.rpc("keep_client_workout", { p_id: crypto.randomUUID(), p_client_id: client.id, p_title: after.title, p_items: items })
+        : await supabase.rpc("save_client_workout_items", { p_workout_id: row.id, p_expected_updated_at: row.updated_at, p_items: items });
+      if (keepError) problems.push(t("live.keepFailed"));
+    }
+    if (after.library) {
+      const known = after.items.filter((item) => item.exercise_id);
+      const { error: libraryError } = await supabase.rpc("save_workout_template", { p_template_id: null, p_expected_updated_at: null, p_template: { title: after.title }, p_items: known.map((item) => ({ exercise_id: item.exercise_id, sets: item.sets, reps: item.reps, rest_seconds: item.rest_seconds, notes: item.notes, plan: item.plan || null })) });
+      if (libraryError) problems.push(t("live.libraryFailed"));
+    }
+    return problems.join(" ");
+  }
+
+  const assigned = workouts.some((w) => !w.one_off);
   const nextWorkout = program?.status === "active" ? workouts.find((w) => w.id === program.next_id) : undefined;
   // The rest of the program in its order, then single workouts.
-  const otherWorkouts = workouts.filter((w) => w.id !== nextWorkout?.id).sort((a, b) => (a.program_position ?? 99) - (b.program_position ?? 99));
+  const otherWorkouts = workouts.filter((w) => w.id !== nextWorkout?.id && !w.one_off).sort((a, b) => (a.program_position ?? 99) - (b.program_position ?? 99));
 
   const lastSets = useMemo(() => lastSetsByItem(sessions), [sessions]);
   const query = plainText(search.trim());
@@ -177,6 +213,9 @@ export default function StartSessionPage() {
   const left = useSessionsLeft(clients.map((c) => c.id));
   const matches = query ? clients.filter((c) => plainText(`${c.full_name} ${emailOf(c.id)}`).includes(query)).slice(0, 30) : [];
 
+  const tabs = ([["assigned", "live.tabAssigned", assigned], ["library", "live.tabToday", true], ["note", "live.tabNote", picked?.mode !== "online"]] as const).filter(([, , on]) => on);
+  const shownTab = tab || (assigned ? "assigned" : "library");
+  const atStudio = picked?.mode !== "online";
   const steps: { id: Step; label: string }[] = [
     { id: "client", label: t("session.step1") },
     { id: "workout", label: t("session.step2") },
@@ -204,7 +243,7 @@ export default function StartSessionPage() {
           <span className="shrink-0 text-right text-sm font-semibold">
             {startsAt ? <span className="block text-yellow-300">{formatClock(startsAt)}</span> : null}
             {remote ? <span className="block text-sky-300">{remote.mode === "mix" ? "Mix" : "Online"}</span> : null}
-            {row.relation === "substitute" ? <span className="block text-sky-300">{t("session.covering")}</span> : row.relation === "other" ? <span className="block text-zinc-300">{t("session.other")}</span> : null}
+            {row.relation !== "assigned" ? <span className="block text-zinc-300">{t("session.other")}</span> : null}
           </span>
         </button>
       </li>
@@ -255,6 +294,8 @@ export default function StartSessionPage() {
 
         {step === "client" ? (
           <section className="mt-4 space-y-4">
+            {saved ? <p role="status" className="rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-4 text-base leading-7 text-emerald-100">{saved}</p> : null}
+            <SessionsToScan refresh={tick} />
             <input aria-label={t("session.searchClient")} placeholder={t("session.searchClient")} value={search} onChange={(e) => setSearch(e.target.value)} className={input} />
             {query ? (
               matches.length ? <ul className="space-y-2">{matches.map(clientButton)}</ul> : <p className="text-sm text-zinc-400">{t("session.noMatch")}</p>
@@ -287,20 +328,25 @@ export default function StartSessionPage() {
 
         {step === "workout" && client ? (
           <section className="mt-4 space-y-3">
+            <EarlierSessions key={client.id} clientId={client.id} />
+            <div role="tablist" aria-label={t("session.step2")} className="grid auto-cols-fr grid-flow-col gap-1 rounded-2xl border border-white/15 bg-[#111] p-1">
+              {tabs.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={shownTab === id} onClick={() => setTab(id)} className={`min-h-12 rounded-xl px-1 text-sm font-semibold leading-5 ${shownTab === id ? "bg-yellow-400 text-black" : "text-zinc-200"}`}>{t(label)}</button>)}
+            </div>
+            {shownTab === "assigned" ? <>
             {program && nextWorkout ? (
               <div className="rounded-3xl border border-yellow-400/60 bg-yellow-400/[0.06] p-4">
                 <p className="text-sm text-zinc-200">{inLanguage(lang, program.title, program.title_en)} · {t("prog.cycle", { count: program.cycle })} · {t("prog.progress", { done: program.done, total: program.total })}</p>
                 <p className="mt-1 text-xl font-semibold leading-7">{inLanguage(lang, nextWorkout.title, nextWorkout.title_en)}</p>
                 <p className="mt-1 text-sm leading-6 text-zinc-300">{sortItems(nextWorkout.client_workout_items).map((i) => recordedName(i, lang)).join(" · ")}</p>
-                <button type="button" onClick={() => { setWorkout(nextWorkout); setStep("log"); }} className="mt-3 min-h-14 w-full rounded-2xl bg-yellow-400 px-4 text-base font-bold text-black">{t(openDrafts.has(nextWorkout.id) ? "prog.continueDraft" : "prog.startNext")}</button>
+                <button type="button" onClick={() => open(nextWorkout)} className="mt-3 min-h-14 w-full rounded-2xl bg-yellow-400 px-4 text-base font-bold text-black">{t(openDrafts.has(nextWorkout.id) ? "prog.continueDraft" : "prog.startNext")}</button>
               </div>
             ) : program?.status === "paused" ? <p className="rounded-2xl border border-white/15 p-3 text-sm text-zinc-300">{t("prog.pausedHint")}</p> : null}
-            {nextWorkout && otherWorkouts.length ? <h2 className="pt-2 font-semibold">{t("prog.other")}</h2> : null}
+            {otherWorkouts.length ? <h2 className="pt-2 text-base font-semibold">{t(nextWorkout ? "prog.other" : "live.assigned")}</h2> : null}
             {otherWorkouts.length ? (
               <ul className="space-y-2">
                 {otherWorkouts.map((w) => (
                   <li key={w.id}>
-                    <button type="button" onClick={() => { setWorkout(w); setStep("log"); }} className="w-full rounded-2xl border border-white/10 bg-[#111] p-4 text-left hover:border-yellow-400/50">
+                    <button type="button" onClick={() => open(w)} className="w-full rounded-2xl border border-white/10 bg-[#111] p-4 text-left hover:border-yellow-400/50">
                       <div className="flex items-start justify-between gap-2">
                         <span className="font-semibold">{inLanguage(lang, w.title, w.title_en)}</span>
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${w.mode === "pt" ? "bg-yellow-400/10 text-yellow-300" : "bg-emerald-400/10 text-emerald-300"}`}>
@@ -314,32 +360,45 @@ export default function StartSessionPage() {
                 ))}
               </ul>
             ) : null}
-            {picked || client.relation === "assigned" ? (
-              <div className="rounded-2xl border border-white/10 bg-[#111] p-4">
-              <p className="text-sm text-zinc-300">{t(picked ? "online.pickTemplate" : workouts.length ? "session.otherTemplate" : "session.noWorkout")}</p>
-              <select aria-label={t("workout.assignFrom")} value={templateId} onChange={(e) => setTemplateId(e.target.value)} className={`${input} mt-3`}>
-                <option value="">{t("workout.assignFrom")}…</option>
-                {byProgram(templates).map(([code, group]) => {
-                  const options = inTrainingOrder(group).map((tpl) => <option key={tpl.id} value={tpl.id}>{inLanguage(lang, tpl.title, tpl.title_en)}</option>);
-                  const info = programNames.find((p) => p.name === code);
-                  return code ? <optgroup key={code} label={inLanguage(lang, info?.title, info?.title_en) || code}>{options}</optgroup> : options;
-                })}
-              </select>
-              <button type="button" onClick={() => void (picked ? startOnline() : assignAndStart())} disabled={!templateId || busy} className="mt-3 min-h-12 w-full rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-40">
-                {t(picked ? "online.start" : "session.assignAndStart")}
-              </button>
-            </div>
-            ) : (
-              <p className="rounded-2xl border border-sky-300/20 bg-sky-300/[0.06] p-4 text-sm text-sky-100">{t(!workouts.length ? "session.coveringNoWorkout" : client.relation === "other" ? "session.otherHint" : "session.coveringHint")}</p>
-            )}
-            <Link href={`/coaching/clients/${client.id}`} className="block text-center text-sm text-zinc-400 underline">{t(client.relation === "assigned" ? "session.editWorkouts" : "workout.openWorkouts")}</Link>
+            </> : null}
+            {shownTab === "library" ? (
+              <div className="rounded-2xl border border-white/15 bg-[#111] p-4">
+                <button type="button" disabled={busy} onClick={() => void startOnce(null)} className="mb-3 min-h-12 w-full rounded-2xl border border-dashed border-yellow-400/60 text-base font-semibold text-yellow-200 disabled:opacity-50">+ {t("live.makeOwn")}</button>
+                <TemplatePicker templates={templates} programs={programNames} disabled={busy} onPick={(id) => void startOnce(id)} />
+              </div>
+            ) : null}
+
+            {shownTab === "note" ? (
+              <div className="rounded-2xl border border-white/15 bg-[#111] p-4">
+                <label className="block text-base font-semibold text-white">{t("live.noteOnly")}
+                  <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, 2000))} rows={2} placeholder={t("workout.noteHint")} className="mt-2 w-full rounded-xl border border-white/20 bg-black px-3 py-2 text-base font-normal text-white outline-none placeholder:text-zinc-500 focus:border-yellow-400" />
+                </label>
+                <NoteChips value={note} onChange={setNote} />
+                <button type="button" disabled={busy || !note.trim()} onClick={() => void saveNote(true)} className="mt-4 min-h-14 w-full rounded-2xl bg-yellow-400 px-3 text-base font-bold text-black disabled:opacity-40">{t("live.saveScan")}</button>
+                <button type="button" disabled={busy || !note.trim()} onClick={() => void saveNote(false)} className="mt-2 min-h-12 w-full rounded-2xl border border-white/20 text-sm font-bold text-zinc-200 disabled:opacity-40">{t("live.saveOnly")}</button>
+              </div>
+            ) : null}
+            <Link href={`/coaching/clients/${client.id}`} className="flex min-h-11 items-center justify-center text-sm text-zinc-300 underline">{t("session.editWorkouts")}</Link>
           </section>
         ) : null}
 
         {step === "log" && workout ? (
           <div className="mt-4">
             <ExpiredHint clientId={client?.id || ""} />
-            <WorkoutLogger noteRequired workout={workout} lastSets={lastSets} online={picked ? { left: onlineLeft(picked) } : undefined} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={(sets, sessionId, spent) => { setUsed(spent); if (spent) void supabase.rpc("online_session_clients").then(({ data }) => { if (data) setOnline(data as OnlineClient[]); }); setStep("done"); if (client) void programResult({ clientId: client.id, workout, t, lang }).then(setResult); if (client) void celebrateWorkout({ clientId: client.id, clientName: client.full_name, sets, sessionId, staff: true, t, lang }); }} />
+            <WorkoutLogger key={workout.id} noteRequired scan={atStudio} oneOff={oneOff} workout={workout} lastSets={lastSets} online={picked ? { left: onlineLeft(picked) } : undefined} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={async (sets, sessionId, spent, after) => {
+              const failed = await keepWorkout(workout, after);
+              if (after.scan && !failed) return router.push(SCAN_NOW);
+              if (!spent && atStudio) {
+                backToClients([t("live.savedLater", { name: client?.full_name || "" }), failed].filter(Boolean).join(" "));
+              } else {
+                setUsed(spent);
+                setError(failed);
+                if (spent) void supabase.rpc("online_session_clients").then(({ data }) => { if (data) setOnline(data as OnlineClient[]); });
+                setStep("done");
+                if (client) void programResult({ clientId: client.id, workout, t, lang }).then(setResult);
+              }
+              if (client) void celebrateWorkout({ clientId: client.id, clientName: client.full_name, sets, sessionId, staff: true, t, lang });
+            }} />
           </div>
         ) : null}
 
@@ -348,14 +407,7 @@ export default function StartSessionPage() {
             <p className="text-xl font-semibold text-emerald-200">{t("session.doneTitle", { name: client.full_name })}</p>
             {result ? <p role="status" className="mt-2 text-base font-semibold text-white">{result}</p> : null}
             {used ? <p className="mt-2 text-base font-semibold text-white">{t("online.deducted")}{(used.online_left ?? used.remaining) !== null ? ` ${t(used.online_left == null ? "online.nowLeft" : "online.nowLeftOnline", { count: used.online_left ?? used.remaining ?? 0 })}` : ""}</p> : (
-              <>
-                <p className="mt-2 text-sm text-zinc-300">{t(picked ? "online.savedOnly" : "session.doneBody")}</p>
-                {picked?.mode === "online" ? null : (
-                  <Link href="/trainer/scan?tab=scan" className="mt-5 flex min-h-14 items-center justify-center rounded-2xl bg-yellow-400 text-base font-black text-black">
-                    {t("session.scanNow")}
-                  </Link>
-                )}
-              </>
+              <p className="mt-2 text-sm text-zinc-300">{t("online.savedOnly")}</p>
             )}
             <button
               type="button"
