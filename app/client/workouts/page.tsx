@@ -11,8 +11,8 @@ import LibraryStart, { type Mine } from "@/components/fitness/LibraryStart";
 import ProgramDayList from "@/components/programs/ProgramDayList";
 import ProgramHistory from "@/components/programs/ProgramHistory";
 import ProgramSummary from "@/components/programs/ProgramSummary";
-import { BlockHeader, RowGuide } from "@/components/workouts/WorkoutPlan";
-import { prescription, rowNames, setCount, toBlocks } from "@/lib/workoutPlan";
+import { BlockHeader, RowGuide, GroupLine, Tag } from "@/components/workouts/WorkoutPlan";
+import { groupOf, places, prescription, rowNames, setCount, toBlocks } from "@/lib/workoutPlan";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -186,14 +186,19 @@ export default function ClientWorkoutsPage() {
   const nextWorkout = program?.status === "active" ? workouts.find((w) => w.id === program.next_id) : undefined;
   const start = (workout: ClientWorkout) => { setMessage(""); setLogging(workout); window.scrollTo({ top: 0 }); };
   const editable = (workout: ClientWorkout) => ownProgram && program?.status === "active" && program.days.some((d) => d.id === workout.id);
-  const exerciseList = (workout: ClientWorkout) => (
+  const exerciseList = (workout: ClientWorkout) => {
+    const sorted = sortItems(workout.client_workout_items);
+    const spots = places(sorted.map(groupOf));
+    const place = new Map(sorted.map((item, index) => [item.id, spots[index]]));
+    return (
     <ol className="mt-3 space-y-2">
       {toBlocks(sortItems(workout.client_workout_items)).flatMap(({ block, rows }) => rows.map((item, index) => {
         const last = lastFor(lastSets, item);
+        const spot = place.get(item.id);
         const body = (
           <>
             <div className="flex items-start justify-between gap-2">
-              <p className="font-medium text-white">{rowNames(item, lang).title}{rowNames(item, lang).library ? <span className="block text-sm font-normal text-zinc-400">{rowNames(item, lang).library}</span> : null}</p>
+              <p className="font-medium text-white"><Tag place={spot} />{rowNames(item, lang).title}{rowNames(item, lang).library ? <span className="block text-sm font-normal text-zinc-400">{rowNames(item, lang).library}</span> : null}</p>
               {item.video_url || item.plan?.source_video ? (
                 <a href={item.video_url || item.plan?.source_video} target="_blank" rel="noreferrer" className="shrink-0 text-xs font-semibold text-yellow-300 underline">{t("workout.watch")}</a>
               ) : null}
@@ -210,12 +215,14 @@ export default function ClientWorkoutsPage() {
         return (
           <li key={item.id} className="rounded-2xl bg-black/40 p-3">
             {block && index === 0 ? <div className="mb-2"><BlockHeader block={block} /></div> : null}
+            <GroupLine place={spot} />
             {editable(workout) ? <EditExercise dayId={workout.id} item={item} library={CLIENT_STORE.library} onSaved={() => load(clientId!)}>{body}</EditExercise> : body}
           </li>
         );
       }))}
     </ol>
-  );
+    );
+  };
 
   return (
     <div>

@@ -1,13 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { businessDate } from "@/lib/businessTime";
+import { reviewMonth } from "@/lib/trainingStats";
 import { useI18n } from "@/lib/i18n";
 import { averageLogged, changeTone, formatWeight, fromKg, readUnit } from "@/lib/progress";
 import type { TodayData } from "@/lib/today";
 
 /** The last days in four numbers. A dash is "nothing recorded"; a zero is a real zero. */
 export default function WeekSummary({ data }: { data: TodayData | null }) {
-  const { t } = useI18n();
+  const { t, date } = useI18n();
+  const [looking] = useState(() => reviewMonth(businessDate()));
   if (!data) return <div className="h-44 animate-pulse rounded-3xl bg-white/[0.05]" aria-hidden="true" />;
   const unit = readUnit();
   const weights = data.weights || [];
@@ -29,6 +33,7 @@ export default function WeekSummary({ data }: { data: TodayData | null }) {
         <h2 id="today-week" className="text-base font-semibold text-white">{t("today.week")}</h2>
         <Link href="/client/progress" prefetch className="flex min-h-11 items-center text-sm font-semibold text-yellow-300">{t("home.progressOpen")} →</Link>
       </div>
+      {looking && data.workoutsWeek !== null ? <Link href={`/client/progress?month=${looking}`} prefetch className="mb-2 flex min-h-12 items-center justify-between gap-3 rounded-2xl border border-yellow-400/50 px-3 text-base font-semibold text-yellow-200">{t("review.open", { month: date(`${looking}-15T12:00:00Z`, { month: "long" }) })}<span aria-hidden="true">→</span></Link> : null}
       <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-3">
         {cells.map((cell) => (
           <Link key={cell.label} href={cell.href} prefetch className="min-w-0 border-t border-white/10 pt-2">

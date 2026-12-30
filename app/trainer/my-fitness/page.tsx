@@ -10,6 +10,9 @@ import MyMeasures from "@/components/fitness/MyMeasures";
 import LibraryStart from "@/components/fitness/LibraryStart";
 import ProgramDayList from "@/components/programs/ProgramDayList";
 import ProgramSummary from "@/components/programs/ProgramSummary";
+import TrainingOverview from "@/components/progress/TrainingOverview";
+import { businessDate } from "@/lib/businessTime";
+import { monthOf, reviewMonth, type Weighed } from "@/lib/trainingStats";
 import StrengthPanel from "@/components/progress/StrengthPanel";
 import TrainerNav from "@/components/TrainerNav";
 import { PageSkeleton } from "@/components/ui/PageTitle";
@@ -18,15 +21,15 @@ import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
-import { fromRoutine, isMissingMyFitness, loadMyFitness, MY_STORE, routineItems, type MyProgram, type PastProgram, type Routine } from "@/lib/myFitness";
+import { fromRoutine, isMissingMyFitness, loadMyFitness, MY_STORE, planOf, routineItems, withPlan, type MyProgram, type PastProgram, type Routine } from "@/lib/myFitness";
 import { getHomePathForRole } from "@/lib/roleHomePath";
 import { supabase } from "@/lib/supabaseClient";
-import { prescription, rowNames, setCount } from "@/lib/workoutPlan";
+import { GroupLine, Tag } from "@/components/workouts/WorkoutPlan";
+import { groupOf, places, prescription, rowNames, setCount } from "@/lib/workoutPlan";
 import { inLanguage, lastSetsByName, setsByExercise, type WorkoutSession } from "@/lib/workouts";
 
 type Tab = "training" | "progress";
 const card = "rounded-3xl border border-white/10 bg-fxa-surface p-4";
-const DAY = 86400000;
 
 // A trainer's own training. Private to them: no client is chosen, and nothing here reaches packages, sessions or reports.
 export default function MyFitnessPage() {
@@ -47,7 +50,8 @@ export default function MyFitnessPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [now, setNow] = useState(0);
+  const [weights, setWeights] = useState<Weighed[]>([]);
+  const [looking] = useState(() => reviewMonth(businessDate()));
 
   const load = useCallback(async (id: string) => {
     const data = await loadMyFitness();
@@ -61,8 +65,8 @@ export default function MyFitnessPage() {
       setRoutines(data.routines);
       setSessions(data.sessions);
       setPast(data.past);
+      setWeights(data.weights);
     }
-    setNow(Date.now());
     setLoading(false);
     return data.program;
   }, [t]);
@@ -88,7 +92,7 @@ export default function MyFitnessPage() {
     });
     const { data: watch } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_OUT") return;
-      setOwn(null); setProgram(null); setRoutines([]); setSessions([]); setPast([]); setUserId("");
+      setOwn(null); setProgram(null); setRoutines([]); setSessions([]); setPast([]); setWeights([]); setUserId("");
       router.replace("/login");
     });
     return () => { alive = false; watch.subscription.unsubscribe(); };
@@ -97,7 +101,6 @@ export default function MyFitnessPage() {
   const lastByName = useMemo(() => lastSetsByName(sessions), [sessions]);
   const recent = useMemo(() => [...lastByName.values()].map(([log]) => ({ name: log.exercise_name, name_en: log.exercise_name_en })), [lastByName]);
   const next = program?.days.find((d) => d.id === program.next_id) || null;
-  const inDays = (days: number) => sessions.filter((s) => now - Date.parse(s.performed_at) < days * DAY).length;
 
   function open(workout: OwnWorkout) {
     setMessage("");
@@ -139,11 +142,11 @@ export default function MyFitnessPage() {
     if (title) void run(supabase.rpc("save_my_routine", { p_request_id: crypto.randomUUID(), p_template_id: null, p_title: title.slice(0, 120), p_items: routineItems(session) }), t("my.kept"));
   }
 
-  const itemList = (dayId: string, items: Routine["items"]) => (
+  const itemList = (dayId: string, items: Routine["items"]) => { const place = places(items.map(groupOf)); return (
     <ul className="mt-1 divide-y divide-white/[0.07] text-sm text-zinc-200">
-      {items.map((item) => { const last = lastByName.get(item.exercise_name); return <li key={item.id} className="py-2"><EditExercise dayId={dayId} item={item} library={MY_STORE.library} onSaved={() => load(userId)}><p className="text-base"><span className="font-semibold text-white">{rowNames(item, lang).title}</span>{item.plan?.block.choose ? <span className="text-zinc-400"> · {item.plan.block.block_name}</span> : null}{item.reps ? ` · ${prescription(item, t)}` : ""}{item.video_url || item.plan?.source_video ? <> · <a href={item.video_url || item.plan?.source_video} target="_blank" rel="noreferrer" className="text-yellow-300 underline">{t("workout.watch")}</a></> : null}</p><LastAndNext last={last} next={nextWeights(last, setCount(item), itemGoal(item), unit)} /></EditExercise></li>; })}
+      {items.map((item, index) => { const last = lastByName.get(item.exercise_name); return <li key={item.id} className="py-2"><GroupLine place={place[index]} /><EditExercise dayId={dayId} item={item} library={MY_STORE.library} onSaved={() => load(userId)}><p className="text-base"><Tag place={place[index]} /><span className="font-semibold text-white">{rowNames(item, lang).title}</span>{item.plan?.block.choose ? <span className="text-zinc-400"> · {item.plan.block.block_name}</span> : null}{item.reps ? ` · ${prescription(item, t)}` : ""}{item.video_url || item.plan?.source_video ? <> · <a href={item.video_url || item.plan?.source_video} target="_blank" rel="noreferrer" className="text-yellow-300 underline">{t("workout.watch")}</a></> : null}</p><LastAndNext last={last} next={nextWeights(last, setCount(item), itemGoal(item), unit)} /></EditExercise></li>; })}
     </ul>
-  );
+  ); };
   // The one next step: the unfinished workout, or the program's next one.
   const goOn = hasDraft ? { label: t("own.continue"), open: () => { const draft = readOwnDraft(userId); if (draft) open(draft); } }
     : next ? { label: t("my.startNext", { name: inLanguage(lang, next.title, next.title_en) }), open: () => begin(fromRoutine(next, t, lang)) } : undefined;
@@ -188,6 +191,7 @@ export default function MyFitnessPage() {
 
             {tab === "training" ? (
               <div className="mt-4 space-y-4">
+                {looking && sessions.some((s) => monthOf(businessDate(s.performed_at)) === looking) ? <button type="button" onClick={() => { setTab("progress"); window.setTimeout(() => document.getElementById("month-review")?.scrollIntoView(), 50); }} className="flex min-h-14 w-full items-center justify-between gap-3 rounded-2xl border border-yellow-400/50 px-4 text-left text-base font-semibold text-yellow-200">{t("review.open", { month: date(`${looking}-15T12:00:00Z`, { month: "long" }) })}<span aria-hidden="true">→</span></button> : null}
                 {goOn && !program ? <button type="button" onClick={goOn.open} className={primary}>{goOn.label}</button> : null}
                 {program ? (
                   <div>
@@ -238,8 +242,8 @@ export default function MyFitnessPage() {
                 <section>
                   <h2 className="mb-2 text-lg font-semibold">{t("workout.history")}</h2>
                   <WorkoutHistory personal sessions={sessions.slice(0, 30)} titles={new Map()} own={{
-                    onEdit: (session) => open(fromSession(session, setsByExercise(session), false)),
-                    onRepeat: (session) => begin(fromSession(session, setsByExercise(session), true)),
+                    onEdit: (session) => open(withPlan(fromSession(session, setsByExercise(session), false), planOf(session, program, routines), t, lang)),
+                    onRepeat: (session) => { const plan = planOf(session, program, routines); begin(plan ? fromRoutine(plan, t, lang) : fromSession(session, setsByExercise(session), true)); },
                     onKeep: keep,
                     onDelete: (session) => { if (window.confirm(t("own.confirmDelete", { name: session.title || "" }))) void run(supabase.rpc("delete_my_workout", { p_workout_id: session.id }), t("own.deleted")); },
                   }} />
@@ -247,9 +251,7 @@ export default function MyFitnessPage() {
               </div>
             ) : (
               <div className="mt-4 space-y-4">
-                <section aria-label={t("my.frequency")} className={`${card} grid grid-cols-3 gap-3`}>
-                  {([["my.week", inDays(7)], ["my.month", inDays(28)], ["my.programDone", program ? `${program.done}/${program.total}` : "–"]] as const).map(([label, value]) => <div key={label}><p className="text-2xl font-semibold tabular-nums">{value}</p><p className="text-sm leading-5 text-zinc-300">{t(label)}</p></div>)}
-                </section>
+                <TrainingOverview sessions={sessions} weights={weights} />
                 <StrengthPanel sessions={sessions} />
                 <MyMeasures userId={userId} />
                 {past.length ? (

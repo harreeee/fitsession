@@ -3,19 +3,20 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
-import { showLift, unitName, useLiftUnit } from "@/lib/liftUnit";
-import WeightInput, { UnitSwitch } from "@/components/workouts/WeightInput";
+import { showLift, useLiftUnit } from "@/lib/liftUnit";
+import { UnitSwitch } from "@/components/workouts/WeightInput";
 import SortList from "@/components/SortList";
 import ExercisePicker from "@/components/workouts/ExercisePicker";
 import IconButton from "@/components/workouts/IconButton";
 import LastAndNext from "@/components/workouts/LastAndNext";
 import NoteChips from "@/components/workouts/NoteChips";
-import { BlockHeader, ChooseRows, RowGuide, RowNotes } from "@/components/workouts/WorkoutPlan";
+import { BlockHeader, ChooseRows, GroupLine, RowGuide, Tag, RowNotes } from "@/components/workouts/WorkoutPlan";
 import { checkinError } from "@/lib/checkin";
 import { goalOf, itemGoal, lastFor, nextWeights } from "@/lib/nextWeight";
 import { plannedReps, type OnlineResult } from "@/lib/onlineTeaching";
-import { SET_GRID, setBadge, setInput } from "@/components/workouts/setInputs";
-import { choices, forOtherExercise, isTimed, prescription, repsBySet, rowNames, setCount, toBlocks } from "@/lib/workoutPlan";
+import SetTable from "@/components/workouts/SetTable";
+import { dropPlan, mainRows, newRows, setKind, typed } from "@/lib/setRows";
+import { choices, forOtherExercise, groupOf, isTimed, places, prescription, repsBySet, rowNames, setCount, toBlocks } from "@/lib/workoutPlan";
 import { inLanguage, sortItems, type ClientWorkout, type ClientWorkoutItem, type SavedSet, type SetLog } from "@/lib/workouts";
 import {
   clearLocal,
@@ -35,9 +36,6 @@ const RETRY_MS = 5000;
 
 type SaveState = "idle" | "saving" | "saved" | "offline" | "conflict";
 
-const emptyRows = (sets: number): DraftRow[] => Array.from({ length: sets }, () => ({ kg: "", reps: "" }));
-
-const hint = (value: number | string | null | undefined) => (value === null || value === undefined ? "" : String(value));
 
 /** Postgres does not keep key order in jsonb, so compare drafts in one fixed order. */
 const sameDraft = (a: DraftPayload, b: DraftPayload) => JSON.stringify(sortedPayload(a)) === JSON.stringify(sortedPayload(b));
@@ -46,7 +44,7 @@ const sortedPayload = (payload: DraftPayload) => ({
   order: payload.order || [],
   picks: [...(payload.picks || [])].sort(),
   changes: Object.entries(payload.changes || {}).sort(([a], [b]) => a.localeCompare(b)).map(([id, change]) => [id, change?.exercise_id ?? null]),
-  rows: Object.keys(payload.rows).sort().map((id) => [id, payload.rows[id].map((row) => [row.kg, row.reps])]),
+  rows: Object.keys(payload.rows).sort().map((id) => [id, payload.rows[id].map((row) => [row.kg, row.reps, Boolean(row.drop)])]),
 });
 
 type Changes = Record<string, SessionExercise | null>;
@@ -76,8 +74,10 @@ export type AfterSave = { scan: boolean; keep: boolean; library: boolean; title:
 function mergeRows(workout: ClientWorkout, saved?: Record<string, DraftRow[]>, changes: Changes = {}) {
   return Object.fromEntries(
     [...workout.client_workout_items, ...sessionItems(workout, changes).filter((item) => item.position >= 1000)].map((item) => {
-      const rows = saved?.[item.id] || [];
-      return [item.id, rows.length >= setCount(item) ? rows : [...rows, ...emptyRows(setCount(item) - rows.length)]];
+      const rows = saved?.[item.id];
+      if (!rows) return [item.id, newRows(setCount(item), dropPlan(item.plan)?.count)];
+      const missing = setCount(item) - mainRows(rows).length;
+      return [item.id, missing > 0 ? [...mainRows(rows), ...newRows(missing), ...rows.filter((row) => row.drop)] : rows];
     }),
   );
 }
@@ -258,14 +258,10 @@ export default function WorkoutLogger({
     timer.current = window.setTimeout(() => void flush(), AUTOSAVE_MS);
   }
 
-  function update(itemId: string, index: number, field: keyof DraftRow, value: string) {
-    store({ ...rows, [itemId]: rows[itemId].map((row, i) => (i === index ? { ...row, [field]: value.replace(",", ".") } : row)) }, notes);
-  }
-
   // Only this session: the client's program keeps its own exercise.
   function takeExercise(id: string, exercise: SessionExercise) {
     const key = id === "new" ? `x-${crypto.randomUUID()}` : id;
-    store({ ...rows, [key]: emptyRows(id === "new" ? 3 : rows[id].length) }, notes, { ...changes, [key]: exercise });
+    store({ ...rows, [key]: id === "new" ? newRows(3) : newRows(mainRows(rows[id]).length, rows[id].filter((row) => row.drop).length) }, notes, { ...changes, [key]: exercise });
     setPicking("");
   }
   function leaveOut(id: string) {
@@ -278,29 +274,14 @@ export default function WorkoutLogger({
     store(rows, notes, Object.fromEntries(Object.entries(changes).filter(([, change]) => change)));
   }
 
-  function addSet(itemId: string) {
-    if (rows[itemId].length < 20) store({ ...rows, [itemId]: [...rows[itemId], { kg: "", reps: "" }] }, notes);
-  }
-
-  function removeSet(itemId: string) {
-    const list = rows[itemId];
-    const last = list[list.length - 1];
-    if (list.length > 1 && !last.kg && !last.reps) store({ ...rows, [itemId]: list.slice(0, -1) }, notes);
-  }
-
-  // Copies the first entered weight into the sets that have none.
-  function copyWeight(itemId: string) {
-    const kg = rows[itemId].find((row) => row.kg.trim())?.kg;
-    if (kg) store({ ...rows, [itemId]: rows[itemId].map((row) => (row.kg.trim() ? row : { ...row, kg })) }, notes);
-  }
-
   /** Last time and the weight for now, for any exercise done before. A weight the coach planned comes first. */
   const lastOf = (item: ClientWorkoutItem) => (changes[item.id] ? lastSets.get(item.exercise_name) : lastFor(lastSets, item));
-  const nextOf = (item: ClientWorkoutItem) => nextWeights(item.target_kg === null ? lastOf(item) : undefined, rows[item.id].length, changes[item.id] ? goalOf(item.reps) : itemGoal(item), unit);
+  const nextOf = (item: ClientWorkoutItem) => nextWeights(item.target_kg === null ? lastOf(item) : undefined, mainRows(rows[item.id]).length, changes[item.id] ? goalOf(item.reps) : itemGoal(item), unit);
 
   // Fills what is still empty with the prescribed reps and the planned or suggested weight; the coach corrects the rest.
   function fillAsPlanned() {
     store(Object.fromEntries(items.map((item) => [item.id, rows[item.id].map((row, index) => {
+      if (row.drop) return row;
       const kg = item.target_kg ?? nextOf(item).kg[index];
       return { kg: row.kg.trim() || (kg == null ? "" : String(kg)), reps: row.reps.trim() || String(repsBySet(item)?.[index] ?? plannedReps(item.reps, index, timed(item))) };
     })])), notes);
@@ -334,7 +315,7 @@ export default function WorkoutLogger({
   async function save(deduct = false, thenScan = false) {
     const sets = items.flatMap((item) =>
       rows[item.id]
-        .map((row, index) => ({ key: item.id, set_no: index + 1, weight_kg: row.kg.trim() === "" ? null : Number(row.kg), reps: row.reps.trim() === "" ? null : Number(row.reps) }))
+        .map((row, index) => ({ ...setKind(row, timed(item)), key: item.id, set_no: index + 1, weight_kg: row.kg.trim() === "" ? null : Number(row.kg), reps: row.reps.trim() === "" ? null : Number(row.reps) }))
         .filter((set) => set.weight_kg !== null || set.reps !== null),
     );
     if (noteRequired && !notes.trim()) {
@@ -381,7 +362,7 @@ export default function WorkoutLogger({
       used?.workout_session_id ?? (typeof data === "string" ? data : null),
       used,
       { scan: thenScan, keep, library, title: title.trim() || workout.title, items: everything.map((item) => {
-        const filled = rows[item.id].filter((row) => row.kg.trim() || row.reps.trim());
+        const filled = mainRows(rows[item.id]).filter(typed);
         const same = !changes[item.id];
         const kg = filled.find((row) => row.kg.trim())?.kg;
         const reps = filled.find((row) => row.reps.trim())?.reps;
@@ -400,19 +381,21 @@ export default function WorkoutLogger({
     : saveState === "conflict" ? t("draft.conflict")
     : t("draft.idle");
 
-  const list = (part: ClientWorkoutItem[]) => (
+  const list = (part: ClientWorkoutItem[]) => { const place = places(part.map(groupOf)); return (
     <ol className="mt-4 space-y-4">
         {toBlocks(part).flatMap(({ block, rows: inBlock }) => inBlock.map((item, n) => {
           const last = lastOf(item);
           const next = nextOf(item);
           const names = rowNames(item, lang);
+          const spot = place[part.indexOf(item)];
           const video = item.video_url || item.plan?.source_video;
           return (
-            <li key={item.id} className="rounded-2xl border border-white/[0.08] bg-black/40 p-3">
+            <li key={item.id} className={`rounded-2xl border bg-black/40 p-3 ${spot ? `border-yellow-400/60 ${spot.first ? "" : "!mt-0 rounded-t-none border-t-0"} ${spot.last ? "" : "!mb-0 rounded-b-none"}` : "border-white/[0.08]"}`}>
+              <GroupLine place={spot} />
               {block && n === 0 ? <div className="mb-3 border-b border-white/[0.08] pb-2"><BlockHeader block={block} coach={workout.mode === "pt"} /></div> : null}
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-semibold text-white">{names.title}</p>
+                  <p className="font-semibold text-white"><Tag place={spot} />{names.title}</p>
                   {names.library ? <p className="text-sm text-zinc-400">{names.library}</p> : null}
                   <p className="text-sm text-zinc-300">
                     {prescription(item, t)}
@@ -432,36 +415,20 @@ export default function WorkoutLogger({
               </div>
               {video ? <a href={video} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300 underline">{t("workout.watch")}</a> : null}
               {picking === item.id ? <ExercisePicker instead={{ exerciseId: item.exercise_id, names: workout.client_workout_items.find((own) => own.id === item.id)?.plan?.substitution_candidates_en }} onClose={() => setPicking("")} onPick={(x) => takeExercise(item.id, { exercise_id: x.id, exercise_name: x.name, exercise_name_en: x.name_en })} /> : null}
-              <div className={SET_GRID}>
-                <span>{t("plan.setNo")}</span>
-                <span>{t("lift.weight", { unit: unitName(unit) })}</span>
-                <span>{t(timed(item) ? "plan.seconds" : "workout.reps")}</span>
-                {rows[item.id].map((row, index) => (
-                  <div key={index} className="contents">
-                    <span aria-hidden="true" className={setBadge(Boolean(row.kg || row.reps))}>{index + 1}</span>
-                    <WeightInput kg={row.kg} hintKg={item.target_kg ?? next.kg[index]} label={`${names.title} · ${index + 1}`} className={setInput(Boolean(row.kg))} onChange={(kg) => update(item.id, index, "kg", kg)} />
-                    <input
-                      inputMode="numeric"
-                      aria-label={`${names.title} · ${index + 1} · ${t(timed(item) ? "plan.seconds" : "workout.reps")}`}
-                      value={row.reps}
-                      placeholder={hint(repsBySet(item)?.[index] ?? (/^\d+$/.test(item.reps) ? item.reps : last?.[index]?.reps ?? null))}
-                      onChange={(event) => update(item.id, index, "reps", event.target.value)}
-                      className={setInput(Boolean(row.reps))}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="mt-2 flex items-center gap-2">
-                <IconButton icon="remove" label={t("draft.removeSet")} disabled={rows[item.id].length < 2 || Boolean(rows[item.id][rows[item.id].length - 1].kg || rows[item.id][rows[item.id].length - 1].reps)} onClick={() => removeSet(item.id)} />
-                <span className="min-w-14 text-center text-sm font-semibold text-zinc-200">{t("sets.count", { count: rows[item.id].length })}</span>
-                <IconButton icon="add" tone="gold" label={t("draft.addSet")} disabled={rows[item.id].length >= 20} onClick={() => addSet(item.id)} />
-                <span className="ml-auto"><IconButton icon="copyDown" label={t("draft.copyWeight")} disabled={!rows[item.id].some((row) => row.kg.trim())} onClick={() => copyWeight(item.id)} /></span>
-              </div>
+              <SetTable
+                name={names.title}
+                rows={rows[item.id]}
+                timed={timed(item)}
+                percent={dropPlan(item.plan)?.percent}
+                kgHint={(set) => item.target_kg ?? next.kg[set]}
+                repsHint={(set) => repsBySet(item)?.[set] ?? (/^\d+$/.test(item.reps) ? item.reps : last?.[set]?.reps)}
+                onRows={(changed) => store({ ...rows, [item.id]: changed }, notes)}
+              />
             </li>
           );
         }))}
         </ol>
-  );
+  ); };
 
   return (
     <section className="rounded-3xl border border-yellow-400/30 bg-[#101010] p-4">

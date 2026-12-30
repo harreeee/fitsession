@@ -92,6 +92,8 @@ export type ClientWorkout = {
 };
 
 export type SetLog = {
+  /** A drop set, or a set measured in seconds. */
+  kind?: "drop" | "time" | null;
   /** Place in the session as the coach did it; missing for older sessions. */
   sort?: number | null;
   id: string;
@@ -163,7 +165,7 @@ export async function loadClientWorkouts(clientId: string) {
 export async function loadWorkoutSessions(clientId: string, limit = 40) {
   return supabase
     .from("workout_sessions")
-    .select("*, workout_set_logs(id, created_at, item_id, exercise_name, exercise_name_en, set_no, weight_kg, reps, sort)")
+    .select("*, workout_set_logs(id, created_at, item_id, exercise_name, exercise_name_en, set_no, weight_kg, reps, kind, sort)")
     .eq("client_id", clientId)
     .order("performed_at", { ascending: false })
     .limit(limit);
@@ -228,7 +230,7 @@ export const allLastSets = (sessions: WorkoutSession[]) => new Map([...lastSetsB
 
 /** In the unit chosen on this device. */
 export function describeSets(logs: SetLog[]) {
-  return logs.map((log) => (log.weight_kg === null ? `×${log.reps ?? "–"}` : `${showLift(log.weight_kg).replace(" ", "")}×${log.reps ?? "–"}`)).join(", ");
+  return logs.map((log) => `${log.kind === "drop" ? "↓" : ""}${log.weight_kg === null ? "" : showLift(log.weight_kg).replace(" ", "")}×${log.reps ?? "–"}${log.kind === "time" ? "s" : ""}`).join(", ");
 }
 
 /** The sets of one session by exercise, in the order they were done. */
