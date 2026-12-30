@@ -15,7 +15,6 @@ export default function TodayPlan({ items, workoutDone, ready, failed }: { items
     if (item.kind === "draft") return { label: t("today.unfinished"), title: item.workout ? inLanguage(lang, item.workout.title, item.workout.title_en) : t("own.title"), hint: t("today.unfinishedHint"), href: item.workout ? `/client/workouts?start=${item.workout.id}` : "/client/workouts?resume=1", action: t("today.resume") };
     if (item.kind === "booking") return { label: t("today.withPt"), title: `${time(item.booking.starts_at)} – ${time(item.booking.ends_at)}`, hint: item.booking.trainer_name ? t("client.with", { name: item.booking.trainer_name }) : t("client.trainerUnassigned"), href: "/client?qr=1", action: t("today.showQr") };
     const title = inLanguage(lang, item.workout.title, item.workout.title_en);
-    if (item.kind === "withPt") return { label: t("today.nextWithPt"), title, hint: t("prog.waitForPt"), href: "/client/book", action: t("client.book") };
     return { label: t(item.program ? "today.programNext" : "today.assigned"), title, hint: t("today.selfHint"), href: `/client/workouts?start=${item.workout.id}`, action: t("today.start") };
   };
   const [first, ...rest] = items;
@@ -32,7 +31,7 @@ export default function TodayPlan({ items, workoutDone, ready, failed }: { items
         <p className="mt-2 text-lg font-semibold text-white">{t(workoutDone ? "today.workoutDone" : failed ? "today.failed" : "today.empty")}</p>
         {workoutDone ? null : (
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <Link href="/client/workouts?library=1" prefetch className={`${button} bg-yellow-400 text-black`}>{t("pick.title")}</Link>
+            <Link href="/client/workouts?new=1" prefetch className={`${button} bg-yellow-400 text-black`}>{t("today.logWorkout")}</Link>
             <Link href="/client/book" prefetch className={`${button} border border-white/20 text-white`}>{t("client.book")}</Link>
           </div>
         )}

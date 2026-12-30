@@ -6,7 +6,7 @@ import type { ClientProgram, ProgramDay } from "@/lib/programs";
 import { inLanguage } from "@/lib/workouts";
 
 /** The workouts of the current cycle in order, each with its state. `actions` adds what this reader may do. */
-export default function ProgramDayList({ program, details, actions }: { program: ClientProgram; details?: (day: ProgramDay) => ReactNode; actions?: (day: ProgramDay, state: "done" | "next" | "skipped" | "open") => ReactNode }) {
+export default function ProgramDayList({ program, details, actions, hideMode }: { program: ClientProgram; /** For the client, who may record any of them. */ hideMode?: boolean; details?: (day: ProgramDay) => ReactNode; actions?: (day: ProgramDay, state: "done" | "next" | "skipped" | "open") => ReactNode }) {
   const { t, lang, date } = useI18n();
   // "Tuần 2 · Ngày 3": a program written week by week is shown week by week, the current one open.
   const weekOf = (d: ProgramDay) => /^(?:Tuần|Week) (\d+) · /.exec(d.title)?.[1] || "";
@@ -23,7 +23,7 @@ export default function ProgramDayList({ program, details, actions }: { program:
               <p className="font-semibold leading-6"><span className="text-zinc-400">{index + 1}.</span> {inLanguage(lang, d.title, d.title_en)}</p>
               {tag ? <span className={`shrink-0 text-sm font-semibold ${state === "next" ? "text-yellow-300" : d.done_at ? "text-emerald-300" : "text-zinc-400"}`}>{tag}</span> : null}
             </div>
-            <p className="text-sm text-zinc-400">{t(d.mode === "pt" ? "workout.modePt" : "workout.modeSelf")}{d.counts ? "" : ` · ${t("prog.extraTag")}`}</p>
+            {hideMode ? (d.counts ? null : <p className="text-sm text-zinc-400">{t("prog.extraTag")}</p>) : <p className="text-sm text-zinc-400">{t(d.mode === "pt" ? "workout.modePt" : "workout.modeSelf")}{d.counts ? "" : ` · ${t("prog.extraTag")}`}</p>}
             {details?.(d)}
             {actions?.(d, state)}
           </li>

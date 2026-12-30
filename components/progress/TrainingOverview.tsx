@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { UnitSwitch } from "@/components/workouts/WeightInput";
 import { fromCm, readLengthUnit } from "@/components/progress/BodyPanels";
 import { bodyChange, bodyChanges, change, movePeriod, periodAt, review, reviewMonth, totals, trend, type BlockResult, type Measured, type PeriodKind, type Standing, type Weighed } from "@/lib/analytics";
+import ShareProgress from "@/components/progress/ShareProgress";
 import type { Span } from "@/components/progress/NutritionSummary";
 import { addDays, businessDate } from "@/lib/businessTime";
 import { useI18n, type MessageKey } from "@/lib/i18n";
@@ -88,6 +89,7 @@ export default function TrainingOverview({ sessions, weights = [], measured = []
           <button type="button" aria-label={t("period.later")} disabled={period.to >= today} onClick={() => move(1)} className={arrow}>›</button>
         </div>
         <p className="mt-3 text-base leading-6 text-white">{said}</p>
+        <ShareProgress sessions={sessions} period={period} data={data} bars={bars} today={today} />
 
         <dl className="mt-3 grid grid-cols-2 gap-3">
           {cells.map((c) => <div key={c.key} className="min-w-0 border-t border-white/10 pt-2"><dt className="text-sm text-zinc-300">{c.label}</dt><dd className="text-2xl font-semibold tabular-nums text-white">{c.value}</dd>{c.delta}</div>)}
