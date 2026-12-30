@@ -33,9 +33,9 @@ test('only appointments of today in Toronto that are not over', () => {
 test('after a recorded workout the next one is not pushed, an appointment still is', () => {
   assert.deepEqual(kinds({ workoutsToday: 1, bookings: [today], program: program(w('p')) }), ['booking']);
 });
-test('a paused program and a workout with the PT are not self training', () => {
+test('a paused program is left out; a workout meant for the PT can be recorded by the client too', () => {
   assert.deepEqual(kinds({ program: program(w('p'), 'paused') }), []);
-  assert.deepEqual(kinds({ program: program(w('p', 'pt')) }), ['withPt']);
+  assert.deepEqual(kinds({ program: program(w('p', 'pt')) }), ['workout']);
 });
 test('an open draft is not offered a second time as the next workout', () => assert.deepEqual(kinds({ openDraft: w('p'), program: program(w('p')) }), ['draft']));
 test('opening a workout without typing is not a started workout', () => {

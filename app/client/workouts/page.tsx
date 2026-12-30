@@ -3,12 +3,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import EditExercise from "@/components/programs/EditExercise";
 import LoadFailed from "@/components/ui/LoadFailed";
 import LastAndNext from "@/components/workouts/LastAndNext";
 import { itemGoal, lastFor, nextWeights } from "@/lib/nextWeight";
-import OwnWorkoutForm, { CLIENT_STORE, fromSession, newOwnWorkout, readOwnDraft, type OwnWorkout } from "@/components/workouts/OwnWorkoutForm";
-import LibraryStart, { type Mine } from "@/components/fitness/LibraryStart";
+import OwnWorkoutForm, { fromSession, newOwnWorkout, readOwnDraft, type OwnWorkout } from "@/components/workouts/OwnWorkoutForm";
 import ProgramDayList from "@/components/programs/ProgramDayList";
 import ProgramHistory from "@/components/programs/ProgramHistory";
 import ProgramSummary from "@/components/programs/ProgramSummary";
@@ -20,7 +18,7 @@ import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
 import { supabase } from "@/lib/supabaseClient";
 import { fetchStaffNames } from "@/lib/staffNames";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 import { showLift, useLiftUnit } from "@/lib/liftUnit";
 import { loadTrainingOverview, programResult } from "@/lib/programApi";
 import type { ClientProgram } from "@/lib/programs";
@@ -38,14 +36,15 @@ import {
   type WorkoutSession,
 } from "@/lib/workouts";
 
-// Workouts assigned by the PT or coach, and workouts the client does alone.
-// PT workouts are read-only here (the PT records weights in the session);
-// self-training workouts can be recorded by the client.
+// Two things, one at a time: record a workout of the program the PT or coach chose, or look back at training and at how
+// far the program is. The library of programs is for staff and is not shown here.
 export default function ClientWorkoutsPage() {
   const router = useRouter();
-  const { t, lang, date: formatDay, time: formatClock } = useI18n();
+  const { t, lang } = useI18n();
   const unit = useLiftUnit();
-  const [bookings, setBookings] = useState<{ id: string; starts_at: string; ends_at: string; trainer_name: string }[]>([]);
+  const [view, setView] = useState<"record" | "past">("record");
+  /** Null: with the PT when there is any, otherwise all. */
+  const [who, setWho] = useState<"pt" | "self" | "all" | null>(null);
   const [clientId, setClientId] = useState<string | null>(null);
   const [workouts, setWorkouts] = useState<ClientWorkout[]>([]);
   const [sessions, setSessions] = useState<WorkoutSession[]>([]);
@@ -58,27 +57,15 @@ export default function ClientWorkoutsPage() {
   const [logging, setLogging] = useState<ClientWorkout | null>(null);
   const [userId, setUserId] = useState("");
   const [own, setOwn] = useState<OwnWorkout | null>(null);
-  const [picking, setPicking] = useState(false);
-  // Started by the client from the library, so theirs to stop.
-  const [ownProgram, setOwnProgram] = useState(false);
   const [hasDraft, setHasDraft] = useState(false);
 
   const load = useCallback(async (id: string) => {
-    const [workoutRes, sessionRes, bookingRes, overviewRes] = await Promise.all([
+    const [workoutRes, sessionRes, overviewRes] = await Promise.all([
       loadClientWorkouts(id),
       loadWorkoutSessions(id, 40),
-      supabase
-        .from("bookings")
-        .select("id, trainer_id, starts_at, ends_at")
-        .eq("client_id", id)
-        .eq("status", "booked")
-        .gte("starts_at", new Date().toISOString())
-        .order("starts_at")
-        .limit(5),
       loadTrainingOverview([id]),
     ]);
-    const bookingRows = (bookingRes.data || []) as { id: string; trainer_id: string | null; starts_at: string; ends_at: string }[];
-    const failure = workoutRes.error || sessionRes.error || bookingRes.error || overviewRes.error;
+    const failure = workoutRes.error || sessionRes.error || overviewRes.error;
     if (failure) {
       setError(isMissingWorkoutSchema(failure) ? t("workout.migrationMissing") : failure.message);
       setLoading(false);
@@ -88,19 +75,11 @@ export default function ClientWorkoutsPage() {
     const workoutRows = (workoutRes.data || []) as ClientWorkout[];
     setWorkouts(workoutRows);
     setProgram(overviewRes.data[0]?.program || null);
-    if (overviewRes.data[0]?.program) void supabase.rpc("library_to_train").then(({ data }) => setOwnProgram(Boolean((data as { mine: Mine } | null)?.mine?.own)));
     setVersion((n) => n + 1);
     const sessionRows = (sessionRes.data || []) as WorkoutSession[];
     setSessions(sessionRows);
-    const staffIds = [
-      ...new Set([...sessionRows.map((s) => s.logged_by), ...bookingRows.map((b) => b.trainer_id)].filter((x): x is string => Boolean(x))),
-    ];
-    let nameMap = new Map<string, string>();
-    if (staffIds.length) {
-      nameMap = await fetchStaffNames(staffIds);
-      setNames(nameMap);
-    }
-    setBookings(bookingRows.map((b) => ({ id: b.id, starts_at: b.starts_at, ends_at: b.ends_at, trainer_name: (b.trainer_id && nameMap.get(b.trainer_id)) || "" })));
+    const staffIds = [...new Set(sessionRows.map((s) => s.logged_by).filter((x): x is string => Boolean(x)))];
+    if (staffIds.length) setNames(await fetchStaffNames(staffIds));
     setLoading(false);
     return workoutRows;
   }, [t]);
@@ -126,19 +105,19 @@ export default function ClientWorkoutsPage() {
       setHasDraft(Boolean(draft));
       const assigned = await load(id);
       if (!alive || !assigned) return;
-      // "+ Workout" on the home page: straight to writing, unless there is a plan to choose.
+      // "+ Workout" on the home page: straight to writing, unless there is an assigned workout to choose.
       const query = new URLSearchParams(window.location.search);
-      const wanted = query.get("start") ? assigned.find((w) => w.id === query.get("start") && w.status === "active" && w.mode === "self") : null;
+      const wanted = query.get("start") ? assigned.find((w) => w.id === query.get("start") && w.status === "active") : null;
       if (wanted || query.has("resume")) {
         window.history.replaceState(null, "", window.location.pathname);
         if (wanted) setLogging(wanted);
         else if (draft) setOwn(draft);
-      } else if (query.has("library")) {
+      } else if (query.has("past")) {
         window.history.replaceState(null, "", window.location.pathname);
-        setPicking(true);
+        setView("past");
       } else if (query.has("new")) {
         window.history.replaceState(null, "", window.location.pathname);
-        if (!assigned.some((w) => w.status === "active" && w.mode === "self")) setOwn(draft || newOwnWorkout());
+        if (!assigned.some((w) => w.status === "active")) setOwn(draft || newOwnWorkout());
       }
     })();
     return () => {
@@ -160,22 +139,6 @@ export default function ClientWorkoutsPage() {
     setOwn(null);
     setHasDraft(Boolean(readOwnDraft(userId)));
   }
-  /** Chosen is started: the program is the client's and its first workout opens. */
-  async function follow(name: string, track: string | null) {
-    if (program && !window.confirm(t("my.confirmReplaceProgram", { name: inLanguage(lang, program.title, program.title_en) }))) return;
-    const { error: failure } = await supabase.rpc("start_library_program", { p_request_id: crypto.randomUUID(), p_program: name, p_track: track });
-    if (failure) return /COACH_PROGRAM/.test(failure.message) ? t("pick.coachShort") : failure.message;
-    const [rows, overview] = await Promise.all([load(clientId!), loadTrainingOverview([clientId!])]);
-    setPicking(false);
-    const first = rows?.find((w) => w.id === overview.data[0]?.program?.next_id);
-    if (first) start(first);
-  }
-  async function stop(id: string) {
-    if (!window.confirm(t("my.confirmEnd"))) return;
-    const { error: failure } = await supabase.rpc("stop_library_program", { p_program_id: id });
-    setMessage(failure ? failure.message : t("my.ended"));
-    void load(clientId!);
-  }
   async function deleteOwn(session: WorkoutSession) {
     if (!clientId || !window.confirm(t("own.confirmDelete", { name: session.title || "" }))) return;
     const { error: deleteError } = await supabase.rpc("delete_own_workout", { p_session_id: session.id });
@@ -187,7 +150,10 @@ export default function ClientWorkoutsPage() {
   const activeWorkouts = workouts.filter((w) => w.status === "active" && w.program_position == null);
   const nextWorkout = program?.status === "active" ? workouts.find((w) => w.id === program.next_id) : undefined;
   const start = (workout: ClientWorkout) => { setMessage(""); setLogging(workout); window.scrollTo({ top: 0 }); };
-  const editable = (workout: ClientWorkout) => ownProgram && program?.status === "active" && program.days.some((d) => d.id === workout.id);
+  const recordable = program?.status === "active" || activeWorkouts.length > 0;
+  const withPt = sessions.filter((s) => s.mode === "pt"), alone = sessions.filter((s) => s.mode !== "pt");
+  const shownWho = who ?? (withPt.length ? "pt" : "all");
+  const shownSessions = shownWho === "pt" ? withPt : shownWho === "self" ? alone : sessions;
   const exerciseList = (workout: ClientWorkout) => {
     const sorted = sortItems(workout.client_workout_items);
     const spots = places(sorted.map(groupOf));
@@ -218,7 +184,7 @@ export default function ClientWorkoutsPage() {
           <li key={item.id} className="rounded-2xl bg-black/40 p-3">
             {block && index === 0 ? <div className="mb-2"><BlockHeader block={block} /></div> : null}
             <GroupLine place={spot} />
-            {editable(workout) ? <EditExercise dayId={workout.id} item={item} library={CLIENT_STORE.library} onSaved={() => load(clientId!)}>{body}</EditExercise> : body}
+            {body}
           </li>
         );
       }))}
@@ -228,7 +194,7 @@ export default function ClientWorkoutsPage() {
 
   return (
     <div>
-        <PageTitle eyebrow={t("nav.training")} title={t(own ? "own.title" : "workout.myWorkouts")} subtitle={own ? undefined : t("own.pageHint")} />
+        <PageTitle eyebrow={t("nav.training")} title={t(own ? "own.title" : "workout.myWorkouts")} subtitle={undefined} />
 
         {error ? <div className="mt-4"><LoadFailed detail={error} onRetry={clientId ? () => load(clientId) : undefined} /></div> : null}
         {message ? <p role="status" className="mt-4 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200">{message}</p> : null}
@@ -254,7 +220,7 @@ export default function ClientWorkoutsPage() {
         ) : logging && clientId ? (
           <div className="mt-4">
             <WorkoutLogger
-              workout={logging}
+              workout={{ ...logging, mode: "self" }}
               lastSets={lastSets}
               onCancel={() => setLogging(null)}
               onSaved={(sets, sessionId) => {
@@ -269,113 +235,82 @@ export default function ClientWorkoutsPage() {
           </div>
         ) : error ? null : (
           <>
-            {program ? (
-              <div className="mt-4">
-                <ProgramSummary program={program} staff={false}>
-                  {nextWorkout?.mode === "self" ? <button type="button" onClick={() => start(nextWorkout)} className="mt-4 min-h-14 w-full rounded-2xl bg-yellow-400 px-4 text-base font-bold text-black">{t("prog.startNext")}</button>
-                    : nextWorkout ? <p className="mt-3 text-sm text-zinc-300">{t("prog.waitForPt")}</p> : null}
-                </ProgramSummary>
-                <ProgramDayList
-                  program={program}
-                  details={(day) => {
-                    const workout = workouts.find((w) => w.id === day.id);
-                    return workout ? (
-                      <details>
-                        <summary className="flex min-h-11 cursor-pointer items-center text-sm text-zinc-300 underline">{t("prog.exercises", { count: workout.client_workout_items.length })}</summary>
-                        {workout.notes ? <p className="whitespace-pre-line text-sm leading-6 text-zinc-300">{inLanguage(lang, workout.notes, workout.notes_en)}</p> : null}
-                        {exerciseList(workout)}
-                      </details>
-                    ) : null;
-                  }}
-                  actions={(day) => {
-                    const workout = workouts.find((w) => w.id === day.id);
-                    return workout?.mode === "self" && day.id !== nextWorkout?.id ? <button type="button" onClick={() => start(workout)} className="min-h-11 text-sm font-bold text-yellow-300">{t("prog.start")}</button> : null;
-                  }}
-                />
-              </div>
-            ) : null}
-            {clientId && !error ? (picking || (!program && !activeWorkouts.length) ? (
-              <section className="mt-4 rounded-3xl border border-white/15 bg-[#0e0e0e] p-4" aria-labelledby="pick-program">
-                <div className="flex items-center justify-between gap-3"><h2 id="pick-program" className="text-xl font-semibold">{t("pick.title")}</h2>{program || activeWorkouts.length ? <button type="button" onClick={() => setPicking(false)} className="min-h-11 px-2 text-sm text-zinc-300">{t("common.close")}</button> : null}</div>
-                <LibraryStart current={program?.source || undefined} onContinue={nextWorkout?.mode === "self" ? { label: t("prog.startNext"), open: () => start(nextWorkout) } : undefined} onProgram={follow} onWorkout={(workout) => { if (!readOwnDraft(userId) || window.confirm(t("own.confirmReplace"))) openOwn(workout); }} />
-              </section>
+            <div role="tablist" aria-label={t("workout.myWorkouts")} className="mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-white/[0.08] p-1">
+              {(["record", "past"] as const).map((v) => <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`min-h-14 rounded-xl px-2 text-base font-bold leading-tight ${view === v ? "bg-yellow-400 text-black" : "text-zinc-200"}`}>{t(`train.${v}` as MessageKey)}</button>)}
+            </div>
+
+            {view === "record" ? (
+              <>
+                {program?.status === "active" ? (
+                  <section aria-labelledby="coach-program" className="mt-5">
+                    <p className="text-sm text-zinc-300">{t("train.chosenBy")}</p>
+                    <h2 id="coach-program" className="text-xl font-semibold leading-7">{inLanguage(lang, program.title, program.title_en)}</h2>
+                    {nextWorkout ? <button type="button" onClick={() => start(nextWorkout)} className="mt-3 flex min-h-16 w-full items-center justify-between gap-3 rounded-2xl bg-yellow-400 px-4 py-3 text-left text-black"><span className="min-w-0"><span className="block text-sm">{t("train.next")}</span><span className="block text-lg font-bold leading-6">{inLanguage(lang, nextWorkout.title, nextWorkout.title_en)}</span></span><span className="shrink-0 text-base font-bold">{t("train.write")}</span></button> : null}
+                    <ProgramDayList
+                      program={program}
+                      hideMode
+                      details={(day) => {
+                        const workout = workouts.find((w) => w.id === day.id);
+                        return workout ? (
+                          <details>
+                            <summary className="flex min-h-11 cursor-pointer items-center text-sm text-zinc-300 underline">{t("prog.exercises", { count: workout.client_workout_items.length })}</summary>
+                            {workout.notes ? <p className="whitespace-pre-line text-sm leading-6 text-zinc-300">{inLanguage(lang, workout.notes, workout.notes_en)}</p> : null}
+                            {exerciseList(workout)}
+                          </details>
+                        ) : null;
+                      }}
+                      actions={(day) => {
+                        const workout = workouts.find((w) => w.id === day.id);
+                        return workout && day.id !== nextWorkout?.id ? <button type="button" onClick={() => start(workout)} className="min-h-11 text-sm font-bold text-yellow-300">{t("train.write")}</button> : null;
+                      }}
+                    />
+                  </section>
+                ) : null}
+                {activeWorkouts.length ? (
+                  <section aria-labelledby="coach-workouts" className="mt-5">
+                    <h2 id="coach-workouts" className="text-lg font-semibold">{t(program?.status === "active" ? "train.also" : "train.chosen")}</h2>
+                    <ul className="mt-2 space-y-3">
+                      {activeWorkouts.map((workout) => (
+                        <li key={workout.id} className="rounded-3xl border border-white/10 bg-fxa-surface p-4">
+                          <h3 className="text-lg font-semibold leading-6">{inLanguage(lang, workout.title, workout.title_en)}</h3>
+                          <button type="button" onClick={() => start(workout)} className="mt-3 min-h-14 w-full rounded-2xl bg-yellow-400 text-base font-bold text-black">{t("train.write")}</button>
+                          <details>
+                            <summary className="mt-1 flex min-h-11 cursor-pointer items-center text-sm text-zinc-300 underline">{t("prog.exercises", { count: workout.client_workout_items.length })}</summary>
+                            {workout.notes ? <p className="whitespace-pre-line text-sm leading-6 text-zinc-300">{inLanguage(lang, workout.notes, workout.notes_en)}</p> : null}
+                            {exerciseList(workout)}
+                          </details>
+                        </li>
+                      ))}
+                    </ul>
+                  </section>
+                ) : null}
+                {recordable ? null : (
+                  <section className="mt-5 rounded-3xl border border-white/10 bg-fxa-surface p-4">
+                    <h2 className="text-lg font-semibold">{t(program?.status === "paused" ? "train.paused" : "train.none")}</h2>
+                    <p className="mt-1 text-base leading-6 text-zinc-300">{t("train.noneHint")}</p>
+                    <Link href="/client/chat" className="mt-3 flex min-h-14 items-center justify-center rounded-2xl bg-yellow-400 px-4 text-base font-bold text-black">{t("train.ask")}</Link>
+                  </section>
+                )}
+                <button type="button" onClick={() => openOwn(readOwnDraft(userId) || newOwnWorkout())} className="mt-5 min-h-14 w-full rounded-2xl border border-white/25 px-4 text-base font-semibold text-white">{hasDraft ? t("own.continue") : t("train.other")}</button>
+              </>
             ) : (
-              <div className="mt-4 grid gap-1">
-                <button type="button" onClick={() => setPicking(true)} className="min-h-14 w-full rounded-2xl border border-yellow-400/60 px-4 text-base font-bold text-yellow-200">{t(program ? "pick.other" : "pick.title")}</button>
-                {ownProgram && program ? <button type="button" onClick={() => void stop(program.id)} className="min-h-11 text-sm font-semibold text-rose-200">{t("my.endProgram")}</button> : null}
-              </div>
-            )) : null}
-            {clientId && !error ? (
-              <button type="button" onClick={() => openOwn(readOwnDraft(userId) || newOwnWorkout())} className={`mb-4 mt-4 min-h-14 w-full rounded-2xl px-4 text-base font-black border border-white/20 text-white`}>
-                {hasDraft ? t("own.continue") : `+ ${t("own.start")}`}
-              </button>
-            ) : null}
-            <section className="rounded-3xl border border-white/[0.08] bg-[#0e0e0e] p-4">
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="text-base font-semibold">{t("training.upcoming")}</h2>
-                <Link href="/client/book" className="text-sm font-semibold text-yellow-300">{t("workout.bookPt")} →</Link>
-              </div>
-              {bookings.length === 0 ? (
-                <p className="mt-2 text-sm text-zinc-500">{t("client.noUpcoming")}</p>
-              ) : (
-                <ul className="mt-3 space-y-2">
-                  {bookings.map((booking) => (
-                    <li key={booking.id} className="flex items-center gap-3 rounded-2xl bg-black/40 p-3">
-                      <div className="flex h-12 w-12 shrink-0 flex-col items-center justify-center rounded-xl bg-yellow-400 text-black">
-                        <span className="text-[9px] font-bold uppercase">{formatDay(booking.starts_at, { month: "short" })}</span>
-                        <span className="text-lg font-black leading-none">{formatDay(booking.starts_at, { day: "numeric" })}</span>
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-sm font-semibold">{formatClock(booking.starts_at)} – {formatClock(booking.ends_at)}</p>
-                        <p className="truncate text-xs text-zinc-400">
-                          {formatDay(booking.starts_at, { weekday: "long" })}
-                          {booking.trainer_name ? ` · ${t("client.with", { name: booking.trainer_name })}` : ""}
-                        </p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            {activeWorkouts.length === 0 && !program && !error ? (
-              <p className="mt-5 rounded-2xl border border-white/10 bg-white/[0.03] p-5 text-sm text-zinc-400">{t("own.noPlan")}</p>
-            ) : null}
-            <ul className="mt-5 space-y-3">
-              {activeWorkouts.map((workout) => (
-                <li key={workout.id} className="rounded-3xl border border-white/[0.08] bg-[#0e0e0e] p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <h2 className="text-lg font-semibold">{inLanguage(lang, workout.title, workout.title_en)}</h2>
-                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${workout.mode === "pt" ? "bg-yellow-400/10 text-yellow-300" : "bg-emerald-400/10 text-emerald-300"}`}>
-                      {workout.mode === "pt" ? t("workout.modePt") : t("workout.modeSelf")}
-                    </span>
+              <div className="mt-4 space-y-5">
+                {program ? <ProgramSummary program={program} staff={false} /> : null}
+                <section aria-labelledby="past-sessions">
+                  <h2 id="past-sessions" className="text-lg font-semibold">{t("workout.history")}</h2>
+                  <div role="group" aria-label={t("workout.history")} className="mb-3 mt-2 flex flex-wrap gap-2">
+                    {(["pt", "self", "all"] as const).map((k) => <button key={k} type="button" aria-pressed={shownWho === k} onClick={() => setWho(k)} className={`min-h-11 rounded-full px-4 text-base font-semibold ${shownWho === k ? "bg-white text-black" : "border border-white/25 text-zinc-200"}`}>{t(`train.who.${k}` as MessageKey)} · {(k === "pt" ? withPt : k === "self" ? alone : sessions).length}</button>)}
                   </div>
-                  {workout.notes ? <p className="mt-1 text-sm text-zinc-400">{inLanguage(lang, workout.notes, workout.notes_en)}</p> : null}
-                  {exerciseList(workout)}
-                  {workout.mode === "self" ? (
-                    <button type="button" onClick={() => { setMessage(""); setLogging(workout); }} className="mt-3 min-h-12 w-full rounded-2xl bg-emerald-400 text-sm font-bold text-black">
-                      {t("workout.startSelf")}
-                    </button>
-                  ) : (
-                    <p className="mt-3 text-xs text-zinc-500">{t("workout.ptRecords")}</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-
-            {clientId ? <ProgramHistory clientId={clientId} version={version} /> : null}
-
-            <div className="mt-8 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold">{t("workout.history")}</h2>
-              <Link href="/client/history" className="text-sm font-semibold text-yellow-300">{t("workout.trainingHistory")} →</Link>
-            </div>
-            <div className="mt-3">
-              <WorkoutHistory sessions={sessions} titles={titles} names={names} own={{
-                onEdit: (session) => openOwn(fromSession(session, setsByExercise(session), false)),
-                onRepeat: (session) => { if (!hasDraft || window.confirm(t("own.confirmReplace"))) openOwn(fromSession(session, setsByExercise(session), true)); },
-                onDelete: (session) => void deleteOwn(session),
-              }} />
-            </div>
+                  <WorkoutHistory sessions={shownSessions} titles={titles} names={names} own={{
+                    onEdit: (session) => openOwn(fromSession(session, setsByExercise(session), false)),
+                    onRepeat: (session) => { if (!hasDraft || window.confirm(t("own.confirmReplace"))) openOwn(fromSession(session, setsByExercise(session), true)); },
+                    onDelete: (session) => void deleteOwn(session),
+                  }} />
+                </section>
+                {clientId ? <ProgramHistory clientId={clientId} version={version} /> : null}
+                <Link href="/client/history" className="flex min-h-14 items-center justify-between gap-3 rounded-2xl border border-white/15 px-4 text-base font-semibold text-yellow-200">{t("train.scanned")} <span aria-hidden="true">→</span></Link>
+              </div>
+            )}
           </>
         )}
     </div>

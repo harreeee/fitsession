@@ -21,7 +21,7 @@ export type TodayData = {
   weights: { weight_kg: number; measured_at: string }[] | null;
   direction: WeightDirection | null;
   program: ClientProgram | null;
-  /** Assigned workouts to do alone, outside a program. */
+  /** Assigned workouts outside a program. */
   selfWorkouts: Named[];
   /** An assigned workout this client started recording and has not saved. */
   openDraft: Named | null;
@@ -41,7 +41,7 @@ export async function loadToday(clientId: string, userId: string): Promise<Today
     supabase.from("body_weight_entries").select("weight_kg, measured_at").eq("client_id", clientId).gte("measured_at", businessDayStartIso(addDays(today, -30))).order("measured_at"),
     supabase.from("client_goals").select("daily_steps, weight_direction").eq("client_id", clientId).maybeSingle(),
     loadTrainingOverview([clientId]),
-    supabase.from("client_workouts").select("*").eq("client_id", clientId).eq("status", "active").eq("mode", "self"),
+    supabase.from("client_workouts").select("*").eq("client_id", clientId).eq("status", "active"),
     supabase.from("workout_drafts").select("client_workout_id, payload").eq("user_id", userId).order("updated_at", { ascending: false }).limit(5),
   ]);
   const activityRows = activity.error ? null : ((activity.data || []) as ActivityEntry[]);
@@ -75,12 +75,11 @@ export function hasNumbers(payload: unknown) {
 export type PlanItem =
   | { kind: "draft"; workout: Named | null }
   | { kind: "booking"; booking: TodayBooking }
-  | { kind: "workout"; workout: Named; program: boolean }
-  | { kind: "withPt"; workout: Named };
+  | { kind: "workout"; workout: Named; program: boolean };
 
 /**
  * What is on for today, most relevant first. Only things that exist: an unfinished workout, today's
- * appointments, then the next workout to do alone. A day without any is not called a rest day.
+ * appointments, then the next workout the PT or coach chose. A day without any is not called a rest day.
  */
 export function planToday(o: { ownDraft: boolean; openDraft: Named | null; bookings: TodayBooking[]; program: ClientProgram | null; selfWorkouts: Named[]; workoutsToday: number | null; now?: number }): PlanItem[] {
   const now = o.now ?? Date.now();
@@ -92,8 +91,7 @@ export function planToday(o: { ownDraft: boolean; openDraft: Named | null; booki
   // Something recorded today: the next workout is no longer today's suggestion.
   if (o.workoutsToday) return items;
   const next = o.program?.status === "active" ? nextDay(o.program) : null;
-  if (next?.mode === "self" && next.id !== o.openDraft?.id) items.push({ kind: "workout", workout: next, program: true });
+  if (next && next.id !== o.openDraft?.id) items.push({ kind: "workout", workout: next, program: true });
   for (const workout of o.selfWorkouts) if (workout.id !== o.openDraft?.id) items.push({ kind: "workout", workout, program: false });
-  if (next?.mode === "pt") items.push({ kind: "withPt", workout: next });
   return items;
 }
