@@ -50,26 +50,45 @@ function MealReview() {
   const [message, setMessage] = useState("");
   const [reviews, setReviews] = useState<string[]>([]);
   const replyIds = useRef<Record<string, string>>({});
+  const loadId = useRef(0);
 
   const load = useCallback(async () => {
+    const id = ++loadId.current;
     let query = supabase
       .from("meals")
       .select(`${MEAL_SELECT}, clients(full_name)`)
-      .gte("eaten_at", dayRange(dayFilter ?? addDays(today(), -30)).from)
       .order("eaten_at", { ascending: Boolean(dayFilter) || filter !== "reviewed" })
+      .order("id")
       .limit(60);
-    query = dayFilter ? query.lt("eaten_at", dayRange(dayFilter).to) : query.eq("review_status", filter);
+    // Pending/change-requested reviews never silently disappear after 30 days.
+    // Reviewed history is a recent view; explicit day links always show that day.
+    if (dayFilter) query = query.gte("eaten_at", dayRange(dayFilter).from).lt("eaten_at", dayRange(dayFilter).to);
+    else {
+      query = query.eq("review_status", filter).lt("eaten_at", dayRange(today()).to);
+      if (filter === "reviewed") query = query.gte("eaten_at", dayRange(addDays(today(), -30)).from);
+    }
     const isCoach = access.role === "trainer" || access.role === "nutrition_coach";
     const assigned = isCoach ? (await fetchMyClients()).data.filter((c) => c.relation === "assigned").map((c) => c.id) : [];
+    if (id !== loadId.current) return;
     setMine(assigned);
     // A nutrition coach may also be someone's PT: only the clients they do nutrition for are theirs to review.
     if (access.role === "nutrition_coach") {
       const { data: own } = await supabase.from("clients").select("id").eq("assigned_nutrition_coach_id", access.userId);
+      if (id !== loadId.current) return;
       setReviews((own || []).map((c) => c.id));
-    }
+    } else setReviews([]);
     if (clientFilter) query = query.eq("client_id", clientFilter);
-    else if (isCoach) query = query.in("client_id", assigned);
+    else if (isCoach) {
+      if (!assigned.length) {
+        setError("");
+        setRows([]);
+        setPhotos(new Map());
+        return 0;
+      }
+      query = query.in("client_id", assigned);
+    }
     const { data, error: loadError } = await query;
+    if (id !== loadId.current) return;
     if (loadError) {
       setError(isMissingNutritionSchema(loadError) ? t("meal.migrationMissing") : loadError.message);
       return;
@@ -78,13 +97,17 @@ function MealReview() {
     setError("");
     setRows(list);
     setFeedback(Object.fromEntries(list.map((m) => [m.id, access.role === "trainer" ? "" : m.coach_feedback || ""])));
-    setPhotos(await signedPhotoUrls(list.flatMap((m) => (m.photo_path ? [m.photo_path] : []))));
+    setPhotos(new Map());
+    const urls = await signedPhotoUrls(list.flatMap((m) => (m.photo_path ? [m.photo_path] : []))).catch(() => new Map<string, string>());
+    if (id !== loadId.current) return;
+    setPhotos(urls);
     return list.length;
   }, [filter, clientFilter, dayFilter, t, access.role, access.userId]);
 
   useEffect(() => {
     if (!access.ready) return;
     void Promise.resolve().then(load);
+    return () => { loadId.current += 1; };
   }, [access.ready, load]);
 
   async function reply(meal: Row) {
@@ -132,7 +155,7 @@ function MealReview() {
         {adminSide ? <Link href="/admin" className="mb-4 inline-block text-sm font-semibold text-yellow-300">← Admin</Link> : <TrainerNav active="Meals" />}
         {clientFilter ? <ClientTabs clientId={clientFilter} active="nutrition" adminSide={adminSide} /> : access.role === "trainer" ? null : <NutritionTabs active="meals" role={access.role} />}
         <h1 className="text-3xl font-black">{t("meal.reviewTitle")}</h1>
-        <p className="mt-1 text-sm text-zinc-400">{t(readOnly ? "meal.readOnlyHint" : "meal.reviewHint")}</p>
+        {readOnly || (!dayFilter && filter === "reviewed") ? <p className="mt-1 text-sm text-zinc-400">{t(readOnly ? "meal.readOnlyHint" : "meal.reviewHint")}</p> : null}
         {clientFilter ? <Link href={`/coaching/clients/${clientFilter}/meal-plan`} className="mt-3 flex min-h-14 items-center justify-between rounded-2xl border border-yellow-400/60 px-4 text-base font-bold text-yellow-200">{t("mealPlan.title")} <span aria-hidden="true">→</span></Link> : null}
         <Link href="/coaching/foods" className="mt-2 inline-flex min-h-11 items-center text-sm font-bold text-yellow-300">{t("food.title")} →</Link>
         {clientFilter && rows[0]?.clients ? (
