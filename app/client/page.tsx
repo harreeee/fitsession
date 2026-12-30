@@ -342,7 +342,7 @@ function ClientPortal() {
 
   const [client, setClient] = useState<ClientData | null>(null);
   // Changes once a day; loaded after the client is known.
-  const qrCode = useDailyCode(Boolean(client));
+  const { image: qrCode, fixed: qrFixed } = useDailyCode(Boolean(client));
   const [hold, setHold] = useState<PackageHold | null>(null);
   const [split, setSplit] = useState<{ online: number; offline: number } | null>(null);
   const holdFor = client?.id;
@@ -875,7 +875,7 @@ function ClientPortal() {
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-bold text-yellow-300">{t("client.qrTitle")}</span>
-                  <span className="mt-1 block text-xs leading-5 text-zinc-400">{t("client.qrHint")}</span>
+                  <span className="mt-1 block text-xs leading-5 text-zinc-400">{t(qrFixed ? "client.qrFixedHint" : "client.qrHint")}</span>
                   {qrCode ? <span className="mt-1 block text-xs font-semibold text-white underline">{t("client.qrTapFull")}</span> : null}
                 </span>
               </button>
@@ -1211,7 +1211,7 @@ function ClientPortal() {
 
             <p className="text-[11px] font-bold uppercase tracking-[0.32em] text-yellow-400">FXA FITNESS</p>
             <h2 className="mt-2 text-2xl font-semibold text-white">{t("client.qrTitle")}</h2>
-            <p className="mt-2 text-center text-sm text-zinc-500">{t("client.qrHint")}</p>
+            <p className="mt-2 text-center text-sm text-zinc-500">{t(qrFixed ? "client.qrFixedHint" : "client.qrHint")}</p>
 
             <div className="glow-pulse mt-7 rounded-[30px] bg-white p-4">
               {qrCode ? (
