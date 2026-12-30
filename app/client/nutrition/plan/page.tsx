@@ -34,7 +34,8 @@ export default function ClientMealPlanPage() {
       if (loadError && !isMissingPlans(loadError)) return setError(t("mealPlan.loadFailed"));
       setPlans(data);
       const current = data.find((plan) => plan.status === "current");
-      if (current && !current.seen_at) void supabase.rpc("mark_meal_plan_seen", { p_id: current.id });
+      // A query is only sent once it is awaited.
+      if (current && !current.seen_at) void supabase.rpc("mark_meal_plan_seen", { p_id: current.id }).then(() => undefined);
       const staff = await fetchStaffNames(data.map((plan) => plan.sent_by));
       if (alive) setNames(staff);
     })();

@@ -5,7 +5,7 @@ import { UnitSwitch } from "@/components/workouts/WeightInput";
 import { fromCm, readLengthUnit } from "@/components/progress/BodyPanels";
 import { bodyChange, bodyChanges, change, movePeriod, periodAt, review, reviewMonth, totals, trend, type BlockResult, type Measured, type PeriodKind, type Standing, type Weighed } from "@/lib/analytics";
 import type { Span } from "@/components/progress/NutritionSummary";
-import { businessDate } from "@/lib/businessTime";
+import { addDays, businessDate } from "@/lib/businessTime";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { liftNumber, showLift, unitName, useLiftUnit } from "@/lib/liftUnit";
 import { clockText } from "@/lib/workoutClock";
@@ -41,7 +41,8 @@ export default function TrainingOverview({ sessions, weights = [], measured = []
   const all = useMemo(() => totals(sessions), [sessions]);
   const body = useMemo(() => bodyChange(weights || [], period.from, data.until), [weights, period.from, data.until]);
   const tape = useMemo(() => bodyChanges(measured || [], period.from, data.until), [measured, period.from, data.until]);
-  const oldest = useMemo(() => (sessions.length ? businessDate(sessions.reduce((a, b) => (a.performed_at < b.performed_at ? a : b)).performed_at) : today), [sessions, today]);
+  // Meals are read for the period shown only, so with nutrition one can always look back two years.
+  const oldest = useMemo(() => [today, ...sessions.map((s) => businessDate(s.performed_at)), ...(weights || []).map((w) => w.day), ...(measured || []).map((m) => m.day), ...(nutrition ? [addDays(today, -730)] : [])].reduce((a, b) => (a < b ? a : b)), [sessions, weights, measured, nutrition, today]);
 
   const [length] = useState(readLengthUnit);
   const name = unitName(unit);

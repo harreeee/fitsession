@@ -39,3 +39,7 @@ test('a planned meal fills the form and leaves typed foods unknown', () => {
   assert.equal(Y.planDay(plan.content, null), null); const d = Y.draftFromPlan(plan, Y.planDay(plan.content, 'training'), 0, '2026-12-01', 'vi');
   assert.deepEqual([d.eatenAt, d.mealType, d.items[0].kcal, d.items[1].name, d.items[1].kcal, d.planned], ['2026-12-01T12:30', 'lunch', 260, 'Rau · 1 đĩa', null, { plan_id: 'p', kind: 'training', index: 0 }]);
 });
+test('a request to the database is awaited or has a .then: without it nothing is ever sent', () => {
+  const fs = require('node:fs'), bad = []; const walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else if (/\.tsx?$/.test(p)) fs.readFileSync(p, 'utf8').split('\n').forEach((l, i) => { if (/void supabase\.(rpc|from)\(.*\);\s*$/.test(l) && !l.includes('.then(')) bad.push(`${p}:${i + 1}`); }); } };
+  for (const d of ['app', 'components', 'lib']) walk(d); assert.deepEqual(bad, []);
+});

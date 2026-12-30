@@ -13,6 +13,8 @@ export default function DayGoal({ goal, total }: { goal: DayTarget; total: Retur
   const { t } = useI18n();
   const grams = macroGrams(goal);
   const kcal = loggedNutrient(total.sum.kcal, total.known.kcal, total.complete.kcal);
+  // No meal is not zero eaten.
+  const none = !total.photoOnly && !Object.values(total.known).some(Boolean) && total.allComplete;
   const eaten = kcal.value ?? 0;
   // Only give an exact remaining balance with complete recorded calories.
   const left = goal.kcal - eaten;
@@ -20,7 +22,7 @@ export default function DayGoal({ goal, total }: { goal: DayTarget; total: Retur
   return (
     <>
       <div className="mt-2 flex items-end justify-between gap-3">
-        <div><p className="text-sm text-zinc-400">{t("goal.eaten")}</p><p className="fxa-display mt-1 text-6xl">{kcal.text}</p></div>
+        <div><p className="text-sm text-zinc-400">{t("goal.eaten")}</p><p className="fxa-display mt-1 text-6xl">{none ? "–" : kcal.text}</p></div>
         <div className="text-right">
           {!showBalance ? null : <p className={`text-xl font-bold ${left < 0 ? "text-rose-300" : "text-yellow-300"}`}>{left === 0 ? t("goal.onTarget") : t(left < 0 ? "goal.over" : "goal.left", { count: fmt(Math.abs(left)) })}</p>}
           <p className="mt-1 text-sm text-zinc-400">{t("goal.goalKcal", { count: fmt(goal.kcal) })}</p>
@@ -37,7 +39,7 @@ export default function DayGoal({ goal, total }: { goal: DayTarget; total: Retur
           return (
             <div key={m.key}>
               <p className="text-sm text-zinc-300">{t(`meal.${m.key}`)}</p>
-              <p className={`text-lg font-bold tabular-nums ${over ? "text-rose-300" : ""}`}>{nutrient.text}<span className="text-sm font-normal text-zinc-400"> / {grams[m.key]} g</span></p>
+              <p className={`text-lg font-bold tabular-nums ${over ? "text-rose-300" : ""}`}>{none ? "–" : nutrient.text}<span className="text-sm font-normal text-zinc-400"> / {grams[m.key]} g</span></p>
               <div aria-hidden="true" className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/15"><div className="h-full rounded-full" style={{ width: `${grams[m.key] ? Math.min(100, (value / grams[m.key]) * 100) : value ? 100 : 0}%`, background: over ? "#ef4444" : m.color }} /></div>
             </div>
           );

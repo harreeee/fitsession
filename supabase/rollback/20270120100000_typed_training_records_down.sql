@@ -118,6 +118,14 @@ alter table public.workout_set_logs drop constraint if exists workout_set_logs_a
 update public.workout_set_logs set reps = amount::integer where measure = 'seconds' and reps is null and amount between 1 and 200;
 update public.staff_fitness_workouts w set exercises = (select jsonb_agg(case when jsonb_typeof(e.value -> 'sets') = 'array' then jsonb_set(e.value, '{sets}', (select coalesce(jsonb_agg((case when s.value ->> 'measure' = 'seconds' then s.value || jsonb_build_object('reps', s.value -> 'amount') else s.value end) - array['kind', 'measure', 'amount', 'load_per', 'per_side'] order by s.n), '[]') from jsonb_array_elements(e.value -> 'sets') with ordinality s(value, n))) else e.value end order by e.n) from jsonb_array_elements(w.exercises) with ordinality e(value, n)) where jsonb_array_length(w.exercises) > 0;
 alter table public.workout_set_logs drop column if exists kind, drop column if exists measure, drop column if exists amount, drop column if exists load_per, drop column if exists per_side, drop column if exists exercise_id;
+-- Longer programs keep their days; the earlier limit comes back only when no program needs more.
+do $f$ begin
+  if not exists (select 1 from public.workout_templates where program_day > 60) then
+    alter table public.workout_templates drop constraint if exists workout_templates_program_day_check;
+    alter table public.workout_templates add constraint workout_templates_program_day_check check (program_day between 1 and 60);
+  end if;
+end $f$;
+revoke all on function public.save_my_workout(uuid, text, timestamptz, jsonb, text, uuid, uuid) from service_role;
 alter table public.workout_sessions drop column if exists duration_seconds, drop column if exists results;
 alter table public.staff_fitness_workouts drop column if exists duration_seconds, drop column if exists results;
 commit;
