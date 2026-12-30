@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import PasswordHelp from "@/components/admin/PasswordHelp";
 import LockRequestsAlert from "@/components/admin/LockRequestsAlert";
+import { StudioFeedbackAlert } from "@/components/feedback/StudioFeedback";
 import FXABrandLogo from "@/components/FXABrandLogo";
 import { useRouter } from "next/navigation";
 import { supabase } from "../../lib/supabaseClient";
@@ -325,6 +326,7 @@ export default function AdminDashboardPage() {
 
         <PasswordHelp />
         <LockRequestsAlert />
+        <StudioFeedbackAlert />
         <section className="mb-6">
           <h2 className="mb-3 text-[11px] font-semibold uppercase tracking-[0.25em] text-zinc-600">{t("admin.workCenter")}</h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">

@@ -18,6 +18,7 @@ import { useI18n } from "@/lib/i18n";
 import ExpiredHint from "@/components/checkin/ExpiredHint";
 import AbsencePicker from "@/components/checkin/AbsencePicker";
 import SessionsToScan from "@/components/checkin/SessionsToScan";
+import SessionSteps from "@/components/checkin/SessionSteps";
 import OpenCheckins from "@/components/checkin/OpenCheckins";
 import NutritionAlerts from "@/components/goals/NutritionAlerts";
 import SessionEvaluations from "@/components/checkin/SessionEvaluations";
@@ -1974,7 +1975,7 @@ export default function TrainerScanPage() {
 
         <section
           id="scan"
-          className={`${activeMobileTab === "scan" ? "block" : "hidden"} scroll-mt-4 pt-12 md:block md:border-t md:border-white/10 md:pt-10`}
+          className={`${activeMobileTab === "scan" ? "block" : "hidden"} scroll-mt-4 pt-4 md:block md:border-t md:border-white/10 md:pt-10`}
         >
           <div className="mx-auto max-w-2xl">
             {result.type === "error" && !showNoteBox && !waiting && !scannerStarted ? <p role="alert" className={`mb-4 rounded-2xl border p-4 text-sm leading-6 ${getResultClass("error")}`}>{result.message}</p> : null}
@@ -1987,7 +1988,6 @@ export default function TrainerScanPage() {
                 <Link href={`/coaching/session?client=${nothingSaved.id}`} className="mt-3 flex min-h-14 w-full items-center justify-center rounded-2xl bg-yellow-400 px-4 text-base font-bold text-black">{t("scan.recordNow")}</Link>
               </section>
             ) : null}
-            {trainerId && !scannerStarted && !showNoteBox && !waiting ? <SessionsToScan refresh={checkinTick} onScan={() => void startScanner()} /> : null}
             {trainerId && !scannerStarted && !showNoteBox ? <OpenCheckins userId={trainerId} refresh={checkinTick} hideId={waiting?.id} onOpen={showCheckin} /> : null}
             {waiting && !scannerStarted ? (
               <StaffCode
@@ -2000,18 +2000,11 @@ export default function TrainerScanPage() {
             ) : null}
             {!scannerStarted && !showNoteBox && !waiting ? (
               <div>
-                <div className="text-center">
-                  <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-3xl border border-yellow-400/15 bg-yellow-400/[0.05] text-5xl text-yellow-400">
-                    ▣
-                  </div>
-                  <h2 className="mt-5 text-2xl font-black md:text-3xl">
-                    {t("scan.title")}
-                  </h2>
-                </div>
-
-                <p className="mx-auto mt-3 max-w-md text-center text-base leading-7 text-zinc-300">{t("scan.oneWay")}</p>
-                <button type="button" onClick={() => void startScanner()} className="mt-6 min-h-16 w-full rounded-2xl bg-yellow-400 px-5 text-lg font-bold text-black transition hover:bg-yellow-300 active:scale-[0.99]">{t("scan.finishSession")}</button>
-                <Link href="/coaching/session" className="mt-3 flex min-h-12 w-full items-center justify-center rounded-2xl border border-white/20 px-4 text-base font-semibold text-white">{t("scan.toSession")}</Link>
+                <h2 className="text-2xl font-black md:text-3xl">{t("nav.scan")}</h2>
+                <button type="button" onClick={() => void startScanner()} className="mt-4 min-h-16 w-full rounded-2xl bg-yellow-400 px-5 text-lg font-bold text-black transition hover:bg-yellow-300 active:scale-[0.99]">{t("scan.finishSession")}</button>
+                <Link href="/coaching/session" className="mt-3 flex min-h-14 w-full items-center justify-center rounded-2xl border border-yellow-400/70 px-4 text-base font-bold text-yellow-200">{t("session.start")}</Link>
+                <SessionSteps />
+                {trainerId ? <SessionsToScan showEmpty refresh={checkinTick} onScan={() => void startScanner()} /> : null}
                 <AbsencePicker onPick={(qr, status) => markSession(qr, "training", status)} />
               </div>
             ) : null}
@@ -2032,7 +2025,7 @@ export default function TrainerScanPage() {
                     <p className="mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-yellow-400">
                       {scanMode === "nutrition_follow_up"
                         ? "Nutrition Follow-Up"
-                        : getSessionStatusLabel(activeScanStatus)}
+                        : activeScanStatus === "success" ? "" : getSessionStatusLabel(activeScanStatus)}
                     </p>
                   </div>
                   <div className="h-10 w-10" />
@@ -2067,8 +2060,15 @@ export default function TrainerScanPage() {
                   onClick={stopScanner}
                   className="mt-6 w-full rounded-2xl border border-yellow-400/50 bg-yellow-400/[0.05] px-5 py-3.5 text-sm font-bold text-yellow-400"
                 >
-                  Stop Scanner
+                  {t("scan.stopCamera")}
                 </button>
+                {scanMode === "training" ? (
+                  <>
+                    {trainerId ? <SessionsToScan showEmpty scanning refresh={checkinTick} /> : null}
+                    <Link href="/coaching/session" className="mt-4 flex min-h-14 w-full items-center justify-center rounded-2xl border border-white/20 px-4 text-base font-semibold text-white">{t("session.start")}</Link>
+                    <SessionSteps />
+                  </>
+                ) : null}
               </div>
             ) : null}
 

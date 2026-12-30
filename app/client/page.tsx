@@ -998,6 +998,10 @@ function ClientPortal() {
               ) : null}
             </section>
 
+            <Link href="/client/feedback" className="flex min-h-[72px] items-center gap-4 rounded-3xl border border-white/[0.08] bg-[#101010] p-4 transition active:scale-[0.98]">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 shrink-0 text-yellow-300" aria-hidden="true"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 12h8" /></svg>
+              <span className="min-w-0"><span className="block text-base font-semibold text-white">{t("voice.homeTitle")}</span><span className="block text-sm leading-5 text-zinc-300">{t("voice.homeHint")}</span></span>
+            </Link>
             <section className="grid grid-cols-2 gap-3">
               <Link
                 href="/client/membership"
