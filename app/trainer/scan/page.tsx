@@ -2005,7 +2005,7 @@ export default function TrainerScanPage() {
                 <Link href="/coaching/session" className="mt-3 flex min-h-14 w-full items-center justify-center rounded-2xl border border-yellow-400/70 px-4 text-base font-bold text-yellow-200">{t("session.start")}</Link>
                 <SessionSteps />
                 {trainerId ? <SessionsToScan showEmpty refresh={checkinTick} onScan={() => void startScanner()} /> : null}
-                <AbsencePicker onPick={(qr, status) => markSession(qr, "training", status)} />
+                <AbsencePicker />
               </div>
             ) : null}
 

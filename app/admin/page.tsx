@@ -4,6 +4,7 @@ import { loadOpenHolds, type PackageHold } from "@/lib/clientStatus";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import PasswordHelp from "@/components/admin/PasswordHelp";
+import { AbsenceRequestsAlert } from "@/components/admin/AbsenceRequests";
 import LockRequestsAlert from "@/components/admin/LockRequestsAlert";
 import { StudioFeedbackAlert } from "@/components/feedback/StudioFeedback";
 import FXABrandLogo from "@/components/FXABrandLogo";
@@ -325,6 +326,7 @@ export default function AdminDashboardPage() {
         </div>
 
         <PasswordHelp />
+        <AbsenceRequestsAlert />
         <LockRequestsAlert />
         <StudioFeedbackAlert />
         <section className="mb-6">
