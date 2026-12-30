@@ -23,12 +23,14 @@ function stepUp(kg: number, unit: WeightUnit) {
 }
 
 /** One weight in kg for each set, empty without a weight from last time. */
-export function nextWeights(last: SetLog[] | undefined, sets: number, goal: Goal, unit: WeightUnit) {
-  const done = (last || []).filter((log) => log.weight_kg !== null && Number(log.weight_kg) > 0);
+export function nextWeights(recorded: SetLog[] | undefined, sets: number, goal: Goal, unit: WeightUnit) {
+  // Drop sets are lighter on purpose: they say nothing about the next weight.
+  const last = (recorded || []).filter((log) => log.kind !== "drop");
+  const done = last.filter((log) => log.weight_kg !== null && Number(log.weight_kg) > 0);
   if (!done.length) return { kg: [] as number[], up: false };
   let up = false;
   const kg = Array.from({ length: sets }, (_, set) => {
-    const log = last![set]?.weight_kg ? last![set] : done[Math.min(set, done.length - 1)];
+    const log = last[set]?.weight_kg ? last[set] : done[Math.min(set, done.length - 1)];
     const wanted = goal(set);
     if (!wanted || (log.reps ?? 0) < wanted) return Number(log.weight_kg);
     up = true;

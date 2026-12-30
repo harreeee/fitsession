@@ -152,6 +152,25 @@ export function toBlocks<R extends Row>(rows: R[]) {
   return blocks;
 }
 
+export type Place = { tag: string; first: boolean; last: boolean; tags: string[]; kind: PlanBlock["block_type"] };
+/** Exercises done back to back get A1, A2; the next group B1, B2. Null for one that stands alone. */
+export function places(groups: ({ id: string | number; kind: PlanBlock["block_type"] } | null | undefined)[]): (Place | null)[] {
+  const result: (Place | null)[] = groups.map(() => null);
+  let letter = 0;
+  for (let i = 0; i < groups.length; ) {
+    let end = i + 1;
+    while (groups[i] && end < groups.length && groups[end]?.id === groups[i]!.id) end++;
+    if (end - i > 1) {
+      const name = String.fromCharCode(65 + letter++);
+      const tags = Array.from({ length: end - i }, (_, n) => `${name}${n + 1}`);
+      tags.forEach((tag, n) => { result[i + n] = { tag, tags, first: n === 0, last: i + n === end - 1, kind: groups[i]!.kind }; });
+    }
+    i = end;
+  }
+  return result;
+}
+export const groupOf = (row: { plan?: ItemPlan | null }) => (row.plan && isGroup(row.plan.block) ? { id: row.plan.block.order, kind: row.plan.block.block_type } : null);
+
 /** After another exercise is chosen: the notes about the earlier one go, its place and numbers stay. */
 export function forOtherExercise(plan: ItemPlan | null | undefined): ItemPlan | null {
   return plan ? { ...plan, coach_note: undefined, method_options: undefined, substitution_candidates_en: undefined, source_name: undefined, how: undefined, source_video: undefined } : null;

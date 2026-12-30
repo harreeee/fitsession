@@ -3,7 +3,7 @@ const { test, before, after, beforeEach } = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const { withFoundation, read, M } = require('./with-foundation.cjs');
-const F = '20270118100000_train_from_library', E = '20270119100000_edit_program_exercise';
+const F = '20270118100000_train_from_library', E = '20270119100000_edit_program_exercise', D = '20270120100000_drop_sets';
 let db, u, c, as, rows;
 const id = () => crypto.randomUUID();
 const admin = async (q, p = []) => { await as(null); return rows(q, p); };
@@ -16,7 +16,9 @@ before(async () => {
   await db.exec('alter table workout_templates add column if not exists goal text');
   for (const f of ['20261225180000_own_workouts', '20261227100000_workout_template_programs', '20261227110000_workout_program_import', '20261228110000_workout_program_goals', '20261229100000_advanced_programs', '20261230100000_client_programs', '20261231100000_workout_plan_details', '20261231110000_handbook_program_import', '20270116100000_staff_own_fitness', '20270117100000_longer_programs', '20270104100000_client_status_log']) await db.exec(read(M + f + '.sql'));
   await rows("insert into workout_exercises(name) values('Good morning')");
-  for (const f of ['20270117110000_basic_hyper_import', F, F, E, E]) await db.exec(read(M + f + '.sql'));
+  // Only the lines of this migration that touch how sets are recorded; the rest needs the check-in tables.
+  await db.exec(read(M + '20270115100000_one_scan_finishes.sql').split('\n').slice(3, 21).join('\n'));
+  for (const f of ['20270117110000_basic_hyper_import', F, F, E, E, D, D]) await db.exec(read(M + f + '.sql'));
   await db.exec("update clients set status='active'");
   await rows("insert into session_packages(client_id,total_sessions,used_sessions,remaining_sessions,status) values($1,12,0,12,'active')", [c.A]);
 });
@@ -101,4 +103,23 @@ test('a program from a coach cannot be changed by the client', async () => {
   await one('ptA', 'select assign_client_program($1,$2,$3,$4)', [id(), c.A, 'GM-01', JSON.stringify(days.map((d) => ({ template_id: d.id, mode: 'self' })))]);
   const [i] = await admin('select id, client_workout_id d, exercise_id e from client_workout_items limit 1');
   await assert.rejects(edit('clientA', i.d, i.id, i.e), /not found/);
+});
+
+test('drop sets and timed sets keep their mark wherever they are recorded', async () => {
+  const sets = [{ weight_kg: 50, reps: 8 }, { weight_kg: 47.5, reps: 6, kind: 'drop' }, { weight_kg: 10, reps: 60, kind: 'time' }], ex = JSON.stringify([{ name: 'Test row', sets }]);
+  await one('ptA', 'select save_my_workout($1,$2,now(),$3)', [id(), 'Own', ex]);
+  const [w] = await admin("select exercises->0->'sets' s from staff_fitness_workouts where title='Own'"); assert.deepEqual(w.s.map((x) => x.kind), [undefined, 'drop', 'time']);
+  const own = await one('clientA', 'select save_own_workout($1,$2,now(),$3)', [id(), 'Own', ex]);
+  assert.deepEqual((await admin('select kind from workout_set_logs where session_id=$1 order by set_no', [own])).map((x) => x.kind), [null, 'drop', 'time']);
+  await start('clientA', 'BH-01');
+  const [i] = await admin('select i.id, i.client_workout_id d from client_workout_items i limit 1');
+  const log = (kind) => one('clientA', 'select log_workout_session($1,$2,$3,$4)', [i.d, JSON.stringify([{ item_id: i.id, set_no: 1, weight_kg: 40, reps: 8 }, { item_id: i.id, set_no: 2, weight_kg: 38, reps: 5, kind }]), 'note', id()]);
+  assert.deepEqual((await admin('select kind from workout_set_logs where session_id=$1 order by set_no', [await log('drop')])).map((x) => x.kind), [null, 'drop']);
+  await assert.rejects(log('other'), /kind/);
+});
+test('the drop set migration can be undone and applied again', async () => {
+  const fs = require('node:fs'), root = require('node:path').join(__dirname, '../supabase/');
+  const body = async () => (await admin("select string_agg(prosrc, '' order by proname) s from pg_proc where proname in ('log_workout_session','save_own_workout','save_my_workout')"))[0].s;
+  const now = await body(); await db.exec(fs.readFileSync(`${root}rollback/${D}_down.sql`, 'utf8')); assert.doesNotMatch(await body(), /kind/);
+  await db.exec(fs.readFileSync(`${root}migrations/${D}.sql`, 'utf8')); assert.equal(await body(), now);
 });

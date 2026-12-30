@@ -1,6 +1,7 @@
+import type { SetRow } from "@/lib/setRows";
 import { supabase } from "@/lib/supabaseClient";
 
-export type DraftRow = { kg: string; reps: string };
+export type DraftRow = SetRow;
 /** An exercise of this session only: under a workout row's id it replaces that row, under a new key it is added. Null: left out. */
 export type SessionExercise = { exercise_id: string; exercise_name: string; exercise_name_en: string | null };
 export type DraftPayload = { rows: Record<string, DraftRow[]>; notes: string; changes?: Record<string, SessionExercise | null>; order?: string[]; /** Rows of extra work the person ticked. */ picks?: string[] };
