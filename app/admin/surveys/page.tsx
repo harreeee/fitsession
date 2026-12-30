@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import CheckinAdmin from "@/components/checkin/CheckinAdmin";
 import Cases from "@/components/feedback/Cases";
 import SessionFeedback from "@/components/feedback/SessionFeedback";
+import StudioFeedback from "@/components/feedback/StudioFeedback";
 import Surveys from "@/components/feedback/Surveys";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
@@ -15,6 +16,7 @@ import { supabase } from "@/lib/supabaseClient";
 
 const TABS = [
   { id: "feedback", label: "fbAdmin.tabFeedback" },
+  { id: "wall", label: "voice.tab" },
   { id: "surveys", label: "fbAdmin.tabSurveys" },
   { id: "cases", label: "fbAdmin.tabCases" },
   { id: "coach", label: "fbAdmin.tabCoach" },
@@ -51,7 +53,7 @@ function FeedbackAdmin() {
         <Link href="/admin" className="mb-3 inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300">← Admin</Link>
         <PageTitle title={t("fbAdmin.title")} subtitle={t("fbAdmin.subtitle")} />
         <nav aria-label={t("fbAdmin.title")} className="mb-5 flex flex-wrap gap-x-1 border-b border-white/10">
-          {TABS.map((item) => (
+          {TABS.filter((item) => item.id !== "wall" || role === "admin").map((item) => (
             <Link key={item.id} href={`/admin/surveys?tab=${item.id}`} scroll={false} aria-current={tab === item.id ? "page" : undefined} className={`flex min-h-12 shrink-0 items-center border-b-[3px] px-3 text-sm font-bold ${tab === item.id ? "border-yellow-400 text-yellow-300" : "border-transparent text-zinc-300"}`}>
               {t(item.label)}{item.id === "cases" && open ? <span className="ml-2 rounded-full bg-rose-400 px-2 text-xs text-black">{open}</span> : null}
             </Link>
@@ -59,7 +61,8 @@ function FeedbackAdmin() {
         </nav>
         {!role ? <PageSkeleton />
           : tab === "feedback" ? <SessionFeedback staff={staff} />
-          : tab === "surveys" ? <Surveys staff={staff} />
+          : tab === "wall" && role === "admin" ? <StudioFeedback />
+          : tab === "surveys" || tab === "wall" ? <Surveys staff={staff} />
           : tab === "cases" ? <Cases staff={staff} onCount={setOpen} />
           : <CheckinAdmin key={tab} view={tab === "coach" ? "ratings" : "checkin"} role={role} />}
       </div>

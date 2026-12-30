@@ -37,7 +37,7 @@ export default function LanguageToggle({ inline = false }: { inline?: boolean })
     : "fixed bottom-24 right-4 z-[90] border border-yellow-400/25 bg-black/85 shadow-2xl shadow-black/50 backdrop-blur md:bottom-4";
 
   return (
-    <div className={`${place} flex rounded-full p-1 text-[11px] font-black uppercase tracking-[0.12em]`}>
+    <div data-language-toggle className={`${place} flex rounded-full p-1 text-[11px] font-black uppercase tracking-[0.12em]`}>
       {option("en", "EN", t("lang.useEn"))}
       {option("vi", "VI", t("lang.useVi"))}
     </div>
