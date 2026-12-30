@@ -1,6 +1,8 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n";
+import { blockText } from "@/components/progress/TrainingOverview";
+import { clockText } from "@/lib/workoutClock";
 import { useLiftUnit } from "@/lib/liftUnit";
 import { describeSets, recordedName, setsByExercise, type WorkoutSession } from "@/lib/workouts";
 
@@ -54,9 +56,12 @@ export default function WorkoutHistory({
               {[...groups.entries()].map(([name, logs]) => (
                 <li key={name}>
                   <span className="text-zinc-100">{recordedName(logs[0], lang)}</span>: {describeSets(logs)}
+                  {logs[0].planned ? <span className="block text-xs text-zinc-500">{t("history.planned", { value: logs[0].planned })}</span> : null}
                 </li>
               ))}
             </ul>
+            {session.results?.length ? <ul className="mt-1 text-sm text-zinc-300">{session.results.map((r, i) => <li key={i}><span className="text-zinc-100">{r.name}</span>: {blockText(r)}{r.measure === "rounds" ? ` ${t("measure.rounds").toLowerCase()}` : ""}</li>)}</ul> : null}
+            {session.duration_seconds ? <p className="mt-1 text-xs text-zinc-400">{t("history.time", { time: clockText(session.duration_seconds) })}</p> : null}
             {session.notes ? <p className={`mt-2 whitespace-pre-line ${alone ? "text-sm text-zinc-300" : "text-xs text-zinc-400"}`}>{session.notes}</p> : null}
             {inProgram && program?.onCount ? <button type="button" onClick={() => program.onCount!(session, !session.program_counted)} className="min-h-11 text-sm text-zinc-300 underline">{t(session.program_counted ? "prog.uncount" : "prog.recount")}</button> : null}
             {own && alone ? (

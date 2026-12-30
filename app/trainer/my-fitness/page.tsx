@@ -10,9 +10,9 @@ import MyMeasures from "@/components/fitness/MyMeasures";
 import LibraryStart from "@/components/fitness/LibraryStart";
 import ProgramDayList from "@/components/programs/ProgramDayList";
 import ProgramSummary from "@/components/programs/ProgramSummary";
-import TrainingOverview from "@/components/progress/TrainingOverview";
+import TrainingOverview, { blockText } from "@/components/progress/TrainingOverview";
 import { businessDate } from "@/lib/businessTime";
-import { monthOf, reviewMonth, type Weighed } from "@/lib/trainingStats";
+import { blockProgress, monthOf, reviewMonth, type Weighed } from "@/lib/analytics";
 import StrengthPanel from "@/components/progress/StrengthPanel";
 import TrainerNav from "@/components/TrainerNav";
 import { PageSkeleton } from "@/components/ui/PageTitle";
@@ -99,6 +99,7 @@ export default function MyFitnessPage() {
   }, [router, load, t, lang]);
 
   const lastByName = useMemo(() => lastSetsByName(sessions), [sessions]);
+  const blockBest = (protocol: string) => { const best = blockProgress(sessions, "0000-01-01", "9999-12-31").find((b) => b.protocol === protocol); return best ? blockText(best.now) : undefined; };
   const recent = useMemo(() => [...lastByName.values()].map(([log]) => ({ name: log.exercise_name, name_en: log.exercise_name_en })), [lastByName]);
   const next = program?.days.find((d) => d.id === program.next_id) || null;
 
@@ -170,6 +171,7 @@ export default function MyFitnessPage() {
               userId={userId}
               start={own}
               store={MY_STORE}
+              blockBest={blockBest}
               lastByName={lastByName}
               recent={recent}
               onClose={close}
@@ -251,8 +253,7 @@ export default function MyFitnessPage() {
               </div>
             ) : (
               <div className="mt-4 space-y-4">
-                <TrainingOverview sessions={sessions} weights={weights} />
-                <StrengthPanel sessions={sessions} />
+                <TrainingOverview sessions={sessions} weights={weights} program={program ? { title: inLanguage(lang, program.title, program.title_en), done: program.done, total: program.total } : null}><StrengthPanel sessions={sessions} /></TrainingOverview>
                 <MyMeasures userId={userId} />
                 {past.length ? (
                   <section className={card}>

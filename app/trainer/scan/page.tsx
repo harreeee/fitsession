@@ -1381,14 +1381,14 @@ export default function TrainerScanPage() {
       const start=torontoInstant(businessDate());
       if(!start)return null;
       const {data,error}=await supabase.from("workout_sessions")
-        .select("performed_at, notes, client_workouts(title), workout_set_logs(exercise_name, set_no, weight_kg, reps)")
+        .select("performed_at, notes, client_workouts(title), workout_set_logs(exercise_name, set_no, weight_kg, reps, measure, amount)")
         .eq("client_id",clientId).eq("mode","pt").gte("performed_at",start)
         .order("performed_at",{ascending:false}).limit(1).maybeSingle();
       if(error||!data)return null;
-      const row=data as unknown as {notes:string|null;client_workouts:{title:string}|null;workout_set_logs:{exercise_name:string;set_no:number;weight_kg:number|null;reps:number|null}[]};
+      const row=data as unknown as {notes:string|null;client_workouts:{title:string}|null;workout_set_logs:{exercise_name:string;set_no:number;weight_kg:number|null;reps:number|null;measure:string|null;amount:number|null}[]};
       const groups=new Map<string,string[]>();
       for(const log of [...row.workout_set_logs].sort((a,b)=>a.set_no-b.set_no)){
-        groups.set(log.exercise_name,[...(groups.get(log.exercise_name)||[]),`${log.weight_kg??"-"}kg x ${log.reps??"-"}`]);
+        groups.set(log.exercise_name,[...(groups.get(log.exercise_name)||[]),`${log.weight_kg===null?"":`${log.weight_kg}kg x `}${log.measure&&log.measure!=="reps"?`${log.amount??"-"} ${log.measure}`:log.reps??"-"}`]);
       }
       const content=[...[...groups.entries()].map(([name,sets])=>`${name}: ${sets.join(", ")}`),row.notes?.trim()||""].filter(Boolean).join("\n");
       return content?{topic:row.client_workouts?.title||"Workout",content}:null;

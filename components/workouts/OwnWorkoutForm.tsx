@@ -14,21 +14,26 @@ import LastAndNext from "@/components/workouts/LastAndNext";
 import { goalOf, nextWeights } from "@/lib/nextWeight";
 import SetTable from "@/components/workouts/SetTable";
 import { GroupLine, Tag } from "@/components/workouts/WorkoutPlan";
-import { mainRows, newRows, setKind, type SetRow } from "@/lib/setRows";
-import { places, type PlanBlock } from "@/lib/workoutPlan";
+import BlockResultCard from "@/components/workouts/BlockResultCard";
+import { RestTimer, WorkoutClock } from "@/components/workouts/WorkoutTimers";
+import type { BlockResult } from "@/lib/analytics";
+import { blockResult, type BlockCard, type BlockEntry } from "@/lib/blockResults";
+import { asLog, badNumber, mainRows, newRows, remembered, savedSet, type SetFacts, type SetRow } from "@/lib/setRows";
+import { clockResult, newClock, pauseClock, reopenClock, type Clock } from "@/lib/workoutClock";
+import { places, type Method, type PlanBlock } from "@/lib/workoutPlan";
 
 type LibraryExercise = { id: string; name: string; name_en: string | null };
 /** `target` is what the program or routine asks for, shown above the sets. */
-export type OwnExercise = { id: string | null; name: string; name_en: string | null; rows: SetRow[]; /** Done back to back with its neighbours in the same group. */ group?: { id: string | number; kind: PlanBlock["block_type"] } | null; /** How much lighter each drop set is. */ dropPercent?: number; target?: string; title?: string; guide?: string; how?: string; video?: string; /** Reps of each set, when they differ. */ reps?: number[]; /** Reps asked for, such as "10" or "8–12". */ goal?: string; timed?: boolean; /** Library names to swap to. */ swaps?: string[]; /** Set for a ticked piece of extra work. */ option?: string };
+export type OwnExercise = { id: string | null; name: string; name_en: string | null; rows: SetRow[]; /** Done back to back with its neighbours in the same group. */ group?: { id: string | number; kind: PlanBlock["block_type"] } | null; facts?: SetFacts; method?: Method | null; /** Rest after a set; false: the next exercise follows at once. */ rest?: number | null | false; /** The weight the program asks for. */ loadKg?: number; target?: string; title?: string; guide?: string; how?: string; video?: string; /** Reps of each set, when they differ. */ reps?: number[]; /** Reps asked for, such as "10" or "8–12". */ goal?: string; /** Library names to swap to. */ swaps?: string[]; /** Set for a ticked piece of extra work. */ option?: string };
 /** Extra work to tick, as in a program's GPP. */
 export type OwnOption = { name: string; count: number; whole: boolean; exercises: OwnExercise[] };
 /** `sessionId` is set when an earlier workout is being changed. */
-export type OwnWorkout = { requestId: string; sessionId: string | null; performedAt: string | null; title: string; day: string; exercises: OwnExercise[]; notes: string; routineId?: string | null; options?: OwnOption[] };
+export type OwnWorkout = { requestId: string; sessionId: string | null; performedAt: string | null; title: string; day: string; exercises: OwnExercise[]; notes: string; routineId?: string | null; options?: OwnOption[]; /** Timed blocks, each with one result. */ blocks?: BlockCard[]; results?: Record<string, BlockEntry>; clock?: Clock | null };
 
 export const newOwnWorkout = (exercises: OwnExercise[] = [], title = ""): OwnWorkout => ({
-  requestId: crypto.randomUUID(), sessionId: null, performedAt: null, title, day: businessDate(), exercises, notes: "",
+  requestId: crypto.randomUUID(), sessionId: null, performedAt: null, title, day: businessDate(), exercises, notes: "", clock: newClock(Date.now()),
 });
-const isEmpty = (w: OwnWorkout) => !w.title.trim() && !w.notes.trim() && !w.exercises.length;
+const isEmpty = (w: OwnWorkout) => !w.title.trim() && !w.notes.trim() && !w.exercises.length && !w.blocks?.length;
 
 // A new workout is kept on this phone until it is saved, so a call or a closed tab loses nothing.
 const key = (userId: string) => `fxa-own-workout:${userId}`;
@@ -53,13 +58,13 @@ function writeOwnDraft(userId: string, workout: OwnWorkout | null) {
 export type OwnStore = {
   hint: MessageKey;
   library: () => Promise<LibraryExercise[]>;
-  save: (workout: OwnWorkout, fields: { title: string; at: string | null; notes: string | null; exercises: unknown[] }) => Promise<{ id: string | null; error: string | null }>;
+  save: (workout: OwnWorkout, fields: { title: string; at: string | null; notes: string | null; exercises: unknown[]; extra: { duration_seconds?: number; results?: BlockResult[] } | null }) => Promise<{ id: string | null; error: string | null }>;
 };
 export const CLIENT_STORE: OwnStore = {
   hint: "own.hint",
   library: async () => ((await supabase.rpc("client_exercises")).data || []) as LibraryExercise[],
   save: async (workout, fields) => {
-    const { data, error } = await supabase.rpc("save_own_workout", { p_request_id: workout.requestId, p_session_id: workout.sessionId, p_title: fields.title, p_performed_at: fields.at, p_notes: fields.notes, p_exercises: fields.exercises });
+    const { data, error } = await supabase.rpc("save_own_workout", { p_request_id: workout.requestId, p_session_id: workout.sessionId, p_title: fields.title, p_performed_at: fields.at, p_notes: fields.notes, p_exercises: fields.exercises, p_extra: fields.extra });
     return { id: typeof data === "string" ? data : null, error: error?.message || null };
   },
 };
@@ -76,6 +81,7 @@ export default function OwnWorkoutForm({
   onSaved,
   onClose,
   store = CLIENT_STORE,
+  blockBest,
 }: {
   userId: string;
   start: OwnWorkout;
@@ -84,10 +90,13 @@ export default function OwnWorkoutForm({
   onSaved: (sets: SavedSet[], sessionId: string | null, changed: boolean) => void;
   onClose: () => void;
   store?: OwnStore;
+  /** The best earlier result of a timed block, in words. */
+  blockBest?: (protocol: string) => string | undefined;
 }) {
   const { t, lang } = useI18n();
   const unit = useLiftUnit();
-  const [workout, setWorkout] = useState(start);
+  // The time away from a workout that was left open is not training.
+  const [workout, setWorkout] = useState(() => (start.clock && !start.sessionId ? { ...start, clock: reopenClock(start.clock, Date.now()) } : start));
   const [library, setLibrary] = useState<LibraryExercise[]>([]);
   const [query, setQuery] = useState("");
   const [swapping, setSwapping] = useState(-1);
@@ -95,6 +104,7 @@ export default function OwnWorkoutForm({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const editing = Boolean(workout.sessionId);
+  const factsFor = (e: OwnExercise): SetFacts => e.facts || remembered(lastByName.get(e.name));
   const today = businessDate();
 
   useEffect(() => {
@@ -119,8 +129,8 @@ export default function OwnWorkoutForm({
     const name = exercise.name.trim().slice(0, 120);
     setQuery("");
     if (!name || has(name) || workout.exercises.length >= 30) return;
-    const sets = Math.min(20, Math.max(1, lastByName.get(name)?.filter((log) => log.kind !== "drop").length || 3));
-    change({ exercises: [...workout.exercises, { id: exercise.id ?? known?.id ?? null, name, name_en: exercise.name_en, rows: newRows(sets) }] });
+    const sets = Math.min(20, Math.max(1, lastByName.get(name)?.filter((log) => !log.kind).length || 3));
+    change({ exercises: [...workout.exercises, { id: exercise.id ?? known?.id ?? null, name, name_en: exercise.name_en, rows: newRows(sets), facts: remembered(lastByName.get(name)) }] });
   }
 
   const libraryName = (e: { name: string; name_en: string | null }) => (lang === "en" ? e.name_en || e.name : e.name);
@@ -130,6 +140,7 @@ export default function OwnWorkoutForm({
     if (!on && workout.exercises.some((e) => e.option && ids.includes(e.option) && e.rows.some((r) => r.kg.trim() || r.reps.trim())) && !window.confirm(t("gpp.confirmRemove"))) return;
     change({ exercises: on ? [...workout.exercises, ...list] : workout.exercises.filter((e) => !e.option || !ids.includes(e.option)) });
   }
+  const blockCards = (first: boolean) => (workout.blocks || []).filter((b) => b.first === first).map((b) => <div key={b.key} className="mt-3"><BlockResultCard card={b} entry={workout.results?.[b.key]} last={blockBest?.(b.protocol)} onChange={(entry) => change({ results: { ...workout.results, [b.key]: entry } })} /></div>);
   const place = places(workout.exercises.map((e) => e.group));
   const wanted = plain(query);
   const matches = useMemo(() => (wanted ? library.filter((e) => plain(`${e.name} ${e.name_en || ""}`).includes(wanted)).slice(0, 6) : []), [library, wanted]);
@@ -138,35 +149,43 @@ export default function OwnWorkoutForm({
 
   async function save() {
     const filled = workout.exercises.map((e) => ({ ...e, rows: e.rows.filter((r) => r.kg.trim() || r.reps.trim()) }));
-    const numbers = filled.flatMap((e) => e.rows);
-    if (numbers.some((r) => (r.kg.trim() && !(Number(r.kg) >= 0 && Number(r.kg) <= 1000)) || (r.reps.trim() && !(Number.isInteger(Number(r.reps)) && Number(r.reps) >= 0 && Number(r.reps) <= 200)))) {
-      return setMessage(t("own.badNumber"));
-    }
+    if (filled.some((e) => e.rows.some((r) => badNumber(r, factsFor(e).measure)))) return setMessage(t("own.badNumber"));
+    const results = (workout.blocks || []).map((b) => blockResult(b, workout.results?.[b.key]));
+    if (results.includes("bad")) return setMessage(t("block.bad"));
+    const scored = results.filter((r): r is BlockResult => r !== null && r !== "bad");
     const done = filled.filter((e) => e.rows.length);
     const skipped = filled.filter((e) => !e.rows.length);
-    if (!done.length && !workout.notes.trim()) return setMessage(t("own.nothing"));
+    if (!done.length && !scored.length && !workout.notes.trim()) return setMessage(t("own.nothing"));
     if (skipped.length && !window.confirm(t("own.confirmSkipped", { names: skipped.map(label).join(", ") }))) return;
     if (!workout.day || workout.day > today) return setMessage(t("own.badDate"));
 
     // An unchanged day keeps its moment; today means now; an earlier day has no known hour, so noon.
     const kept = workout.performedAt && businessDate(workout.performedAt) === workout.day ? workout.performedAt : null;
     const at = kept || (workout.day === today ? new Date().toISOString() : torontoLocalToIso(`${workout.day}T12:00`));
+    // An earlier day has no clock: its time is not known.
+    const seconds = !editing && workout.day === today ? clockResult(workout.clock, Date.now()) : null;
     setBusy(true);
     setMessage("");
     const saved = await store.save(workout, {
       title: workout.title.trim() || t("own.defaultTitle"),
       at,
       notes: workout.notes.trim() || null,
-      exercises: done.map((e) => ({ exercise_id: e.id, name: e.name, sets: e.rows.map((r) => ({ ...setKind(r, e.timed), weight_kg: r.kg.trim() || null, reps: r.reps.trim() || null })) })),
+      exercises: done.map((e) => ({ exercise_id: e.id, name: e.name, ...(e.target ? { planned: e.target.slice(0, 200) } : {}), sets: e.rows.map((r) => savedSet(r, factsFor(e))) })),
+      extra: seconds || scored.length ? { ...(seconds ? { duration_seconds: seconds } : {}), ...(scored.length ? { results: scored } : {}) } : null,
     });
     setBusy(false);
     if (saved.error) return setMessage(`${t("own.notSaved")} ${saved.error}`);
     if (!editing) writeOwnDraft(userId, null);
     onSaved(
-      done.flatMap((e) => e.rows.map((r) => ({ exercise_name: e.name, exercise_name_en: e.name_en, weight_kg: r.kg.trim() ? Number(r.kg) : null, reps: r.reps.trim() ? Number(r.reps) : null }))),
+      done.flatMap((e) => e.rows.map((r) => ({ exercise_name: e.name, exercise_name_en: e.name_en, ...asLog(savedSet(r, factsFor(e))) }))),
       saved.id,
       editing,
     );
+  }
+
+  function close() {
+    if (workout.clock && !editing) writeOwnDraft(userId, { ...workout, clock: pauseClock(workout.clock, Date.now()) });
+    onClose();
   }
 
   function discard() {
@@ -179,7 +198,7 @@ export default function OwnWorkoutForm({
     <section aria-label={t("own.title")}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm leading-6 text-zinc-300">{t(store.hint)}</p>
-        <button type="button" onClick={onClose} className="min-h-12 shrink-0 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white">{t(editing ? "workout.cancel" : "own.close")}</button>
+        <button type="button" onClick={close} className="min-h-12 shrink-0 rounded-xl border border-white/15 px-4 text-sm font-semibold text-white">{t(editing ? "workout.cancel" : "own.close")}</button>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
@@ -191,11 +210,13 @@ export default function OwnWorkoutForm({
         </label>
       </div>
 
-      {workout.exercises.length ? <div className="mt-4 flex justify-end"><UnitSwitch /></div> : null}
+      <div className="mt-4 flex items-center justify-between gap-3">{workout.clock && !editing && workout.day === today ? <WorkoutClock clock={workout.clock} onChange={(clock) => change({ clock })} /> : <span />}{workout.exercises.length ? <UnitSwitch /> : null}</div>
+      <RestTimer />
+      {blockCards(true)}
       <ol className="mt-3 space-y-3">
         {workout.exercises.map((exercise, index) => {
           const last = lastByName.get(exercise.name);
-          const next = nextWeights(last, mainRows(exercise.rows).length, exercise.timed ? () => null : goalOf(exercise.goal, exercise.reps), unit);
+          const next = nextWeights(last, mainRows(exercise.rows).length, factsFor(exercise).measure !== "reps" ? () => null : goalOf(exercise.goal, exercise.reps), unit);
           const spot = place[index];
           return (
             <li key={`${exercise.name}-${index}`} className={`rounded-3xl border bg-[#121212] p-4 ${spot ? `border-yellow-400/60 ${spot.first ? "" : "!mt-0 rounded-t-none border-t-0"} ${spot.last ? "" : "!mb-0 rounded-b-none"}` : "border-white/10"}`}>
@@ -226,10 +247,12 @@ export default function OwnWorkoutForm({
               <SetTable
                 name={label(exercise)}
                 rows={exercise.rows}
-                timed={exercise.timed}
-                percent={exercise.dropPercent}
-                kgHint={(set) => next.kg[set]}
-                repsHint={(set) => exercise.reps?.[set] ?? (/^\d+$/.test(exercise.goal || "") ? exercise.goal : last?.[set]?.reps)}
+                facts={factsFor(exercise)}
+                method={exercise.method}
+                rest={spot && !spot.last ? false : exercise.rest === false ? null : exercise.rest}
+                kgHint={(set) => exercise.loadKg ?? next.kg[set]}
+                repsHint={(set) => exercise.reps?.[set] ?? (/^\d+$/.test(exercise.goal || "") ? exercise.goal : last?.[set]?.reps ?? last?.[set]?.amount)}
+                onFacts={(facts) => change({ exercises: workout.exercises.map((e, i) => (i === index ? { ...e, facts: { ...factsFor(e), ...facts } } : e)) })}
                 onRows={(rows) => changeRows(index, rows)}
               />
             </li>
@@ -237,6 +260,7 @@ export default function OwnWorkoutForm({
         })}
       </ol>
 
+      {blockCards(false)}
       {workout.options?.length ? (
         <fieldset className="mt-3 rounded-3xl border border-white/20 p-4">
           <legend className="px-1 text-base font-semibold text-yellow-200">{t("gpp.title")}</legend>
@@ -293,8 +317,8 @@ export default function OwnWorkoutForm({
 export function fromSession(session: { id: string; title: string | null; notes: string | null; performed_at: string; workout_set_logs: SetLog[] }, sets: Map<string, SetLog[]>, copy: boolean): OwnWorkout {
   const exercises = [...sets.values()].map((logs) => ({
     id: null, name: logs[0].exercise_name, name_en: logs[0].exercise_name_en,
-    timed: logs.some((l) => l.kind === "time") || undefined,
-    rows: logs.map((l): SetRow => ({ kg: copy || l.weight_kg === null ? "" : String(Number(l.weight_kg)), reps: copy || l.reps === null ? "" : String(l.reps), ...(l.kind === "drop" ? { drop: true } : {}) })),
+    facts: remembered(logs),
+    rows: logs.map((l): SetRow => ({ kg: copy || l.weight_kg === null ? "" : String(Number(l.weight_kg)), reps: copy || (l.amount ?? l.reps) === null ? "" : String(l.amount ?? l.reps), ...(l.kind ? { kind: l.kind } : {}) })),
   }));
   if (copy) return newOwnWorkout(exercises, session.title || "");
   return { requestId: crypto.randomUUID(), sessionId: session.id, performedAt: session.performed_at, title: session.title || "", day: businessDate(session.performed_at), exercises, notes: session.notes || "" };
