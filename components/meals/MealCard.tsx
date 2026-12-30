@@ -2,6 +2,7 @@
 
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { sortedItems, totals, type Meal } from "@/lib/meals";
+import { loggedNutrient } from "@/lib/nutritionDisplay";
 
 const STATUS_STYLE: Record<Meal["review_status"], string> = {
   pending: "bg-zinc-800 text-zinc-300",
@@ -16,7 +17,7 @@ export default function MealCard({ meal, photoUrl, actions }: { meal: Meal; phot
   const { t, time } = useI18n();
   const items = sortedItems(meal.meal_items);
   const total = totals([meal]);
-  const sumOf = (key: "kcal" | "protein_g" | "carbs_g" | "fat_g") => (total.known[key] ? fmt(total.sum[key]) : "?");
+  const sumOf = (key: "kcal" | "protein_g" | "carbs_g" | "fat_g") => (total.complete[key] && total.known[key] ? fmt(total.sum[key]) : loggedNutrient(total.sum[key], total.known[key], total.complete[key]).text);
   const reviewedOlder = meal.review_status === "pending" && meal.reviewed_version !== null && meal.coach_feedback;
 
   return (

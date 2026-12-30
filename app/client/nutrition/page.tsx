@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import MealCard from "@/components/meals/MealCard";
@@ -12,8 +12,9 @@ import { supabase } from "@/lib/supabaseClient";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
 import { addDays } from "@/lib/businessTime";
 import { nowLocalInput } from "@/lib/progress";
+import { loggedNutrient } from "@/lib/nutritionDisplay";
 import { useI18n } from "@/lib/i18n";
-import { coachIsNotified, loadGoals, nutritionGoalOn, type NutritionGoal } from "@/lib/goals";
+import { loadGoals, nutritionGoalOn, type NutritionGoal } from "@/lib/goals";
 import {
   dayStatus,
   deleteMeal,
@@ -33,9 +34,9 @@ import {
 
 type Editor = { draft: MealDraft; photoUrl: string | null; copiedFrom: string | null };
 
-function emptyMeal(day: string): Editor {
+function emptyMeal(day: string, mode: MealDraft["mode"] = "detailed"): Editor {
   const eatenAt = day === today() ? nowLocalInput() : `${day}T12:00`;
-  return { draft: { id: null, version: null, eatenAt, mealType: mealTypeAt(eatenAt), mode: "detailed", photoPath: null, notes: "", items: [] }, photoUrl: null, copiedFrom: null };
+  return { draft: { id: null, version: null, eatenAt, mealType: mealTypeAt(eatenAt), mode, photoPath: null, notes: "", items: [] }, photoUrl: null, copiedFrom: null };
 }
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
@@ -55,6 +56,9 @@ export default function ClientNutritionPage() {
   const [photos, setPhotos] = useState<Map<string, string>>(new Map());
   const [editor, setEditor] = useState<Editor | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadedWeek, setLoadedWeek] = useState<string | null>(null);
+  const request = useRef(0);
+  const editorRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
@@ -88,31 +92,49 @@ export default function ClientNutritionPage() {
   const weekEnd = addDays(weekStart, 6);
   const load = useCallback(async () => {
     if (!ids) return;
-    const { data, error: loadError } = await loadMeals(ids.clientId, weekStart, weekEnd);
-    if (loadError) {
-      setError(isMissingNutritionSchema(loadError) ? t("meal.migrationMissing") : loadError.message);
+    const id = ++request.current;
+    setLoading(true);
+    setError("");
+    try {
+      const { data, error: loadError } = await loadMeals(ids.clientId, weekStart, weekEnd);
+      if (id !== request.current) return;
+      if (loadError) {
+        setError(isMissingNutritionSchema(loadError) ? t("meal.migrationMissing") : loadError.message);
+        return;
+      }
+      const rows = (data || []) as unknown as Meal[];
+      setMeals(rows);
+      setLoadedWeek(weekStart);
+      setPhotos(new Map());
       setLoading(false);
-      return;
+      // A missing or expired photo URL must not hide the saved meal details.
+      const urls = await signedPhotoUrls(rows.flatMap((m) => (m.photo_path ? [m.photo_path] : []))).catch(() => new Map<string, string>());
+      if (id === request.current) setPhotos(urls);
+    } catch (failure) {
+      if (id === request.current) setError(failure instanceof Error ? failure.message : t("common.unavailable"));
+    } finally {
+      if (id === request.current) setLoading(false);
     }
-    const rows = (data || []) as unknown as Meal[];
-    setMeals(rows);
-    setLoading(false);
-    setPhotos(await signedPhotoUrls(rows.flatMap((m) => (m.photo_path ? [m.photo_path] : []))));
   }, [ids, weekStart, weekEnd, t]);
 
   useEffect(() => {
     void Promise.resolve().then(load);
+    return () => { request.current += 1; };
   }, [load]);
+
+  useEffect(() => {
+    if (editor && !loading && loadedWeek === weekStart) editorRef.current?.scrollIntoView({ block: "start" });
+  }, [editor, loading, loadedWeek, weekStart]);
 
   const dayMeals = useMemo(() => meals.filter((m) => mealDay(m) === day), [meals, day]);
   const week = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
   const dayTotal = totals(dayMeals);
   const goal = nutritionGoalOn(goals, day);
-  const over = Boolean(goal && dayTotal.known.kcal && Math.round(dayTotal.sum.kcal) > goal.kcal);
+  const over = Boolean(goal && dayTotal.complete.kcal && dayTotal.known.kcal && Math.round(dayTotal.sum.kcal) > goal.kcal);
 
-  function newMeal() {
+  function newMeal(mode: MealDraft["mode"] = "detailed") {
     setMessage("");
-    setEditor(emptyMeal(day));
+    setEditor(emptyMeal(day, mode));
   }
 
   function editMeal(meal: Meal) {
@@ -150,17 +172,25 @@ export default function ClientNutritionPage() {
     return (
       <div>
         <PageTitle eyebrow={t("nav.nutrition")} title={t("meal.pageTitle")} />
-        <p className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p>
+        <p role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p>
+        {ids ? <button type="button" onClick={() => void load()} className="mt-3 min-h-12 w-full rounded-2xl border border-white/15 text-sm font-semibold">{t("common.retry")}</button> : null}
       </div>
     );
   }
-  if (!ids || loading) return <PageSkeleton />;
+  if (!ids || loading || loadedWeek !== weekStart) return <PageSkeleton />;
 
   return (
     <div className="space-y-4">
       <PageTitle eyebrow={t("nav.nutrition")} title={t("meal.pageTitle")} subtitle={t("meal.pageSubtitle")} />
 
+      {!editor ? (
+        <div className="grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => newMeal("detailed")} className="min-h-14 rounded-2xl bg-yellow-400 px-2 text-sm font-semibold text-black">+ {t("meal.log")}</button>
+          <button type="button" onClick={() => newMeal("photo_only")} className="min-h-14 rounded-2xl border border-white/20 px-2 text-sm font-semibold text-white">{t("meal.takePhoto")}</button>
+        </div>
+      ) : null}
       <PlanLink clientId={ids.clientId} />
+      {ids.hasCoach ? <Link href="/client/chat" className="flex min-h-11 items-center gap-2 text-sm font-semibold text-yellow-300">{t("chat.title")} <span aria-hidden="true">→</span></Link> : null}
 
       <Link href="/client/library" prefetch className="flex min-h-12 items-center justify-between rounded-2xl border border-yellow-400/40 px-4 text-sm font-bold text-yellow-200">
         {t("library.openFromNutrition")} <span aria-hidden="true">→</span>
@@ -200,12 +230,12 @@ export default function ClientNutritionPage() {
           <p className="mt-2 text-sm text-zinc-400">{t("meal.noMealsDay")}</p>
         ) : dayTotal.hasAny ? (
           <>
-            <p className="mt-1 text-4xl font-black text-white">{dayTotal.known.kcal ? fmt(dayTotal.sum.kcal) : "?"} <span className="text-base font-bold text-zinc-400">kcal</span></p>
+            <p className="mt-1 text-4xl font-black text-white">{loggedNutrient(dayTotal.sum.kcal, dayTotal.known.kcal, dayTotal.complete.kcal).text} <span className="text-base font-bold text-zinc-400">kcal</span></p>
             <div className="mt-2 grid grid-cols-3 gap-2 text-center text-xs">
               {(["protein_g", "carbs_g", "fat_g"] as const).map((key) => (
                 <div key={key} className="rounded-2xl bg-black/40 p-2">
                   <p className="text-zinc-500">{t(`meal.${key}`)}</p>
-                  <p className="text-base font-black text-white">{dayTotal.known[key] ? `${fmt(dayTotal.sum[key])} g` : t("food.unknown")}</p>
+                  <p className="text-base font-black text-white">{`${loggedNutrient(dayTotal.sum[key], dayTotal.known[key], dayTotal.complete[key]).text} g`}</p>
                 </div>
               ))}
             </div>
@@ -214,6 +244,7 @@ export default function ClientNutritionPage() {
         ) : (
           <p className="mt-2 text-sm text-zinc-300">{dayTotal.photoOnly === dayMeals.length ? t("meal.photoOnlyDay", { count: dayTotal.photoOnly }) : t("meal.unknownDay", { count: dayMeals.length })}</p>
         )}
+        {goal && dayMeals.length === 0 ? <p className="mt-2 text-sm text-zinc-400">{t("meal.noMealsDay")}</p> : null}
         {goal && dayMeals.length > 0 && !dayTotal.allComplete ? <p className="mt-3 text-sm text-amber-200">{dayTotal.photoOnly ? t("meal.partialDay", { count: dayTotal.photoOnly }) : t("meal.partialDayFoods")}</p> : null}
         <Link href="/client/goals" className="mt-1 inline-flex min-h-11 items-center text-sm font-bold text-yellow-300">{t("goal.myGoals")} →</Link>
       </section>
@@ -221,13 +252,13 @@ export default function ClientNutritionPage() {
       {goal && over ? (
         <p role="status" className="rounded-2xl bg-rose-400/15 p-3 text-sm text-rose-100">
           {t("goal.overClient", { count: Math.round(dayTotal.sum.kcal - goal.kcal).toLocaleString() })}
-          {ids.hasCoach && coachIsNotified(dayTotal.sum.kcal, goal.kcal, day) ? ` ${t("goal.coachTold")}` : ""}
         </p>
       ) : null}
 
       {message ? <p role="status" className="rounded-2xl border border-yellow-400/30 bg-yellow-400/10 p-3 text-sm text-yellow-100">{message}</p> : null}
 
       {editor ? (
+        <div ref={editorRef} className="scroll-mt-24">
         <MealForm
           key={editor.draft.id ?? `new-${editor.copiedFrom ?? ""}`}
           clientId={ids.clientId}
@@ -239,17 +270,16 @@ export default function ClientNutritionPage() {
             setEditor(null);
             void load();
           }}
-          onSaved={() => {
+          onSaved={(eatenAt) => {
+            const savedDay = eatenAt.slice(0, 10);
             setEditor(null);
             setMessage(t("meal.saved"));
-            void load();
+            setDay(savedDay);
+            if (weekStartOf(savedDay) === weekStart) void load();
           }}
         />
-      ) : (
-        <button type="button" onClick={newMeal} className="min-h-14 w-full rounded-2xl bg-yellow-400 text-base font-black text-black">
-          + {t("meal.log")}
-        </button>
-      )}
+        </div>
+      ) : null}
 
       <div className="space-y-3">
         {dayMeals.map((meal) => (

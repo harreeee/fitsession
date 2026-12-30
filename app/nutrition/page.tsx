@@ -257,7 +257,7 @@ export default function NutritionPage() {
       if (goalRes.error) setPartial(isMissingGoalSchema(goalRes.error) ? t("nut.partial") : goalRes.error.message);
       else setGoals((goalRes.data || []) as GoalRow[]);
       try {
-        setMeals(await fetchAllPages<MealRow>((from, to) => supabase.from("meals").select("id, client_id, eaten_at, review_status").gte("eaten_at", since).order("eaten_at", { ascending: false }).order("id").range(from, to)));
+        setMeals(await fetchAllPages<MealRow>((from, to) => supabase.from("meals").select("id, client_id, eaten_at, review_status").or(`review_status.eq.pending,eaten_at.gte.${since}`).order("eaten_at", { ascending: false }).order("id").range(from, to)));
       } catch (failure) {
         setPartial(t("nut.partialMeals", { message: failure instanceof Error ? failure.message : String(failure) }));
       }

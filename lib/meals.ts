@@ -86,7 +86,7 @@ export function totals(meals: Pick<Meal, "mode" | "meal_items">[]) {
 export function dayStatus(meals: Pick<Meal, "mode" | "meal_items">[]): "missing" | "photo_only" | "partial" | "complete" {
   if (!meals.length) return "missing";
   if (meals.every((m) => m.mode === "photo_only" || !m.meal_items?.length)) return "photo_only";
-  return totals(meals).complete.kcal ? "complete" : "partial";
+  return totals(meals).allComplete ? "complete" : "partial";
 }
 
 export function dayRange(day: string) {
