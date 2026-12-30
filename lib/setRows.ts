@@ -48,12 +48,12 @@ export function lighter(fromKg: number, times: number, percent: number, unit: We
   return Number(typedToKg(String(unit === "lb" ? Math.round(shown) : Math.round(shown * 2) / 2), unit));
 }
 
-export type SetFacts = { measure: Measure; loadPer?: LoadPer | null; perSide?: boolean; /** A warm-up or cool-down exercise: none of its sets is a working set. */ warmup?: boolean };
+export type SetFacts = { measure: Measure; loadPer?: LoadPer | null; perSide?: boolean; /** A warm-up or cool-down exercise: none of its sets is a working set. */ warmup?: boolean; /** An old record that never said what was counted; it stays so until the person chooses. */ unclassified?: boolean };
 /** A row as it is sent to be recorded. */
 export function savedSet(row: SetRow, facts: SetFacts) {
   const counted = row.reps.trim() || null;
   const kind = facts.warmup ? "warmup" : row.kind;
-  const set: { weight_kg: string | null; measure: Measure; reps: string | null; amount?: string | null; kind?: SetKind; load_per?: LoadPer; per_side?: true } = { weight_kg: row.kg.trim() || null, measure: facts.measure, reps: facts.measure === "reps" ? counted : null };
+  const set: { weight_kg: string | null; measure: Measure | null; reps: string | null; amount?: string | null; kind?: SetKind; load_per?: LoadPer; per_side?: true } = { weight_kg: row.kg.trim() || null, measure: facts.unclassified ? null : facts.measure, reps: facts.measure === "reps" ? counted : null };
   if (facts.measure !== "reps") set.amount = counted;
   if (kind) set.kind = kind;
   if (facts.loadPer) set.load_per = facts.loadPer;

@@ -2,7 +2,8 @@
 
 import { useMemo, useState, type ReactNode } from "react";
 import { UnitSwitch } from "@/components/workouts/WeightInput";
-import { bodyChange, change, movePeriod, periodAt, review, reviewMonth, totals, trend, type BlockResult, type PeriodKind, type Standing, type Weighed } from "@/lib/analytics";
+import { fromCm, readLengthUnit } from "@/components/progress/BodyPanels";
+import { bodyChange, bodyChanges, change, movePeriod, periodAt, review, reviewMonth, totals, trend, type BlockResult, type Measured, type PeriodKind, type Standing, type Weighed } from "@/lib/analytics";
 import { businessDate } from "@/lib/businessTime";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { liftNumber, showLift, unitName, useLiftUnit } from "@/lib/liftUnit";
@@ -18,8 +19,9 @@ const TONE: Record<Standing, string> = { improved: "text-emerald-300", maintaine
 export const blockText = (r: BlockResult) => (r.measure === "seconds" ? clockText(r.amount) : `${r.amount}${r.extra_reps ? ` + ${r.extra_reps}` : ""}`);
 
 /** Training at a glance for a week or a month, now or earlier. For a client or a trainer's own training. */
-export default function TrainingOverview({ sessions, weights, month, program, children }: {
-  sessions: WorkoutSession[]; weights?: Weighed[];
+export default function TrainingOverview({ sessions, weights = [], measured = [], month, program, children }: {
+  sessions: WorkoutSession[];
+  /** Null: could not be read, which is said and not shown as no measurement. */ weights?: Weighed[] | null; measured?: Measured[] | null;
   /** Opens on the review of this month. */ month?: string | null;
   /** Finished and required workouts of the current program cycle. */ program?: { title: string; done: number; total: number } | null;
   /** One exercise in detail, opened on demand. */ children?: ReactNode;
@@ -36,13 +38,15 @@ export default function TrainingOverview({ sessions, weights, month, program, ch
   const bars = useMemo(() => trend(sessions, period), [sessions, period]);
   const all = useMemo(() => totals(sessions), [sessions]);
   const body = useMemo(() => bodyChange(weights || [], period.from, data.until), [weights, period.from, data.until]);
+  const tape = useMemo(() => bodyChanges(measured || [], period.from, data.until), [measured, period.from, data.until]);
   const oldest = useMemo(() => (sessions.length ? businessDate(sessions.reduce((a, b) => (a.performed_at < b.performed_at ? a : b)).performed_at) : today), [sessions, today]);
 
+  const [length] = useState(readLengthUnit);
   const name = unitName(unit);
   const short = (day: string) => date(at(day), { day: "numeric", month: "short" });
   const total = (kg: number) => Math.round(liftNumber(kg, unit)).toLocaleString();
   const move = (by: number) => setChosen({ kind, day: movePeriod(period, by).from });
-  if (!sessions.length) return <><section className={card}><h2 className="text-lg font-semibold text-white">{t("stats.title")}</h2><p className="mt-1 text-sm leading-6 text-zinc-300">{t("stats.empty")}</p></section>{children}</>;
+  if (!sessions.length && !weights?.length && !measured?.length) return <><section id="month-review" className={card}><h2 className="text-lg font-semibold text-white">{t("stats.title")}</h2><p className="mt-1 text-sm leading-6 text-zinc-300">{t("stats.empty")}</p></section>{children}</>;
 
   const { now, then } = data;
   function delta(value: number, before: number, write: (n: number) => string = (n) => n.toLocaleString()) {
@@ -133,6 +137,7 @@ export default function TrainingOverview({ sessions, weights, month, program, ch
           </div>
         ) : null}
 
+        {weights === null || measured === null ? <p role="alert" className={`${line} text-sm text-rose-200`}>{t("body.failed")}</p> : null}
         {body ? (
           <div className={line}>
             <p className="text-base text-white">{t("progress.weight")}: <strong>{showLift(body.last.kg, unit)}</strong>{body.change === null ? "" : ` (${body.change > 0 ? "+" : body.change < 0 ? "−" : "±"}${Math.abs(liftNumber(body.last.kg, unit) - liftNumber(body.first.kg, unit)).toFixed(1)} ${name})`}</p>
@@ -140,8 +145,16 @@ export default function TrainingOverview({ sessions, weights, month, program, ch
           </div>
         ) : null}
 
-        <p className={`${line} text-sm text-zinc-200`}>{t("stats.allTime", { workouts: all.workouts.toLocaleString(), sets: all.sets.toLocaleString(), volume: total(all.volume), unit: name })}</p>
-        <details className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-yellow-300">{t("stats.howTitle")}</summary><p className="text-sm leading-6 text-zinc-300">{t("stats.how")}{now.unweighted ? ` ${t("stats.unweighted", { count: now.unweighted })}` : ""}{now.unknown ? ` ${t("stats.unknown", { count: now.unknown })}` : ""}</p></details>
+        {tape.length ? (
+          <div className={line}>
+            <h3 className="text-base font-semibold text-white">{t("measure.title")}</h3>
+            <ul className="mt-1 divide-y divide-white/[0.07]">{tape.map((m) => <li key={m.metric} className="py-2"><p className="flex justify-between gap-3 text-base text-white"><span>{t(`measure.${m.metric}` as MessageKey)}</span><span className="tabular-nums"><strong>{fromCm(m.last.value, length).toFixed(1)} {length}</strong>{m.change === null ? "" : ` (${m.change > 0 ? "+" : m.change < 0 ? "−" : "±"}${Math.abs(fromCm(m.change, length)).toFixed(1)})`}</span></p><p className="text-sm text-zinc-300">{m.change === null ? short(m.last.day) : `${short(m.first.day)} → ${short(m.last.day)}`}</p></li>)}</ul>
+          </div>
+        ) : null}
+
+        {now.unclassified ? <p className={`${line} text-sm leading-5 text-amber-100`}>{t("stats.unclassified", { count: now.unclassified })}</p> : null}
+        <p className={`${line} text-sm text-zinc-200`}>{t(all.unclassified ? "stats.allTimeMixed" : "stats.allTime", { old: all.unclassified, workouts: all.workouts.toLocaleString(), sets: all.sets.toLocaleString(), volume: total(all.volume), unit: name })}</p>
+        <details className="mt-1"><summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-yellow-300">{t("stats.howTitle")}</summary><p className="text-sm leading-6 text-zinc-300">{t("stats.how")}{now.unweighted ? ` ${t("stats.unweighted", { count: now.unweighted })}` : ""}{""}</p></details>
       </section>
       {children ? <details className={card}><summary className="flex min-h-11 cursor-pointer items-center justify-between gap-3 text-lg font-semibold text-white">{t("stats.oneExercise")}<span aria-hidden="true" className="text-yellow-300">▾</span></summary><div className="mt-2">{children}</div></details> : null}
     </div>

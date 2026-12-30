@@ -1,15 +1,19 @@
 // The one place where training is turned into numbers. Every screen reads from here.
 //
 // Workout      a saved session with at least one completed set or block result.
+// Exercise     its library id. Two exercises with one name are two; one that was renamed stays one. Equipment is part of the
+//              library exercise; how the weight was held and one side at a time make further variants that are never mixed.
 // Working set  a completed set of an exercise. Warm-ups are not; a drop or a short set after it is a segment, counted apart.
+// Unclassified an old set that does not say whether reps or seconds were counted. It is shown as such and used in nothing else.
 // Volume       kg × completed reps, drops included once. Twice the weight when it was given for each hand or side,
 //              twice the reps when they were done on each side. Without a stated convention the recorded weight is used as it is.
 //              Seconds, metres, rounds, warm-ups and sets without a weight are not in it; a missing weight is unknown, not zero.
 // Record       more weight at the same reps, or more reps at the same weight, than anything before the period,
-//              in the same variant of the exercise. A first time or a tie is not a record.
+//              in the same variant of the exercise. A first time or a tie is not a record, and none is claimed while an
+//              earlier unclassified set, or one whose exercise is not certain, was at least as good.
 // Days are Toronto days, weeks run Monday to Sunday, months are calendar months.
 import { addDays, businessDate } from "@/lib/businessTime";
-import type { SavedSet, SetLog, WorkoutSession } from "@/lib/workouts";
+import { exerciseKey, type SavedSet, type SetLog, type WorkoutSession } from "@/lib/workouts";
 
 export type BlockResult = { name: string; protocol: string; measure: "rounds" | "seconds" | "reps"; amount: number; extra_reps?: number };
 export type Trained = Pick<WorkoutSession, "performed_at" | "workout_set_logs"> & { id?: string; duration_seconds?: number | null; results?: BlockResult[] | null };
@@ -18,27 +22,27 @@ export type Weighed = { day: string; kg: number };
 /* ---- One recorded set ---- */
 
 export type Result = {
-  exercise: string; name: string; name_en: string | null;
-  kind: SetLog["kind"]; /** Unknown: an old record that may be seconds. */ measure: "reps" | "seconds" | "meters" | "rounds" | "unknown";
+  /** The library id; the name only for an exercise that has none. */ exercise: string; id: string | null; name: string; name_en: string | null;
+  kind: SetLog["kind"]; /** Unclassified: an old record that does not say what was counted. */ measure: "reps" | "seconds" | "meters" | "rounds" | "unclassified";
   kg: number | null; count: number; each: boolean; perSide: boolean;
   /** Only sets of one variant are ever compared. */ variant: string;
 };
-const HELD = /plank|hold|carry|treadmill|walk|bike|rope|climber|giữ tĩnh/i;
 /** A completed set, or null when nothing was counted. */
-export function readSet(log: SetLog): Result | null {
+export function readSet(log: SetLog | SavedSet): Result | null {
   const count = Number((log.measure && log.measure !== "reps" ? log.amount : log.reps) ?? 0);
   if (!(count > 0)) return null;
-  // Before measures were recorded, seconds were typed as reps. Nothing says which: such a set is unknown, not guessed.
-  const measure = log.measure || (count > 60 || HELD.test(`${log.exercise_name_en || ""} ${log.exercise_name}`) ? "unknown" : "reps");
+  // Before measures were kept, seconds were typed in the same box as reps. Nothing says which, so nothing is assumed.
+  const measure = log.measure || "unclassified";
   const kg = log.weight_kg === null || log.weight_kg === undefined ? null : Number(log.weight_kg);
-  const exercise = log.exercise_name;
+  const exercise = exerciseKey(log);
   return {
-    exercise, name: log.exercise_name, name_en: log.exercise_name_en, kind: log.kind ?? null, measure, kg, count, each: log.load_per === "each", perSide: Boolean(log.per_side),
+    exercise, id: log.exercise_id || null, name: log.exercise_name, name_en: log.exercise_name_en, kind: log.kind ?? null, measure, kg, count, each: log.load_per === "each", perSide: Boolean(log.per_side),
     variant: [exercise, measure, log.load_per || "", log.per_side ? "side" : ""].join("|"),
   };
 }
 const resultsOf = (session: Trained) => (session.workout_set_logs || []).map(readSet).filter((r): r is Result => r !== null);
-const isWorking = (r: Result) => !r.kind;
+/** Verified only: an old set that does not say what it was is counted apart. */
+const isWorking = (r: Result) => !r.kind && r.measure !== "unclassified";
 export const volumeOf = (r: Result) => (r.measure === "reps" && r.kind !== "warmup" && r.kg ? r.kg * (r.each ? 2 : 1) * r.count * (r.perSide ? 2 : 1) : 0);
 
 /* ---- Periods ---- */
@@ -83,7 +87,7 @@ export const within = <S extends Trained>(sessions: S[], from: string, to: strin
 
 /* ---- Totals ---- */
 
-export type Totals = { workouts: number; days: number; sets: number; segments: number; reps: number; volume: number; /** Working sets of reps without a weight. */ unweighted: number; /** Old sets that may be seconds. */ unknown: number; seconds: number; timed: number };
+export type Totals = { workouts: number; days: number; sets: number; segments: number; reps: number; volume: number; /** Working sets of reps without a weight. */ unweighted: number; /** Old sets that do not say what was counted: in no other number here. */ unclassified: number; seconds: number; timed: number };
 export function totals(sessions: Trained[]): Totals {
   const done = finished(sessions);
   const all = done.flatMap(resultsOf);
@@ -94,7 +98,7 @@ export function totals(sessions: Trained[]): Totals {
     sets: working.length, segments: all.filter((r) => r.kind === "drop" || r.kind === "mini").length,
     reps: all.filter((r) => r.measure === "reps" && r.kind !== "warmup").reduce((sum, r) => sum + r.count * (r.perSide ? 2 : 1), 0),
     volume: all.reduce((sum, r) => sum + volumeOf(r), 0),
-    unweighted: working.filter((r) => r.measure === "reps" && r.kg === null).length, unknown: working.filter((r) => r.measure === "unknown").length,
+    unweighted: working.filter((r) => r.measure === "reps" && r.kg === null).length, unclassified: all.filter((r) => r.measure === "unclassified").length,
     seconds: timed.reduce((sum, s) => sum + s.duration_seconds!, 0), timed: timed.length,
   };
 }
@@ -107,13 +111,13 @@ export function change(now: number, before: number) {
 
 const near = (a: number, b: number) => Math.abs(a - b) < 0.06; // 45 lb is stored as 20.41 kg
 type Best = { kg: number; reps: number; at: string };
-type Named = { variant: string; name: string; name_en: string | null };
+type Named = { variant: string; exercise: string; name: string; name_en: string | null };
 /** Completed working sets with reps and a weight, by variant. */
 function lifts(sessions: Trained[]) {
   const map = new Map<string, Named & { sets: Best[] }>();
   for (const s of sessions) for (const r of resultsOf(s)) {
     if (!isWorking(r) || r.measure !== "reps" || r.kg === null) continue;
-    const entry = map.get(r.variant) || { variant: r.variant, name: r.name, name_en: r.name_en, sets: [] };
+    const entry = map.get(r.variant) || { variant: r.variant, exercise: r.exercise, name: r.name, name_en: r.name_en, sets: [] };
     entry.sets.push({ kg: r.kg, reps: r.count, at: s.performed_at });
     map.set(r.variant, entry);
   }
@@ -125,31 +129,41 @@ export function beats(set: { kg: number; reps: number }, earlier: Best[]): Best 
   const same = earlier.filter((e) => (e.reps === set.reps && e.kg < set.kg) || (near(e.kg, set.kg) && e.reps < set.reps));
   return same.length ? same.reduce((a, b) => (b.kg - a.kg || b.reps - a.reps) > 0 ? b : a) : null;
 }
+/** Earlier sets that cannot be compared but may have been this exercise: they rule a record out, they never make one. */
+function doubts(rows: Result[]) {
+  const unsure = rows.filter((r) => r.kg !== null && (r.measure === "unclassified" || !r.id));
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+  return (set: { variant: string; id: string | null; name: string; kg: number; reps: number }) => unsure.some((r) => r.variant !== set.variant && (r.id && set.id ? r.id === set.id : same(r.name, set.name)) && (r.kg! > set.kg || near(r.kg!, set.kg)) && r.count >= set.reps);
+}
 /** The biggest verified record among these sets, by the same rule as the progress screens. */
 export function personalBest(sets: SavedSet[], earlier: SavedSet[]) {
-  const read = (rows: SavedSet[]) => rows.map((row) => ({ row, r: readSet(row as SetLog) })).flatMap(({ row, r }) => (r && !r.kind && r.measure === "reps" && r.kg !== null ? [{ row, variant: r.variant, kg: r.kg, reps: r.count, at: "" }] : []));
-  const old = read(earlier);
+  const read = (rows: SavedSet[]) => rows.flatMap((row) => { const r = readSet(row); return r ? [{ row, r }] : []; });
+  const old = read(earlier), doubt = doubts(old.map(({ r }) => r));
   let best: { set: SavedSet; gain: number } | null = null;
-  for (const set of read(sets)) {
-    const beaten = beats(set, old.filter((o) => o.variant === set.variant));
-    const gain = beaten ? (set.kg / (beaten.kg || 1)) * (set.reps / beaten.reps) : 0;
-    if (beaten && (!best || gain > best.gain)) best = { set: set.row, gain };
+  for (const { row, r } of read(sets)) {
+    if (!isWorking(r) || r.measure !== "reps" || r.kg === null) continue;
+    const now = { kg: r.kg, reps: r.count };
+    const beaten = beats(now, old.filter((o) => isWorking(o.r) && o.r.variant === r.variant && o.r.kg !== null).map((o) => ({ kg: o.r.kg!, reps: o.r.count, at: "" })));
+    if (!beaten || doubt({ ...now, variant: r.variant, id: r.id, name: r.name })) continue;
+    const gain = (now.kg / (beaten.kg || 1)) * (now.reps / beaten.reps);
+    if (!best || gain > best.gain) best = { set: row, gain };
   }
   return best?.set ?? null;
 }
 export type LiftRecord = Named & { from: Best; to: Best };
 /** One record at most for an exercise in a period: its heaviest. */
 export function records(sessions: Trained[], from: string, to: string): LiftRecord[] {
-  const earlier = lifts(sessions.filter((s) => businessDate(s.performed_at) < from));
+  const past = sessions.filter((s) => businessDate(s.performed_at) < from);
+  const earlier = lifts(past), doubt = doubts(past.flatMap(resultsOf));
   const found = new Map<string, LiftRecord>();
   const inside = [...within(sessions, from, to)].sort((a, b) => a.performed_at.localeCompare(b.performed_at));
-  for (const [variant, { sets, name, name_en }] of lifts(inside)) {
+  for (const [variant, { sets, exercise, name, name_en }] of lifts(inside)) {
     const history = earlier.get(variant)?.sets;
     if (!history) continue;
     for (const set of sets) {
       const beaten = beats(set, history);
-      const now = found.get(name);
-      if (beaten && (!now || set.kg > now.to.kg || (near(set.kg, now.to.kg) && set.reps > now.to.reps))) found.set(name, { variant, name, name_en, from: beaten, to: set });
+      const now = found.get(exercise);
+      if (beaten && !doubt({ variant, id: exercise.startsWith("name:") ? null : exercise, name, kg: set.kg, reps: set.reps }) && (!now || set.kg > now.to.kg || (near(set.kg, now.to.kg) && set.reps > now.to.reps))) found.set(exercise, { variant, exercise, name, name_en, from: beaten, to: set });
     }
   }
   return [...found.values()].sort((a, b) => b.to.kg / (b.from.kg || 1) - a.to.kg / (a.from.kg || 1));
@@ -209,6 +223,11 @@ export function review(sessions: Trained[], period: Period, today: string) {
 /** This period and the seven before it. */
 export const trend = (sessions: Trained[], period: Period, count = 8) => Array.from({ length: count }, (_, i) => { const p = movePeriod(period, i - count + 1); return { ...p, ...totals(within(sessions, p.from, p.to)) }; });
 
+export type Measured = { day: string; metric: string; value: number };
+/** Every tape measurement of a period as its first and latest value, in centimetres. */
+export function bodyChanges(rows: Measured[], from: string, to: string) {
+  return [...new Set(rows.map((r) => r.metric))].flatMap((metric) => { const c = bodyChange(rows.filter((r) => r.metric === metric).map((r) => ({ day: r.day, kg: r.value })), from, to); return c ? [{ metric, first: { day: c.first.day, value: c.first.kg }, last: { day: c.last.day, value: c.last.kg }, change: c.change }] : []; });
+}
 /** Body change inside a period: its first and latest measurements, with their days. */
 export function bodyChange(rows: Weighed[], from: string, to: string) {
   const inside = rows.filter((r) => r.day >= from && r.day <= to).sort((a, b) => a.day.localeCompare(b.day));
@@ -235,7 +254,8 @@ const better = (a: StrengthPoint, b: StrengthPoint) => (a.kg ?? 0) - (b.kg ?? 0)
 export function strengthHistory(sessions: Trained[]): ExerciseHistory[] {
   const found = new Map<string, { first: Result; points: Map<string, StrengthPoint[]> }>();
   for (const s of sessions) for (const r of resultsOf(s)) {
-    if (!isWorking(r)) continue;
+    // Old sets that do not say what was counted have a line of their own.
+    if (r.kind) continue;
     const entry = found.get(r.variant) || { first: r, points: new Map<string, StrengthPoint[]>() };
     entry.points.set(s.performed_at, [...(entry.points.get(s.performed_at) || []), { at: s.performed_at, kg: r.kg && r.kg > 0 ? r.kg : null, reps: r.count }]);
     found.set(r.variant, entry);

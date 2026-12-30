@@ -22,10 +22,10 @@ export async function celebrateWorkout(o: {
 }) {
   const { t, lang } = o;
   const [earlier] = await Promise.all([
-    o.earlier || (o.sessionId && o.clientId ? loadEarlierSets(o.clientId, [...new Set(o.sets.map((set) => set.exercise_name))], o.sessionId) : []),
+    o.earlier || (o.sessionId && o.clientId ? loadEarlierSets(o.clientId, o.sets, o.sessionId) : []),
     prepareCelebrations(),
   ]);
-  const best = personalBest(o.sets, earlier);
+  const best = earlier ? personalBest(o.sets, earlier) : null;
   const done = totals([{ performed_at: new Date().toISOString(), workout_set_logs: o.sets as SetLog[] }]);
   if (!o.sets.length) return;
   const count = done.sets || o.sets.length;

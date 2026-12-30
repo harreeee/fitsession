@@ -89,7 +89,7 @@ export default function StartSessionPage() {
     setProgram(overview.data[0]?.program || null);
     setOpenDrafts(drafts);
     setBusy(false);
-    const failure = workoutRes.error || sessionRes.error;
+    const failure = workoutRes.error || sessionRes.error || overview.error;
     if (failure) {
       setError(isMissingWorkoutSchema(failure) ? t("workout.migrationMissing") : failure.message);
       return;

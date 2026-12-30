@@ -5,14 +5,16 @@ import { useRouter } from "next/navigation";
 import EditExercise from "@/components/programs/EditExercise";
 import LastAndNext from "@/components/workouts/LastAndNext";
 import { useLiftUnit } from "@/lib/liftUnit";
-import { itemGoal, nextWeights } from "@/lib/nextWeight";
+import { itemGoal, lastOfExercise, nextWeights } from "@/lib/nextWeight";
+import LoadFailed from "@/components/ui/LoadFailed";
+import { useReturn } from "@/lib/useReturn";
 import MyMeasures from "@/components/fitness/MyMeasures";
 import LibraryStart from "@/components/fitness/LibraryStart";
 import ProgramDayList from "@/components/programs/ProgramDayList";
 import ProgramSummary from "@/components/programs/ProgramSummary";
 import TrainingOverview, { blockText } from "@/components/progress/TrainingOverview";
 import { businessDate } from "@/lib/businessTime";
-import { blockProgress, monthOf, reviewMonth, type Weighed } from "@/lib/analytics";
+import { blockProgress, monthOf, reviewMonth } from "@/lib/analytics";
 import StrengthPanel from "@/components/progress/StrengthPanel";
 import TrainerNav from "@/components/TrainerNav";
 import { PageSkeleton } from "@/components/ui/PageTitle";
@@ -21,7 +23,7 @@ import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
-import { fromRoutine, isMissingMyFitness, loadMyFitness, MY_STORE, planOf, routineItems, withPlan, type MyProgram, type PastProgram, type Routine } from "@/lib/myFitness";
+import { fromRoutine, isMissingMyFitness, loadMyFitness, MY_STORE, planOf, routineItems, withPlan, type Measure, type MyProgram, type PastProgram, type Routine } from "@/lib/myFitness";
 import { getHomePathForRole } from "@/lib/roleHomePath";
 import { supabase } from "@/lib/supabaseClient";
 import { GroupLine, Tag } from "@/components/workouts/WorkoutPlan";
@@ -50,7 +52,7 @@ export default function MyFitnessPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [weights, setWeights] = useState<Weighed[]>([]);
+  const [measures, setMeasures] = useState<Measure[] | null>([]);
   const [looking] = useState(() => reviewMonth(businessDate()));
 
   const load = useCallback(async (id: string) => {
@@ -65,7 +67,7 @@ export default function MyFitnessPage() {
       setRoutines(data.routines);
       setSessions(data.sessions);
       setPast(data.past);
-      setWeights(data.weights);
+      setMeasures(data.measures);
     }
     setLoading(false);
     return data.program;
@@ -92,15 +94,17 @@ export default function MyFitnessPage() {
     });
     const { data: watch } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_OUT") return;
-      setOwn(null); setProgram(null); setRoutines([]); setSessions([]); setPast([]); setWeights([]); setUserId("");
+      setOwn(null); setProgram(null); setRoutines([]); setSessions([]); setPast([]); setMeasures([]); setUserId("");
       router.replace("/login");
     });
     return () => { alive = false; watch.subscription.unsubscribe(); };
   }, [router, load, t, lang]);
 
+  const weights = useMemo(() => measures && measures.filter((m) => m.metric === "weight").map((m) => ({ day: m.day, kg: m.value })), [measures]);
+  const measured = useMemo(() => measures && measures.filter((m) => m.metric !== "weight"), [measures]);
   const lastByName = useMemo(() => lastSetsByName(sessions), [sessions]);
   const blockBest = (protocol: string) => { const best = blockProgress(sessions, "0000-01-01", "9999-12-31").find((b) => b.protocol === protocol); return best ? blockText(best.now) : undefined; };
-  const recent = useMemo(() => [...lastByName.values()].map(([log]) => ({ name: log.exercise_name, name_en: log.exercise_name_en })), [lastByName]);
+  const recent = useMemo(() => [...lastByName.values()].map(([log]) => ({ id: log.exercise_id, name: log.exercise_name, name_en: log.exercise_name_en })), [lastByName]);
   const next = program?.days.find((d) => d.id === program.next_id) || null;
 
   function open(workout: OwnWorkout) {
@@ -108,6 +112,8 @@ export default function MyFitnessPage() {
     setOwn(workout);
     window.scrollTo({ top: 0 });
   }
+  // While a workout is being typed nothing under it changes.
+  useReturn(() => load(userId), Boolean(userId) && !own);
   /** One unfinished workout at a time: starting another asks first. */
   function begin(workout: OwnWorkout) {
     if (readOwnDraft(userId) && !window.confirm(t("own.confirmReplace"))) return;
@@ -145,7 +151,7 @@ export default function MyFitnessPage() {
 
   const itemList = (dayId: string, items: Routine["items"]) => { const place = places(items.map(groupOf)); return (
     <ul className="mt-1 divide-y divide-white/[0.07] text-sm text-zinc-200">
-      {items.map((item, index) => { const last = lastByName.get(item.exercise_name); return <li key={item.id} className="py-2"><GroupLine place={place[index]} /><EditExercise dayId={dayId} item={item} library={MY_STORE.library} onSaved={() => load(userId)}><p className="text-base"><Tag place={place[index]} /><span className="font-semibold text-white">{rowNames(item, lang).title}</span>{item.plan?.block.choose ? <span className="text-zinc-400"> · {item.plan.block.block_name}</span> : null}{item.reps ? ` · ${prescription(item, t)}` : ""}{item.video_url || item.plan?.source_video ? <> · <a href={item.video_url || item.plan?.source_video} target="_blank" rel="noreferrer" className="text-yellow-300 underline">{t("workout.watch")}</a></> : null}</p><LastAndNext last={last} next={nextWeights(last, setCount(item), itemGoal(item), unit)} /></EditExercise></li>; })}
+      {items.map((item, index) => { const last = lastOfExercise(lastByName, item); return <li key={item.id} className="py-2"><GroupLine place={place[index]} /><EditExercise dayId={dayId} item={item} library={MY_STORE.library} onSaved={() => load(userId)}><p className="text-base"><Tag place={place[index]} /><span className="font-semibold text-white">{rowNames(item, lang).title}</span>{item.plan?.block.choose ? <span className="text-zinc-400"> · {item.plan.block.block_name}</span> : null}{item.reps ? ` · ${prescription(item, t)}` : ""}{item.video_url || item.plan?.source_video ? <> · <a href={item.video_url || item.plan?.source_video} target="_blank" rel="noreferrer" className="text-yellow-300 underline">{t("workout.watch")}</a></> : null}</p><LastAndNext last={last} next={nextWeights(last, setCount(item), itemGoal(item), unit)} /></EditExercise></li>; })}
     </ul>
   ); };
   // The one next step: the unfinished workout, or the program's next one.
@@ -161,7 +167,7 @@ export default function MyFitnessPage() {
         <h1 className="text-[28px] font-semibold leading-tight">{t(own ? "own.title" : "nav.myFitness")}</h1>
         {own ? null : <p className="mt-1 text-sm text-zinc-300">{t("my.private")}</p>}
 
-        {error ? <p role="alert" className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-base text-rose-100">{error}</p> : null}
+        {error ? <div className="mt-4"><LoadFailed detail={error} onRetry={userId ? () => load(userId) : undefined} /></div> : null}
         {message ? <p role="status" className="mt-4 rounded-2xl border border-yellow-400/40 bg-yellow-400/10 p-3 text-base text-yellow-50">{message}</p> : null}
 
         {loading ? <div className="mt-6"><PageSkeleton /></div> : own && userId ? (
@@ -253,8 +259,8 @@ export default function MyFitnessPage() {
               </div>
             ) : (
               <div className="mt-4 space-y-4">
-                <TrainingOverview sessions={sessions} weights={weights} program={program ? { title: inLanguage(lang, program.title, program.title_en), done: program.done, total: program.total } : null}><StrengthPanel sessions={sessions} /></TrainingOverview>
-                <MyMeasures userId={userId} />
+                <TrainingOverview sessions={sessions} weights={weights} measured={measured} program={program ? { title: inLanguage(lang, program.title, program.title_en), done: program.done, total: program.total } : null}><StrengthPanel sessions={sessions} /></TrainingOverview>
+                {measures ? <MyMeasures userId={userId} rows={measures} onChanged={() => load(userId)} /> : null}
                 {past.length ? (
                   <section className={card}>
                     <h2 className="text-lg font-semibold">{t("my.pastPrograms")}</h2>

@@ -18,10 +18,11 @@ test('rows: warm-ups first, drops or mini-sets last, never more than 40', () => 
 test('a set is sent with what it measures; seconds never travel as reps', () => {
   assert.deepEqual(S.savedSet({ kg: '20', reps: '45' }, { measure: 'seconds', perSide: true }), { weight_kg: '20', measure: 'seconds', reps: null, amount: '45', per_side: true });
   assert.deepEqual(S.savedSet({ kg: '', reps: '8', kind: 'drop' }, { measure: 'reps', loadPer: 'each' }), { weight_kg: null, measure: 'reps', reps: '8', kind: 'drop', load_per: 'each' }); assert.equal(S.savedSet({ kg: '', reps: '8' }, { measure: 'reps', warmup: true }).kind, 'warmup');
+  assert.deepEqual(S.savedSet({ kg: '20', reps: '30' }, { measure: 'reps', unclassified: true }), { weight_kg: '20', measure: null, reps: '30' }, 'editing an old workout does not turn its numbers into reps');
   assert.deepEqual([S.badNumber({ kg: '1', reps: '2.5' }, 'reps'), S.badNumber({ kg: '1', reps: '2.5' }, 'meters'), S.badNumber({ kg: 'x', reps: '' }, 'reps'), S.badNumber({ kg: '', reps: '300' }, 'reps'), S.badNumber({ kg: '', reps: '300' }, 'seconds')], [true, false, true, true, false]);
   assert.deepEqual(S.remembered([{ kind: 'warmup', measure: 'reps' }, { measure: 'reps', load_per: 'each' }]), { measure: 'reps', loadPer: 'each' }); assert.deepEqual(S.remembered(undefined), { measure: 'reps' });
   assert.equal(describeSets([{ kind: 'warmup', weight_kg: 20, reps: 10 }, { weight_kg: 60, reps: 8 }, { kind: 'drop', weight_kg: 57, reps: 6 }, { weight_kg: 16, measure: 'seconds', amount: 45, reps: null }, { weight_kg: null, measure: 'meters', amount: 400, reps: null }]), 'W 20kg×10, 60kg×8, ↓57kg×6, 16kg 45s, 400m');
-  assert.deepEqual(nextWeights([{ kind: 'warmup', weight_kg: 20, reps: 10 }, { weight_kg: 60, reps: 8 }, { kind: 'drop', weight_kg: 50, reps: 6 }], 2, goalOf('8'), 'kg').kg, [62.5, 62.5]);
+  assert.deepEqual(nextWeights([{ kind: 'warmup', weight_kg: 20, reps: 10 }, { weight_kg: 60, reps: 8, measure: 'reps' }, { kind: 'drop', weight_kg: 50, reps: 6 }], 2, goalOf('8'), 'kg').kg, [62.5, 62.5]);
 });
 test('the drop set of an imported program is read from its own words', () => {
   assert.deepEqual(P.methodOf({ guide: { en: 'After completing set 4, perform three consecutive drops, reducing the weight by 5% each time.' } }), { type: 'drop', count: 3, percent: 5 }); assert.equal(P.methodOf({ guide: { en: 'Pause 1s.' } }), null); assert.deepEqual(P.methodOf({ method: { type: 'myo' }, guide: { en: 'two drops by 5%' } }), { type: 'myo' });

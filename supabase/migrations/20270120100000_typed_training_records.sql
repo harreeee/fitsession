@@ -12,6 +12,28 @@ alter table public.workout_set_logs
   add constraint workout_set_logs_load_per_check check (load_per in ('total', 'each'));
 -- The exercise of a record is known when its workout row still names the same one.
 update public.workout_set_logs l set exercise_id = i.exercise_id from public.client_workout_items i where i.id = l.item_id and i.exercise_name = l.exercise_name and l.exercise_id is null;
+-- What an earlier set counted is filled in only where its plan says so in words: the unit of a structured plan, or a written
+-- "30 sec" / "10 reps". A bare number, a set beyond the planned ones and a workout without a plan stay unclassified.
+create or replace function pg_temp.planned_unit(p_plan jsonb, p_reps text) returns text language sql immutable as $$
+  select case
+    when p_plan #>> '{prescription,quantity_unit}' in ('reps', 'seconds') then p_plan #>> '{prescription,quantity_unit}'
+    when p_plan #>> '{prescription,quantity_unit}' is not null then null
+    when p_reps ~* '^\s*[0-9]+(\s*[-–]\s*[0-9]+)?\s*(s|secs?|seconds?|giây)\M' then 'seconds'
+    when p_reps ~* '^\s*[0-9]+(\s*[-–]\s*[0-9]+)?\s*(reps?|lần)\M' then 'reps' end
+$$;
+update public.workout_set_logs l set measure = x.unit, amount = case when x.unit = 'seconds' then l.reps end, reps = case when x.unit = 'reps' then l.reps end
+from (select i.id, i.exercise_name, i.sets, pg_temp.planned_unit(i.plan, i.reps) as unit from public.client_workout_items i) x
+where x.id = l.item_id and x.exercise_name = l.exercise_name and x.unit is not null and l.measure is null and l.reps is not null and l.set_no <= x.sets;
+update public.staff_fitness_workouts w set exercises = (
+  select jsonb_agg(case when p.unit is null or jsonb_typeof(e.value -> 'sets') is distinct from 'array' then e.value else jsonb_set(e.value, '{sets}', (
+    select coalesce(jsonb_agg(case when s.n > p.sets or s.value ? 'measure' or nullif(s.value ->> 'reps', '') is null then s.value
+      when p.unit = 'seconds' then s.value || jsonb_build_object('measure', 'seconds', 'amount', s.value -> 'reps', 'reps', null)
+      else s.value || jsonb_build_object('measure', 'reps') end order by s.n), '[]') from jsonb_array_elements(e.value -> 'sets') with ordinality s(value, n))) end order by e.n)
+  from jsonb_array_elements(w.exercises) with ordinality e(value, n)
+  left join lateral (select min(pg_temp.planned_unit(i.value -> 'plan', i.value ->> 'reps')) as unit, min((i.value ->> 'sets')::integer) as sets
+    from jsonb_array_elements(r.items) i where i.value ->> 'exercise_id' = e.value ->> 'exercise_id'
+    having count(*) = 1) p on true)
+from public.staff_fitness_routines r where r.id = w.routine_id and jsonb_array_length(w.exercises) > 0;
 alter table public.workout_sessions add column if not exists duration_seconds integer check (duration_seconds between 1 and 21600), add column if not exists results jsonb check (jsonb_typeof(results) = 'array');
 alter table public.staff_fitness_workouts add column if not exists duration_seconds integer check (duration_seconds between 1 and 21600), add column if not exists results jsonb check (jsonb_typeof(results) = 'array');
 alter table public.workout_templates drop constraint if exists workout_templates_program_day_check;

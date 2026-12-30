@@ -33,7 +33,7 @@ test('weight goal: nothing without a target, a crossing, or a believable value',
   assert.equal(reachedWeightGoal([w('10', 61)], w('20', 60), { weight_direction: 'lose', target_weight_kg: null }), null);
 });
 test('personal best: heavier than every earlier set, never for a first time', () => {
-  const set = (exercise_name, weight_kg, reps = 5) => ({ exercise_name, exercise_name_en: null, weight_kg, reps });
+  const set = (exercise_name, weight_kg, reps = 5) => ({ exercise_name, exercise_name_en: null, weight_kg, reps, measure: 'reps' });
   const earlier = [set('Squat', 75), set('Squat', 60), set('Press', 40)];
   assert.equal(personalBest([set('Squat', 80), set('Press', 41)], earlier).exercise_name, 'Squat');
   assert.equal(personalBest([set('Squat', 75), set('Press', null)], earlier), null);

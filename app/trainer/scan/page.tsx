@@ -1376,15 +1376,19 @@ export default function TrainerScanPage() {
     } finally { cameraStartRef.current=false; }
   }
 
+  // A record that could not be read is said, so nobody thinks nothing was saved.
+  const [prefillFailed,setPrefillFailed]=useState(false);
   async function todaysWorkoutRecord(clientId:string):Promise<{topic:string;content:string}|null>{
     try{
+      setPrefillFailed(false);
       const start=torontoInstant(businessDate());
       if(!start)return null;
       const {data,error}=await supabase.from("workout_sessions")
         .select("performed_at, notes, client_workouts(title), workout_set_logs(exercise_name, set_no, weight_kg, reps, measure, amount)")
         .eq("client_id",clientId).eq("mode","pt").gte("performed_at",start)
         .order("performed_at",{ascending:false}).limit(1).maybeSingle();
-      if(error||!data)return null;
+      if(error){setPrefillFailed(true);return null;}
+      if(!data)return null;
       const row=data as unknown as {notes:string|null;client_workouts:{title:string}|null;workout_set_logs:{exercise_name:string;set_no:number;weight_kg:number|null;reps:number|null;measure:string|null;amount:number|null}[]};
       const groups=new Map<string,string[]>();
       for(const log of [...row.workout_set_logs].sort((a,b)=>a.set_no-b.set_no)){
@@ -2209,6 +2213,7 @@ export default function TrainerScanPage() {
                   <div className="mb-4 rounded-2xl border border-sky-300/40 bg-sky-300/10 p-3">
                     <p className="text-base font-semibold text-white">{lastScannedClientName}</p>
                     <p className="text-sm text-sky-100">{t("mode.online")} · {t(lastScannedStatus === "no_show" ? "scan.noShow" : lastScannedStatus === "late_cancel" ? "scan.lateCancel" : "scan.success")} · {t("online.notYet")}</p>
+                    {prefillFailed?<p role="alert" className="mt-2 text-sm text-rose-200">{t("load.workoutFailed")}</p>:null}
                     {copiedFrom ? <p className="mt-2 text-sm font-semibold text-amber-200">{t("online.copied", { date: date(copiedFrom, { day: "numeric", month: "short" }) })}</p> : null}
                   </div>
                 ) : lastScannedType === "training" ? (

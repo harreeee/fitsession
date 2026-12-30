@@ -203,21 +203,19 @@ export function canonicalNames<S extends { workout_set_logs: SetLog[] }>(session
   return sessions.map((s) => ({ ...s, workout_set_logs: (s.workout_set_logs || []).map((log) => { const known = log.exercise_id && names.get(log.exercise_id); return known ? { ...log, exercise_name: known.exercise_name, exercise_name_en: known.exercise_name_en } : log; }) }));
 }
 
-export type SavedSet = Pick<SetLog, "exercise_name" | "exercise_name_en" | "weight_kg" | "reps" | "kind" | "measure" | "amount" | "load_per" | "per_side">;
+/** An exercise is its library id. The name stands in only when there is none, and never matches one that has an id. */
+export const exerciseKey = (row: { exercise_id?: string | null; exercise_name: string }) => row.exercise_id || `name:${row.exercise_name.trim().toLowerCase()}`;
 
-/** Every earlier set of these exercises, except the session that was just saved. */
-export async function loadEarlierSets(clientId: string, names: string[], sessionId: string) {
-  const { data, error } = await supabase
-    .from("workout_set_logs")
-    .select("exercise_name, exercise_name_en, weight_kg, reps, kind, measure, amount, load_per, per_side, workout_sessions!inner(client_id)")
-    .eq("workout_sessions.client_id", clientId)
-    .in("exercise_name", names)
-    .neq("session_id", sessionId)
-    .not("weight_kg", "is", null)
-    .order("weight_kg", { ascending: false })
-    .limit(1000);
+export type SavedSet = Pick<SetLog, "exercise_id" | "exercise_name" | "exercise_name_en" | "weight_kg" | "reps" | "kind" | "measure" | "amount" | "load_per" | "per_side">;
+
+/** Every earlier set of these exercises, and those under the same name without an id, except the session just saved. Null: not known. */
+export async function loadEarlierSets(clientId: string, sets: SavedSet[], sessionId: string): Promise<SavedSet[] | null> {
+  const ids = [...new Set(sets.flatMap((s) => (s.exercise_id ? [s.exercise_id] : [])))], names = [...new Set(sets.map((s) => s.exercise_name))];
+  const read = () => supabase.from("workout_set_logs").select("exercise_id, exercise_name, exercise_name_en, weight_kg, reps, kind, measure, amount, load_per, per_side, workout_sessions!inner(client_id)").eq("workout_sessions.client_id", clientId).neq("session_id", sessionId).not("weight_kg", "is", null).limit(1000);
+  const answers = await Promise.all([...(ids.length ? [read().in("exercise_id", ids)] : []), read().is("exercise_id", null).in("exercise_name", names)]);
   // Without the complete list a record could be wrong, so none is claimed.
-  return error || !data || data.length === 1000 ? [] : (data as unknown as SavedSet[]);
+  if (answers.some((a) => a.error || !a.data || a.data.length === 1000)) return null;
+  return answers.flatMap((a) => a.data as unknown as SavedSet[]);
 }
 
 /** Latest recorded sets per workout item, for "last time" hints and pre-filled weights. */
@@ -249,15 +247,15 @@ export function describeSets(logs: SetLog[]) {
   }).join(", ");
 }
 
-/** The sets of one session by exercise, in the order they were done. */
+/** The sets of one session by exercise (its key), in the order they were done. */
 export function setsByExercise(session: Pick<WorkoutSession, "workout_set_logs">) {
   const groups = new Map<string, SetLog[]>();
   const logs = [...(session.workout_set_logs || [])].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0) || a.created_at.localeCompare(b.created_at) || a.set_no - b.set_no);
-  for (const log of logs) groups.set(log.exercise_name, [...(groups.get(log.exercise_name) || []), log]);
+  for (const log of logs) groups.set(exerciseKey(log), [...(groups.get(exerciseKey(log)) || []), log]);
   return groups;
 }
 
-/** The latest sets of each exercise in any session, newest session first. */
+/** The latest sets of each exercise (by its key) in any session, newest session first. */
 export function lastSetsByName(sessions: WorkoutSession[]) {
   const result = new Map<string, SetLog[]>();
   const weighed = (logs?: SetLog[]) => Boolean(logs?.some((log) => log.weight_kg !== null));

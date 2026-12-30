@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { METRICS, fromCm, toCm } from "@/components/progress/BodyPanels";
 import LineChart from "@/components/progress/LineChart";
 import { businessDate } from "@/lib/businessTime";
@@ -12,9 +12,8 @@ import { supabase } from "@/lib/supabaseClient";
 const input = "min-h-12 w-full rounded-xl border border-white/15 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
 
 /** A trainer's body weight and tape measurements: one value per day, optional, seen by nobody else. */
-export default function MyMeasures({ userId }: { userId: string }) {
+export default function MyMeasures({ userId, rows, onChanged }: { userId: string; /** Read once by the page and shared with its overview. */ rows: Measure[]; onChanged: () => Promise<unknown> }) {
   const { t, date } = useI18n();
-  const [rows, setRows] = useState<Measure[]>([]);
   const [metric, setMetric] = useState("weight");
   const [metricUnits, setMetricUnits] = useState(() => readUnit() !== "lb");
   const [value, setValue] = useState("");
@@ -25,13 +24,6 @@ export default function MyMeasures({ userId }: { userId: string }) {
   const unit = weight ? (metricUnits ? "kg" : "lb") : metricUnits ? "cm" : "in";
   const show = (stored: number) => (weight ? fromKg(stored, metricUnits ? "kg" : "lb") : fromCm(stored, metricUnits ? "cm" : "in"));
   const name = (key: string) => (key === "weight" ? t("progress.weight") : t(`measure.${key}` as MessageKey));
-
-  const load = useCallback(async () => {
-    const { data, error } = await supabase.from("staff_fitness_measures").select("day, metric, value").eq("owner_id", userId).order("day").limit(2000);
-    if (error) return setMessage(error.message);
-    setRows((data || []) as Measure[]);
-  }, [userId]);
-  useEffect(() => { void Promise.resolve().then(load); }, [load]);
 
   const shown = useMemo(() => rows.filter((r) => r.metric === metric).map((r) => ({ ...r, value: Number(r.value) })), [rows, metric]);
 
@@ -45,13 +37,13 @@ export default function MyMeasures({ userId }: { userId: string }) {
     if (error) return setMessage(error.message);
     setValue("");
     setMessage(t("common.saved"));
-    void load();
+    void onChanged();
   }
   async function remove(row: Measure) {
     if (!window.confirm(t("progress.deleteAsk"))) return;
     const { error } = await supabase.from("staff_fitness_measures").delete().eq("owner_id", userId).eq("metric", row.metric).eq("day", row.day);
     if (error) return setMessage(error.message);
-    void load();
+    void onChanged();
   }
 
   return (

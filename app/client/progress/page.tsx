@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import ProgressView from "@/components/progress/ProgressView";
 import PageTitle, { PageSkeleton } from "@/components/ui/PageTitle";
@@ -8,9 +8,9 @@ import { supabase } from "@/lib/supabaseClient";
 import { getCurrentUserRole } from "@/lib/checkUserRole";
 import { useI18n } from "@/lib/i18n";
 import TrainingOverview from "@/components/progress/TrainingOverview";
-import { businessDate } from "@/lib/businessTime";
-import type { Weighed } from "@/lib/analytics";
 import StrengthPanel from "@/components/progress/StrengthPanel";
+import LoadFailed from "@/components/ui/LoadFailed";
+import { useReturn } from "@/lib/useReturn";
 import { loadTrainingOverview } from "@/lib/programApi";
 import { inLanguage, loadAllSessions, type WorkoutSession } from "@/lib/workouts";
 
@@ -21,9 +21,22 @@ export default function ClientProgressPage() {
   const [ids, setIds] = useState<{ clientId: string; userId: string } | null>(null);
   const [error, setError] = useState("");
   const [program, setProgram] = useState<{ title: string; done: number; total: number } | null>(null);
-  const [weights, setWeights] = useState<Weighed[]>([]);
   const [asked] = useState(() => { const month = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("month"); return month && /^\d{4}-(0[1-9]|1[0-2])$/.test(month) ? month : null; });
-  const [sessions, setSessions] = useState<WorkoutSession[]>([]);
+  /** Null until they are read: neither waiting nor a failure is "no training". */
+  const [sessions, setSessions] = useState<WorkoutSession[] | null>(null);
+  const [failed, setFailed] = useState("");
+
+  const read = useCallback(async (clientId: string, alive: () => boolean = () => true) => {
+    const [recorded, training] = await Promise.all([loadAllSessions(clientId), loadTrainingOverview([clientId])]);
+    if (!alive()) return;
+    const failure = recorded.error || training.error;
+    setFailed(failure ? failure.message : "");
+    if (recorded.error) return;
+    setSessions(recorded.data);
+    const mine = training.data[0]?.program;
+    setProgram(mine ? { title: inLanguage(lang, mine.title, mine.title_en), done: mine.done, total: mine.total } : null);
+  }, [lang]);
+  useReturn(() => { if (ids) void read(ids.clientId); }, Boolean(ids));
   // From "Quick log": the form that was asked for is open.
   const [log] = useState(() => (typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("log")));
 
@@ -40,19 +53,13 @@ export default function ClientProgressPage() {
       if (!clientId) return setError(t("client.noAccount"));
       if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
       setIds({ clientId, userId: user.id });
-      const { data: recorded } = await loadAllSessions(clientId);
-      const { data: training } = await loadTrainingOverview([clientId]);
-      const mine = (training || [])[0]?.program;
-      if (alive && mine) setProgram({ title: inLanguage(lang, mine.title, mine.title_en), done: mine.done, total: mine.total });
-      const { data: scale } = await supabase.from("body_weight_entries").select("measured_at, weight_kg").eq("client_id", clientId).order("measured_at", { ascending: false }).limit(1000);
-      if (alive) setWeights(((scale || []) as { measured_at: string; weight_kg: number }[]).map((w) => ({ day: businessDate(w.measured_at), kg: Number(w.weight_kg) })));
-      if (alive) setSessions((recorded || []) as WorkoutSession[]);
+      await read(clientId, () => alive);
       if (alive && asked) window.setTimeout(() => document.getElementById("month-review")?.scrollIntoView(), 300);
     })();
     return () => {
       alive = false;
     };
-  }, [router, t, lang, asked]);
+  }, [router, t, read, asked]);
 
   return (
     <div>
@@ -60,7 +67,12 @@ export default function ClientProgressPage() {
       {error ? (
         <p className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p>
       ) : ids ? (
-        <ProgressView clientId={ids.clientId} userId={ids.userId} viewer="client" canWrite log={log} strength={<TrainingOverview sessions={sessions} weights={weights} month={asked} program={program}><StrengthPanel sessions={sessions} /></TrainingOverview>} />
+        <ProgressView clientId={ids.clientId} userId={ids.userId} viewer="client" canWrite log={log} strength={({ weights, measured }) => (
+          <>
+            {failed ? <LoadFailed detail={failed} onRetry={() => read(ids.clientId)} /> : null}
+            {sessions ? <TrainingOverview sessions={sessions} weights={weights} measured={measured} month={asked} program={program}><StrengthPanel sessions={sessions} /></TrainingOverview> : failed ? null : <PageSkeleton />}
+          </>
+        )} />
       ) : (
         <PageSkeleton />
       )}

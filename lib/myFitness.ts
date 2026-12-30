@@ -9,7 +9,7 @@ import type { BlockResult } from "@/lib/analytics";
 import { blockCard } from "@/lib/blockResults";
 import { newRows, type LoadPer, type Measure as Counted, type SetKind } from "@/lib/setRows";
 import { choices, factsOf, groupOf, isGroup, isTimedBlock, methodLine, methodOf, prescription, repsBySet, restOf, rowNames, setCount, toBlocks } from "@/lib/workoutPlan";
-import { canonicalNames, inLanguage, type ClientWorkoutItem, type SetLog, type WorkoutSession } from "@/lib/workouts";
+import { canonicalNames, exerciseKey, inLanguage, type ClientWorkoutItem, type SetLog, type WorkoutSession } from "@/lib/workouts";
 
 type T = (key: MessageKey, values?: Record<string, string | number>) => string;
 export type Routine = { id: string; title: string; title_en: string | null; items: ClientWorkoutItem[] };
@@ -42,13 +42,23 @@ async function allWorkouts() {
   }
 }
 
+async function allMeasures() {
+  const all: Measure[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase.from("staff_fitness_measures").select("day, metric, value").order("day").order("metric").range(from, from + 999);
+    if (error) return { data: null, error };
+    all.push(...((data || []) as Measure[]).map((m) => ({ ...m, value: Number(m.value) })));
+    if ((data || []).length < 1000) return { data: all, error: null };
+  }
+}
+
 export async function loadMyFitness() {
-  const [program, routines, workouts, past, weights] = await Promise.all([
+  const [program, routines, workouts, past, measures] = await Promise.all([
     supabase.rpc("my_program"),
     supabase.from("staff_fitness_routines").select("id, title, title_en, items").is("program_id", null).order("created_at", { ascending: false }),
     allWorkouts(),
     supabase.from("staff_fitness_programs").select("id, title, title_en, started_at, ended_at").eq("status", "ended").order("ended_at", { ascending: false }).limit(20),
-    supabase.from("staff_fitness_measures").select("day, value").eq("metric", "weight").order("day").limit(1000),
+    allMeasures(),
   ]);
   return {
     error: program.error || routines.error || workouts.error || past.error,
@@ -56,7 +66,8 @@ export async function loadMyFitness() {
     routines: (routines.data || []) as Routine[],
     sessions: canonicalNames((workouts.data || []).map(asSession)),
     past: (past.data || []) as PastProgram[],
-    weights: ((weights.data || []) as { day: string; value: number }[]).map((w) => ({ day: w.day, kg: Number(w.value) })),
+    /** Null: could not be read. */
+    measures: measures.error ? null : measures.data,
   };
 }
 
@@ -96,7 +107,7 @@ export function withPlan(workout: OwnWorkout, routine: Routine | null, t: T, lan
   const plan = fromRoutine(routine, t, lang);
   const main = [...plan.exercises], extra = (plan.options || []).flatMap((o) => o.exercises);
   // The main work is matched first: an exercise can be in both.
-  const take = (list: OwnExercise[], e: OwnExercise) => { const at = list.findIndex((p) => p.name === e.name); return at < 0 ? null : list.splice(at, 1)[0]; };
+  const take = (list: OwnExercise[], e: OwnExercise) => { const at = list.findIndex((p) => (p.id && e.id ? p.id === e.id : p.name === e.name)); return at < 0 ? null : list.splice(at, 1)[0]; };
   return { ...workout, options: plan.options, exercises: workout.exercises.map((e) => {
     const found = take(main, e) || take(extra, e);
     return found ? { ...found, id: e.id ?? found.id, rows: e.rows, facts: found.facts && found.facts.measure !== "reps" ? found.facts : e.facts } : e;
@@ -117,9 +128,9 @@ export const MY_STORE: OwnStore = {
 /** The exercises of a finished workout, to keep as a routine. */
 export const routineItems = (session: WorkoutSession) => {
   const found = new Map<string, SetLog[]>();
-  for (const log of session.workout_set_logs) if (!log.kind) found.set(log.exercise_name, [...(found.get(log.exercise_name) || []), log]);
-  return [...found.entries()].map(([name, logs]) => {
+  for (const log of session.workout_set_logs) if (!log.kind) found.set(exerciseKey(log), [...(found.get(exerciseKey(log)) || []), log]);
+  return [...found.values()].map((logs) => {
     const reps = logs.map((l) => l.reps).filter((r): r is number => Boolean(r));
-    return { exercise_id: null, name, sets: Math.min(20, logs.length), reps: reps.length ? (Math.min(...reps) === Math.max(...reps) ? `${reps[0]}` : `${Math.min(...reps)}-${Math.max(...reps)}`) : "" };
+    return { exercise_id: logs[0].exercise_id ?? null, name: logs[0].exercise_name, sets: Math.min(20, logs.length), reps: reps.length ? (Math.min(...reps) === Math.max(...reps) ? `${reps[0]}` : `${Math.min(...reps)}-${Math.max(...reps)}`) : "" };
   });
 };

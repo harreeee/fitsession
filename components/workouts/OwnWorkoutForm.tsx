@@ -11,7 +11,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { type SavedSet, type SetLog } from "@/lib/workouts";
 import IconButton from "@/components/workouts/IconButton";
 import LastAndNext from "@/components/workouts/LastAndNext";
-import { goalOf, nextWeights } from "@/lib/nextWeight";
+import { goalOf, lastOfExercise, nextWeights } from "@/lib/nextWeight";
 import SetTable from "@/components/workouts/SetTable";
 import { GroupLine, Tag } from "@/components/workouts/WorkoutPlan";
 import BlockResultCard from "@/components/workouts/BlockResultCard";
@@ -86,7 +86,7 @@ export default function OwnWorkoutForm({
   userId: string;
   start: OwnWorkout;
   lastByName: Map<string, SetLog[]>;
-  recent: { name: string; name_en: string | null }[];
+  recent: { id?: string | null; name: string; name_en: string | null }[];
   onSaved: (sets: SavedSet[], sessionId: string | null, changed: boolean) => void;
   onClose: () => void;
   store?: OwnStore;
@@ -104,7 +104,7 @@ export default function OwnWorkoutForm({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const editing = Boolean(workout.sessionId);
-  const factsFor = (e: OwnExercise): SetFacts => e.facts || remembered(lastByName.get(e.name));
+  const factsFor = (e: OwnExercise): SetFacts => e.facts || remembered(lastOfExercise(lastByName, { exercise_id: e.id, exercise_name: e.name }));
   const today = businessDate();
 
   useEffect(() => {
@@ -129,8 +129,8 @@ export default function OwnWorkoutForm({
     const name = exercise.name.trim().slice(0, 120);
     setQuery("");
     if (!name || has(name) || workout.exercises.length >= 30) return;
-    const sets = Math.min(20, Math.max(1, lastByName.get(name)?.filter((log) => !log.kind).length || 3));
-    change({ exercises: [...workout.exercises, { id: exercise.id ?? known?.id ?? null, name, name_en: exercise.name_en, rows: newRows(sets), facts: remembered(lastByName.get(name)) }] });
+    const sets = Math.min(20, Math.max(1, lastOfExercise(lastByName, { exercise_id: exercise.id ?? known?.id, exercise_name: name })?.filter((log) => !log.kind).length || 3));
+    change({ exercises: [...workout.exercises, { id: exercise.id ?? known?.id ?? null, name, name_en: exercise.name_en, rows: newRows(sets), facts: remembered(lastOfExercise(lastByName, { exercise_id: exercise.id ?? known?.id, exercise_name: name })) }] });
   }
 
   const libraryName = (e: { name: string; name_en: string | null }) => (lang === "en" ? e.name_en || e.name : e.name);
@@ -177,7 +177,7 @@ export default function OwnWorkoutForm({
     if (saved.error) return setMessage(`${t("own.notSaved")} ${saved.error}`);
     if (!editing) writeOwnDraft(userId, null);
     onSaved(
-      done.flatMap((e) => e.rows.map((r) => ({ exercise_name: e.name, exercise_name_en: e.name_en, ...asLog(savedSet(r, factsFor(e))) }))),
+      done.flatMap((e) => e.rows.map((r) => ({ exercise_id: e.id, exercise_name: e.name, exercise_name_en: e.name_en, ...asLog(savedSet(r, factsFor(e))) }))),
       saved.id,
       editing,
     );
@@ -215,7 +215,7 @@ export default function OwnWorkoutForm({
       {blockCards(true)}
       <ol className="mt-3 space-y-3">
         {workout.exercises.map((exercise, index) => {
-          const last = lastByName.get(exercise.name);
+          const last = lastOfExercise(lastByName, { exercise_id: exercise.id, exercise_name: exercise.name });
           const next = nextWeights(last, mainRows(exercise.rows).length, factsFor(exercise).measure !== "reps" ? () => null : goalOf(exercise.goal, exercise.reps), unit);
           const spot = place[index];
           return (
@@ -252,7 +252,7 @@ export default function OwnWorkoutForm({
                 rest={spot && !spot.last ? false : exercise.rest === false ? null : exercise.rest}
                 kgHint={(set) => exercise.loadKg ?? next.kg[set]}
                 repsHint={(set) => exercise.reps?.[set] ?? (/^\d+$/.test(exercise.goal || "") ? exercise.goal : last?.[set]?.reps ?? last?.[set]?.amount)}
-                onFacts={(facts) => change({ exercises: workout.exercises.map((e, i) => (i === index ? { ...e, facts: { ...factsFor(e), ...facts } } : e)) })}
+                onFacts={(facts) => change({ exercises: workout.exercises.map((e, i) => (i === index ? { ...e, facts: { ...factsFor(e), ...facts, ...(facts.measure ? { unclassified: false } : {}) } } : e)) })}
                 onRows={(rows) => changeRows(index, rows)}
               />
             </li>
@@ -316,8 +316,8 @@ export default function OwnWorkoutForm({
 /** Turns a recorded own workout back into the form, with its numbers or as a fresh copy. */
 export function fromSession(session: { id: string; title: string | null; notes: string | null; performed_at: string; workout_set_logs: SetLog[] }, sets: Map<string, SetLog[]>, copy: boolean): OwnWorkout {
   const exercises = [...sets.values()].map((logs) => ({
-    id: null, name: logs[0].exercise_name, name_en: logs[0].exercise_name_en,
-    facts: remembered(logs),
+    id: logs[0].exercise_id ?? null, name: logs[0].exercise_name, name_en: logs[0].exercise_name_en,
+    facts: { ...remembered(logs), ...(!copy && logs.some((l) => !l.measure && l.reps !== null) ? { unclassified: true } : {}) },
     rows: logs.map((l): SetRow => ({ kg: copy || l.weight_kg === null ? "" : String(Number(l.weight_kg)), reps: copy || (l.amount ?? l.reps) === null ? "" : String(l.amount ?? l.reps), ...(l.kind ? { kind: l.kind } : {}) })),
   }));
   if (copy) return newOwnWorkout(exercises, session.title || "");

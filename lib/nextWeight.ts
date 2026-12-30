@@ -4,7 +4,7 @@ import { liftNumber, typedToKg, unitName } from "@/lib/liftUnit";
 import type { WeightUnit } from "@/lib/progress";
 import { plannedReps } from "@/lib/onlineTeaching";
 import { measureOf, repsBySet } from "@/lib/workoutPlan";
-import type { ClientWorkoutItem, SetLog } from "@/lib/workouts";
+import { exerciseKey, type ClientWorkoutItem, type SetLog } from "@/lib/workouts";
 
 type Goal = (set: number) => number | null;
 /** The reps to reach in a set: the top of "8–12", or the set's own number in "12-10-8". */
@@ -32,7 +32,8 @@ export function nextWeights(recorded: SetLog[] | undefined, sets: number, goal: 
   const kg = Array.from({ length: sets }, (_, set) => {
     const log = last[set]?.weight_kg ? last[set] : done[Math.min(set, done.length - 1)];
     const wanted = goal(set);
-    if (!wanted || (log.reps ?? 0) < wanted) return Number(log.weight_kg);
+    // An old record that does not say it was reps is no reason to add weight.
+    if (!wanted || log.measure !== "reps" || (log.reps ?? 0) < wanted) return Number(log.weight_kg);
     up = true;
     return stepUp(Number(log.weight_kg), unit);
   });
@@ -43,9 +44,11 @@ export function nextText(next: { kg: number[]; up: boolean }, unit: WeightUnit) 
   return `${new Set(shown).size === 1 ? shown[0] : shown.join("/")} ${unitName(unit)}${next.up ? " ↑" : ""}`;
 }
 
+/** The last time of an exercise: by its library id, or under the same name for records that have none. */
+export const lastOfExercise = (all: Map<string, SetLog[]>, exercise: { exercise_id?: string | null; exercise_name: string }) => all.get(exerciseKey(exercise)) || all.get(exerciseKey({ exercise_name: exercise.exercise_name }));
 /** The last time this place in the program was done, or, when that is empty or long ago, the exercise anywhere. */
-export function lastFor(all: Map<string, SetLog[]>, item: Pick<ClientWorkoutItem, "id" | "exercise_name">) {
-  const own = all.get(item.id), any = all.get(item.exercise_name);
+export function lastFor(all: Map<string, SetLog[]>, item: Pick<ClientWorkoutItem, "id" | "exercise_id" | "exercise_name">) {
+  const own = all.get(item.id), any = lastOfExercise(all, item);
   if (!own || !any) return own || any;
   return Date.parse(any[0].created_at) - Date.parse(own[0].created_at) > 14 * 86400000 ? any : own;
 }

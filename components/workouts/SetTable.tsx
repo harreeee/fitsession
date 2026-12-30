@@ -33,7 +33,7 @@ export default function SetTable({ name, rows, facts, method, rest, kgHint, reps
   const firstKg = main.find((row) => row.kg.trim())?.kg;
   const start = Number(main[main.length - 1]?.kg || kgHint(main.length - 1)) || 0;
   const change = (index: number, patch: Partial<SetRow>) => onRows(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
-  const countLabel = t(`measure.${facts.measure}` as MessageKey);
+  const countLabel = t(`measure.${facts.unclassified ? "unclassified" : facts.measure}` as MessageKey);
 
   const place = (row: SetRow, i: number) => (row.kind === "warmup" ? i : row.kind ? i - warm - main.length : i - warm);
   function hints(row: SetRow, i: number): { kg: Hint; count: Hint } {
@@ -98,7 +98,7 @@ export default function SetTable({ name, rows, facts, method, rest, kgHint, reps
           </div>
           {onFacts ? (
             <>
-              <fieldset><legend className="text-sm text-zinc-300">{t("count.title")}</legend><div className="mt-1 flex flex-wrap gap-2">{MEASURES.map((m) => <button key={m} type="button" aria-pressed={facts.measure === m} onClick={() => onFacts({ measure: m })} className={chip(facts.measure === m)}>{t(`measure.${m}` as MessageKey)}</button>)}</div></fieldset>
+              <fieldset><legend className="text-sm text-zinc-300">{t("count.title")}</legend><div className="mt-1 flex flex-wrap gap-2">{MEASURES.map((m) => <button key={m} type="button" aria-pressed={!facts.unclassified && facts.measure === m} onClick={() => onFacts({ measure: m })} className={chip(!facts.unclassified && facts.measure === m)}>{t(`measure.${m}` as MessageKey)}</button>)}</div></fieldset>
               <fieldset><legend className="text-sm text-zinc-300">{t("load.title")}</legend><div className="mt-1 flex flex-wrap gap-2">{(["total", "each"] as const).map((l) => <button key={l} type="button" aria-pressed={facts.loadPer === l} onClick={() => onFacts({ loadPer: facts.loadPer === l ? null : l })} className={chip(facts.loadPer === l)}>{t(`load.${l}` as MessageKey)}</button>)}</div></fieldset>
               <label className="flex min-h-11 items-center gap-3 text-sm text-zinc-200"><input type="checkbox" checked={Boolean(facts.perSide)} onChange={(e) => onFacts({ perSide: e.target.checked })} className="h-6 w-6 accent-yellow-400" />{t("load.perSide")}</label>
             </>

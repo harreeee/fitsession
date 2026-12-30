@@ -24,7 +24,7 @@ test('volume: conventions stated by the person, nothing guessed, never seconds o
   assert.equal(v(set('Row', 20, 10, { per_side: true })), 400); assert.equal(v(set('Lunge', 10, 8, { load_per: 'each', per_side: true })), 320);
   assert.equal(v(set('Plank', 20, null, { measure: 'seconds', amount: 60 }), set('Sled', 80, null, { measure: 'meters', amount: 20 }), set('Dip', null, 12), set('Dip', 0, 12)), 0);
   const t = A.totals([at('2026-12-28', set('Dip', null, 12), set('Weighted Plank', 20, 60, { measure: null }), set('Press', 10, 90, { measure: null }), set('Row', 50, 20, { measure: null }))]);
-  assert.deepEqual([t.unweighted, t.unknown, t.volume, t.sets], [1, 2, 1000, 4], 'old records that may be seconds are unknown');
+  assert.deepEqual([t.unweighted, t.unclassified, t.volume, t.sets, t.reps, t.workouts], [1, 3, 0, 1, 12, 1], 'old records that do not say are counted apart and used in nothing');
   const lb = A.totals([at('2026-12-28', ...Array.from({ length: 10 }, () => set('Row', 45.36, 10)))]).volume; assert.equal(Math.round(lb / 0.45359237), 10000, 'rounded after adding up');
 });
 test('periods: Monday to Sunday, real months, year ends, summer time, late evenings', () => {
@@ -76,3 +76,35 @@ test('all history counts: a record rests on every earlier workout, not the lates
   const many = Array.from({ length: 700 }, (_, i) => ({ id: `m${i}`, performed_at: new Date(Date.parse('2024-01-01T18:00:00Z') + i * 86400000).toISOString(), workout_set_logs: [set('Row', i === 0 ? 100 : 50, 10)] }));
   assert.equal(A.records([...many, at('2026-12-02', set('Row', 90, 10))], '2026-12-01', '2026-12-31').length, 0);
 });
+
+// ---- Pre-merge QA
+const review = (...s) => A.review(s, A.periodAt('month', '2026-12-10'), '2027-01-10');
+test('QA: two exercises with one name are two: no record, no improvement, no celebration', () => {
+  const old = at('2026-11-02', set('Chest Press', 20, 10, { exercise_id: 'dumbbell' })), now = at('2026-12-02', set('Chest Press', 60, 10, { exercise_id: 'machine' }));
+  const r = review(old, now); assert.deepEqual([r.records.length, r.count.improved, r.count.insufficient], [0, 0, 1]);
+  assert.equal(A.personalBest(now.workout_set_logs, old.workout_set_logs), null); assert.equal(A.strengthHistory([old, now]).length, 2);
+  const W = require('../lib/workouts.ts'), { lastFor } = require('../lib/nextWeight.ts');
+  assert.equal(lastFor(W.allLastSets([old]), { id: 'x', exercise_id: 'machine', exercise_name: 'Chest Press' }), undefined, 'nor is its weight suggested');
+  assert.equal(W.setsByExercise(at('2026-12-02', ...old.workout_set_logs, ...now.workout_set_logs)).size, 2);
+});
+test('QA: an exercise renamed in the library keeps its history, records and last weights', () => {
+  const old = at('2026-11-02', set('Row', 50, 10, { exercise_id: 'e' })), now = at('2026-12-02', set('Seated Cable Row', 55, 10, { exercise_id: 'e' })); const r = review(old, now);
+  assert.deepEqual(r.records.map((x) => [x.name, x.from.kg, x.to.kg]), [['Seated Cable Row', 50, 55]]); assert.equal(r.count.improved, 1); assert.equal(A.personalBest(now.workout_set_logs, old.workout_set_logs).weight_kg, 55); assert.equal(A.strengthHistory([old, now]).length, 1);
+  const { lastFor } = require('../lib/nextWeight.ts'), W = require('../lib/workouts.ts'); assert.equal(lastFor(W.allLastSets([old]), { id: 'x', exercise_id: 'e', exercise_name: 'Seated Cable Row' })[0].weight_kg, 50);
+});
+test('QA: loading variants of one exercise are never mixed', () => {
+  const v = (kg, o) => set('Lunge', kg, 10, { exercise_id: 'l', ...o });
+  for (const [a, b] of [[{ load_per: 'total' }, { load_per: 'each' }], [{}, { per_side: true }], [{}, { load_per: 'total' }]]) { const r = review(at('2026-11-02', v(20, a)), at('2026-12-02', v(40, b))); assert.deepEqual([r.records.length, r.count.improved], [0, 0]); assert.equal(A.personalBest([v(40, b)], [v(20, a)]), null); }
+});
+test('QA: an untyped 30-second weighted Wall Sit lifts nothing', () => {
+  const s = at('2026-12-02', set('Wall Sit', 20, 30, { measure: null, exercise_id: 'w' })), r = review(at('2026-11-02', set('Wall Sit', 10, 30, { measure: null, exercise_id: 'w' })), s);
+  assert.deepEqual([r.now.volume, r.now.reps, r.now.sets, r.now.unclassified, r.now.workouts, r.records.length, r.count.improved], [0, 0, 0, 1, 1, 0, 0]);
+  assert.equal(A.personalBest(s.workout_set_logs, [set('Wall Sit', 10, 30, { measure: null, exercise_id: 'w' })]), null);
+});
+test('QA: unclassified old sets do not raise verified working sets, and rule out a record they may already hold', () => {
+  const t = A.totals([at('2026-12-02', set('Row', 50, 10), set('Row', 50, 10, { measure: null }), set('Row', 50, 10, { measure: null }))]); assert.deepEqual([t.sets, t.unclassified, t.volume], [1, 2, 500]);
+  const id = { exercise_id: 'r' }, old = at('2026-11-02', set('Row', 50, 10, id), set('Row', 70, 12, { ...id, measure: null })), now = at('2026-12-02', set('Row', 60, 10, id));
+  assert.equal(review(old, now).records.length, 0, '70 kg may have been done before'); assert.equal(A.personalBest(now.workout_set_logs, old.workout_set_logs), null);
+  assert.equal(review(at('2026-11-02', set('Row', 50, 10, id), set('Row', 40, 12, { ...id, measure: null })), now).records.length, 1, 'a weaker one rules out nothing');
+});
+

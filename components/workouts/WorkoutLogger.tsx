@@ -12,7 +12,7 @@ import LastAndNext from "@/components/workouts/LastAndNext";
 import NoteChips from "@/components/workouts/NoteChips";
 import { BlockHeader, ChooseRows, GroupLine, RowGuide, Tag, RowNotes } from "@/components/workouts/WorkoutPlan";
 import { checkinError } from "@/lib/checkin";
-import { goalOf, itemGoal, lastFor, nextWeights } from "@/lib/nextWeight";
+import { goalOf, itemGoal, lastFor, lastOfExercise, nextWeights } from "@/lib/nextWeight";
 import { plannedReps, type OnlineResult } from "@/lib/onlineTeaching";
 import SetTable from "@/components/workouts/SetTable";
 import BlockResultCard from "@/components/workouts/BlockResultCard";
@@ -135,7 +135,7 @@ export default function WorkoutLogger({
   const extra = everything.filter((item) => item.plan?.block.choose);
   const items = [...everything.filter((item) => !item.plan?.block.choose), ...extra.filter((item) => picks.includes(item.id))];
   const isDone = (id: string) => rows[id].some((row) => row.kg.trim() || row.reps.trim());
-  const lastOf = (item: ClientWorkoutItem) => (changes[item.id] ? lastSets.get(item.exercise_name) : lastFor(lastSets, item));
+  const lastOf = (item: ClientWorkoutItem) => (changes[item.id] ? lastOfExercise(lastSets, item) : lastFor(lastSets, item));
   /** How an exercise is counted: as the program says, held as last time, unless changed here. */
   const factsFor = (item: ClientWorkoutItem): SetFacts => { const plan = factsOf(item); return { ...plan, ...(plan.measure === "reps" && !plan.perSide ? remembered(lastOf(item)) : {}), ...(plan.warmup ? { warmup: true } : {}), ...ownFacts[item.id] }; };
   const timed = (item: ClientWorkoutItem) => factsFor(item).measure !== "reps";
@@ -344,7 +344,7 @@ export default function WorkoutLogger({
       rows[item.id]
         .map((row, index) => ({ row, key: item.id, set_no: index + 1, ...savedSet(row, factsFor(item)) }))
         .filter(({ row }) => typed(row))
-        .map(({ row, ...set }) => ({ ...set, bad: badNumber(row, set.measure) })),
+        .map(({ row, ...set }) => ({ ...set, bad: badNumber(row, set.measure || "reps") })),
     );
     const entries = cards.map((card) => blockResult(card, results[card.key]));
     if (entries.includes("bad")) return setMessage(t("block.bad"));
@@ -390,7 +390,7 @@ export default function WorkoutLogger({
     await onSaved(
       sets.map((set) => {
         const item = items.find((row) => row.id === set.key)!;
-        return { exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, ...asLog(set) };
+        return { exercise_id: item.exercise_id, exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, ...asLog(set) };
       }),
       used?.workout_session_id ?? (typeof data === "string" ? data : null),
       used,

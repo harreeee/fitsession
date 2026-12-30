@@ -16,7 +16,7 @@ export default function StrengthPanel({ sessions }: { sessions: WorkoutSession[]
   const shown = history.find((h) => h.key === chosen) || history[0];
   const suffix = shown?.measure === "seconds" ? "s" : shown?.measure === "meters" ? " m" : shown?.measure === "rounds" ? ` ${t("measure.rounds").toLowerCase()}` : ` ${t("workout.reps").toLowerCase()}`;
   const set = (p: StrengthPoint) => (p.kg === null ? `${p.reps}${suffix}` : `${showLift(p.kg, unit)} × ${p.reps}${shown?.measure === "reps" ? "" : suffix}`);
-  const label = (h: ExerciseHistory) => [inLanguage(lang, h.name, h.name_en), h.measure === "reps" ? "" : t(h.measure === "unknown" ? "measure.unknown" : `measure.${h.measure}`), h.each ? t("load.eachShort") : "", h.perSide ? t("load.sideShort") : ""].filter(Boolean).join(" · ");
+  const label = (h: ExerciseHistory) => [inLanguage(lang, h.name, h.name_en), h.measure === "reps" ? "" : t(h.measure === "unclassified" ? "measure.unclassified" : `measure.${h.measure}`), h.each ? t("load.eachShort") : "", h.perSide ? t("load.sideShort") : ""].filter(Boolean).join(" · ");
   const day = (value: string) => date(value, { day: "numeric", month: "short" });
   return (
     <section aria-labelledby="strength">

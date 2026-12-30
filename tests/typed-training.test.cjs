@@ -111,5 +111,22 @@ test('undo and apply again: the functions are the same, records survive', async 
   const now = await body(), g = await grants(); assert.match(g, /truefalse/);
   await db.exec(read(`supabase/rollback/${T}_down.sql`)); assert.doesNotMatch(await body(), /facts|p_extra/); assert.equal((await admin('select count(*)::int n from workout_set_logs where session_id=$1', [s]))[0].n, 5);
   await one('ptA', 'select save_my_workout($1,$2,now(),$3)', [id(), 'Old page', JSON.stringify([{ name: 'x', sets: [{ reps: 5 }] }])]);
+  // Old records: only what the plan says in words is filled in; the rest stays unclassified. Undoing it gives back the same numbers.
+  await as(null); await db.exec('delete from workout_set_logs; delete from staff_fitness_workouts');
+  const items = await admin('select id, exercise_name name from client_workout_items where client_workout_id=$1 order by position limit 4', [work]);
+  const plan = async (i, reps, unit) => admin('update client_workout_items set sets=2, reps=$2, plan=$3 where id=$1', [items[i].id, reps, unit ? JSON.stringify({ prescription: { quantity_unit: unit } }) : null]);
+  await plan(0, '10', 'reps'); await plan(1, '30', 'seconds'); await plan(2, '30 sec each', null); await plan(3, '10', null);
+  for (const i of [0, 1, 2, 3]) for (const n of [1, 2, 3]) await admin('insert into workout_set_logs(session_id,item_id,exercise_name,set_no,weight_kg,reps) values($1,$2,$3,$4,20,30)', [s, items[i].id, items[i].name, n]);
+  await admin("insert into workout_set_logs(session_id,exercise_name,set_no,weight_kg,reps) values($1,'Wall Sit',1,20,30)", [s]);
+  const [lib] = await admin('select id, name from workout_exercises order by name limit 1'), routine = id();
+  await admin("insert into staff_fitness_routines(id,owner_id,request_id,title,items) values($1,$2,$3,'R',$4)", [routine, u.ptA, id(), JSON.stringify([{ exercise_id: lib.id, sets: 1, reps: '30', plan: { prescription: { quantity_unit: 'seconds' } } }])]);
+  const sets = [{ reps: 30, weight_kg: 10 }, { reps: 30, weight_kg: 10 }];
+  await admin("insert into staff_fitness_workouts(owner_id,request_id,routine_id,title,performed_at,exercises) values($1,$2,$3,'W',now(),$4)", [u.ptA, id(), routine, JSON.stringify([{ exercise_id: lib.id, name: lib.name, sets }, { exercise_id: null, name: 'Free', sets }])]);
+  const plain = async () => [await admin('select exercise_name, set_no, weight_kg::float, reps from workout_set_logs order by exercise_name, item_id, set_no'), (await admin("select exercises from staff_fitness_workouts where title='W'"))[0].exercises]; const before = await plain();
   await as(null); await db.exec(read(M + T + '.sql')); assert.equal(await body(), now); assert.equal(await grants(), g);
+  const kinds = async (i) => (await admin('select measure m, reps r, amount::float a from workout_set_logs where item_id=$1 order by set_no', [items[i].id])).map((x) => [x.m, x.r, x.a]);
+  const none = [null, 30, null]; assert.deepEqual(await kinds(0), [['reps', 30, null], ['reps', 30, null], none]); assert.deepEqual(await kinds(1), [['seconds', null, 30], ['seconds', null, 30], none]); assert.deepEqual(await kinds(2), await kinds(1)); assert.deepEqual(await kinds(3), [none, none, none], 'a bare number is not proof');
+  assert.deepEqual((await admin("select measure, reps, exercise_id from workout_set_logs where exercise_name='Wall Sit'"))[0], { measure: null, reps: 30, exercise_id: null });
+  assert.deepEqual((await plain())[1], [{ exercise_id: lib.id, name: lib.name, sets: [{ reps: null, amount: 30, measure: 'seconds', weight_kg: 10 }, sets[1]] }, { exercise_id: null, name: 'Free', sets }]);
+  await db.exec(read(`supabase/rollback/${T}_down.sql`)); assert.deepEqual(await plain(), before); await db.exec(read(M + T + '.sql')); assert.equal(await body(), now);
 });

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import EditExercise from "@/components/programs/EditExercise";
+import LoadFailed from "@/components/ui/LoadFailed";
 import LastAndNext from "@/components/workouts/LastAndNext";
 import { itemGoal, lastFor, nextWeights } from "@/lib/nextWeight";
 import OwnWorkoutForm, { CLIENT_STORE, fromSession, newOwnWorkout, readOwnDraft, type OwnWorkout } from "@/components/workouts/OwnWorkoutForm";
@@ -77,12 +78,13 @@ export default function ClientWorkoutsPage() {
       loadTrainingOverview([id]),
     ]);
     const bookingRows = (bookingRes.data || []) as { id: string; trainer_id: string | null; starts_at: string; ends_at: string }[];
-    const failure = workoutRes.error || sessionRes.error;
+    const failure = workoutRes.error || sessionRes.error || bookingRes.error || overviewRes.error;
     if (failure) {
       setError(isMissingWorkoutSchema(failure) ? t("workout.migrationMissing") : failure.message);
       setLoading(false);
       return;
     }
+    setError("");
     const workoutRows = (workoutRes.data || []) as ClientWorkout[];
     setWorkouts(workoutRows);
     setProgram(overviewRes.data[0]?.program || null);
@@ -147,7 +149,7 @@ export default function ClientWorkoutsPage() {
   const lastSets = useMemo(() => allLastSets(sessions), [sessions]);
   const titles = useMemo(() => new Map(workouts.map((w) => [w.id, inLanguage(lang, w.title, w.title_en)])), [workouts, lang]);
   const lastByName = useMemo(() => lastSetsByName(sessions), [sessions]);
-  const recent = useMemo(() => [...lastByName.values()].map(([log]) => ({ name: log.exercise_name, name_en: log.exercise_name_en })), [lastByName]);
+  const recent = useMemo(() => [...lastByName.values()].map(([log]) => ({ id: log.exercise_id, name: log.exercise_name, name_en: log.exercise_name_en })), [lastByName]);
 
   function openOwn(workout: OwnWorkout) {
     setMessage("");
@@ -228,7 +230,7 @@ export default function ClientWorkoutsPage() {
     <div>
         <PageTitle eyebrow={t("nav.training")} title={t(own ? "own.title" : "workout.myWorkouts")} subtitle={own ? undefined : t("own.pageHint")} />
 
-        {error ? <p className="mt-4 rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p> : null}
+        {error ? <div className="mt-4"><LoadFailed detail={error} onRetry={clientId ? () => load(clientId) : undefined} /></div> : null}
         {message ? <p role="status" className="mt-4 rounded-2xl border border-emerald-400/30 bg-emerald-400/10 p-3 text-sm text-emerald-200">{message}</p> : null}
 
         {loading ? (
@@ -265,7 +267,7 @@ export default function ClientWorkoutsPage() {
               }}
             />
           </div>
-        ) : (
+        ) : error ? null : (
           <>
             {program ? (
               <div className="mt-4">

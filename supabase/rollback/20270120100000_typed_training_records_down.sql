@@ -113,6 +113,10 @@ create or replace function fxa_private.session_lines(p_session_id uuid) returns 
 $$;
 drop function if exists public.publish_library_program(text), public.arrange_library_program(text, jsonb), public.copy_library_days(text, jsonb), public.create_library_program(uuid, text, text, integer, integer, text),
   fxa_private.copy_library_workout(uuid, text, integer, text, text, uuid), fxa_private.workout_extra(jsonb), fxa_private.set_facts(jsonb);
+-- Seconds go back to where the earlier app kept them.
+alter table public.workout_set_logs drop constraint if exists workout_set_logs_amount_check;
+update public.workout_set_logs set reps = amount::integer where measure = 'seconds' and reps is null and amount between 1 and 200;
+update public.staff_fitness_workouts w set exercises = (select jsonb_agg(case when jsonb_typeof(e.value -> 'sets') = 'array' then jsonb_set(e.value, '{sets}', (select coalesce(jsonb_agg((case when s.value ->> 'measure' = 'seconds' then s.value || jsonb_build_object('reps', s.value -> 'amount') else s.value end) - array['kind', 'measure', 'amount', 'load_per', 'per_side'] order by s.n), '[]') from jsonb_array_elements(e.value -> 'sets') with ordinality s(value, n))) else e.value end order by e.n) from jsonb_array_elements(w.exercises) with ordinality e(value, n)) where jsonb_array_length(w.exercises) > 0;
 alter table public.workout_set_logs drop column if exists kind, drop column if exists measure, drop column if exists amount, drop column if exists load_per, drop column if exists per_side, drop column if exists exercise_id;
 alter table public.workout_sessions drop column if exists duration_seconds, drop column if exists results;
 alter table public.staff_fitness_workouts drop column if exists duration_seconds, drop column if exists results;
