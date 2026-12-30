@@ -3,7 +3,7 @@
 import { liftNumber, typedToKg, unitName } from "@/lib/liftUnit";
 import type { WeightUnit } from "@/lib/progress";
 import { plannedReps } from "@/lib/onlineTeaching";
-import { isTimed, repsBySet } from "@/lib/workoutPlan";
+import { measureOf, repsBySet } from "@/lib/workoutPlan";
 import type { ClientWorkoutItem, SetLog } from "@/lib/workouts";
 
 type Goal = (set: number) => number | null;
@@ -12,7 +12,7 @@ export function goalOf(reps: string | null | undefined, bySet?: number[] | null)
   const top = /^(\d+)\s*[-–]\s*(\d+)\b(?!\s*[-–])/.exec((reps || "").trim());
   return (set) => bySet?.[set] ?? (top ? Math.max(Number(top[1]), Number(top[2])) : Number(plannedReps(reps || "", set, false)) || null);
 }
-export const itemGoal = (item: ClientWorkoutItem): Goal => (isTimed(item) ? () => null : goalOf(item.reps, repsBySet(item)));
+export const itemGoal = (item: ClientWorkoutItem): Goal => (measureOf(item) !== "reps" ? () => null : goalOf(item.reps, repsBySet(item)));
 
 function stepUp(kg: number, unit: WeightUnit) {
   const now = liftNumber(kg, unit);
@@ -24,8 +24,8 @@ function stepUp(kg: number, unit: WeightUnit) {
 
 /** One weight in kg for each set, empty without a weight from last time. */
 export function nextWeights(recorded: SetLog[] | undefined, sets: number, goal: Goal, unit: WeightUnit) {
-  // Drop sets are lighter on purpose: they say nothing about the next weight.
-  const last = (recorded || []).filter((log) => log.kind !== "drop");
+  // Warm-ups and drops are lighter on purpose: they say nothing about the next weight.
+  const last = (recorded || []).filter((log) => !log.kind);
   const done = last.filter((log) => log.weight_kg !== null && Number(log.weight_kg) > 0);
   if (!done.length) return { kg: [] as number[], up: false };
   let up = false;

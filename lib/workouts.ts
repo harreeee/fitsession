@@ -1,5 +1,7 @@
 import type { Language } from "@/lib/i18n";
+import type { BlockResult } from "@/lib/analytics";
 import { showLift } from "@/lib/liftUnit";
+import type { LoadPer, Measure, SetKind } from "@/lib/setRows";
 import { supabase } from "@/lib/supabaseClient";
 import type { ItemPlan, SessionPlan } from "@/lib/workoutPlan";
 
@@ -92,8 +94,17 @@ export type ClientWorkout = {
 };
 
 export type SetLog = {
-  /** A drop set, or a set measured in seconds. */
-  kind?: "drop" | "time" | null;
+  /** A warm-up, a drop, or a short set after the last one. None is a working set. */
+  kind?: SetKind | null;
+  /** Missing for records from before measures were kept. */
+  measure?: Measure | null;
+  /** Seconds, metres or rounds; `reps` is then empty. */
+  amount?: number | null;
+  load_per?: LoadPer | null;
+  per_side?: boolean | null;
+  exercise_id?: string | null;
+  /** What the program asked for, kept with a trainer's own workout. */
+  planned?: string;
   /** Place in the session as the coach did it; missing for older sessions. */
   sort?: number | null;
   id: string;
@@ -118,6 +129,8 @@ export type WorkoutSession = {
   client_program_id?: string | null;
   program_cycle?: number | null;
   program_counted?: boolean;
+  duration_seconds?: number | null;
+  results?: BlockResult[] | null;
   workout_set_logs: SetLog[];
 };
 
@@ -162,51 +175,48 @@ export async function loadClientWorkouts(clientId: string) {
     .order("created_at", { ascending: false });
 }
 
-export async function loadWorkoutSessions(clientId: string, limit = 40) {
+export async function loadWorkoutSessions(clientId: string, limit = 40, from = 0) {
   return supabase
     .from("workout_sessions")
-    .select("*, workout_set_logs(id, created_at, item_id, exercise_name, exercise_name_en, set_no, weight_kg, reps, kind, sort)")
+    .select("*, workout_set_logs(id, created_at, item_id, exercise_name, exercise_name_en, set_no, weight_kg, reps, kind, measure, amount, load_per, per_side, exercise_id, sort)")
     .eq("client_id", clientId)
     .order("performed_at", { ascending: false })
-    .limit(limit);
+    .order("id")
+    .range(from, from + limit - 1);
 }
-
-export type SavedSet = Pick<SetLog, "exercise_name" | "exercise_name_en" | "weight_kg" | "reps">;
-
-/** Sets, and the total lifted where both weight and reps were recorded. */
-export function summarizeSets(sets: SavedSet[]) {
-  return { sets: sets.length, volumeKg: Math.round(sets.reduce((sum, set) => sum + (set.weight_kg || 0) * (set.reps || 0), 0)) };
-}
-
-/**
- * The exercise with the biggest gain over the client's heaviest earlier weight. An exercise
- * recorded for the first time has nothing to beat, so it is not a personal best.
- */
-export function personalBest(sets: SavedSet[], earlier: { exercise_name: string; weight_kg: number | null }[]) {
-  const max = (rows: { exercise_name: string; weight_kg: number | null }[], name: string) =>
-    Math.max(0, ...rows.filter((row) => row.exercise_name === name).map((row) => Number(row.weight_kg || 0)));
-  let best: { set: SavedSet; gain: number } | null = null;
-  for (const set of sets) {
-    const before = max(earlier, set.exercise_name);
-    const gain = Number(set.weight_kg || 0) / before - 1;
-    if (before > 0 && gain > 0 && (!best || gain > best.gain)) best = { set, gain };
+const PAGE = 500;
+/** Every recorded session, page after page, so totals and records never rest on the latest few. */
+export async function loadAllSessions(clientId: string) {
+  const all: WorkoutSession[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await loadWorkoutSessions(clientId, PAGE, from);
+    if (error) return { data: [] as WorkoutSession[], error };
+    all.push(...((data || []) as WorkoutSession[]));
+    if ((data || []).length < PAGE) return { data: canonicalNames(all), error: null };
   }
-  return best?.set ?? null;
+}
+/** An exercise renamed in the library is still one exercise: its records take the newest name. */
+export function canonicalNames<S extends { workout_set_logs: SetLog[] }>(sessions: S[]): S[] {
+  const names = new Map<string, Pick<SetLog, "exercise_name" | "exercise_name_en">>();
+  for (const s of sessions) for (const log of s.workout_set_logs || []) if (log.exercise_id && !names.has(log.exercise_id)) names.set(log.exercise_id, log);
+  return sessions.map((s) => ({ ...s, workout_set_logs: (s.workout_set_logs || []).map((log) => { const known = log.exercise_id && names.get(log.exercise_id); return known ? { ...log, exercise_name: known.exercise_name, exercise_name_en: known.exercise_name_en } : log; }) }));
 }
 
-/** Every earlier weight for these exercises, except the session that was just saved. */
-export async function loadEarlierWeights(clientId: string, names: string[], sessionId: string) {
+export type SavedSet = Pick<SetLog, "exercise_name" | "exercise_name_en" | "weight_kg" | "reps" | "kind" | "measure" | "amount" | "load_per" | "per_side">;
+
+/** Every earlier set of these exercises, except the session that was just saved. */
+export async function loadEarlierSets(clientId: string, names: string[], sessionId: string) {
   const { data, error } = await supabase
     .from("workout_set_logs")
-    .select("exercise_name, weight_kg, workout_sessions!inner(client_id)")
+    .select("exercise_name, exercise_name_en, weight_kg, reps, kind, measure, amount, load_per, per_side, workout_sessions!inner(client_id)")
     .eq("workout_sessions.client_id", clientId)
     .in("exercise_name", names)
     .neq("session_id", sessionId)
     .not("weight_kg", "is", null)
     .order("weight_kg", { ascending: false })
     .limit(1000);
-  // Without the complete list a "personal best" could be wrong, so none is claimed.
-  return error || !data || data.length === 1000 ? [] : (data as unknown as { exercise_name: string; weight_kg: number }[]);
+  // Without the complete list a record could be wrong, so none is claimed.
+  return error || !data || data.length === 1000 ? [] : (data as unknown as SavedSet[]);
 }
 
 /** Latest recorded sets per workout item, for "last time" hints and pre-filled weights. */
@@ -228,9 +238,14 @@ export function lastSetsByItem(sessions: WorkoutSession[]) {
 /** Last sets by place in a program and by exercise name; `lastFor` picks between them. */
 export const allLastSets = (sessions: WorkoutSession[]) => new Map([...lastSetsByName(sessions), ...lastSetsByItem(sessions)]);
 
-/** In the unit chosen on this device. */
+const MARK = { warmup: "W ", drop: "↓", mini: "+" };
+/** In the unit chosen on this device: "50kg×8, ↓45kg×6, 45s, 400m". */
 export function describeSets(logs: SetLog[]) {
-  return logs.map((log) => `${log.kind === "drop" ? "↓" : ""}${log.weight_kg === null ? "" : showLift(log.weight_kg).replace(" ", "")}×${log.reps ?? "–"}${log.kind === "time" ? "s" : ""}`).join(", ");
+  return logs.map((log) => {
+    const kg = log.weight_kg === null || log.weight_kg === undefined ? "" : showLift(log.weight_kg).replace(" ", "");
+    const other = log.measure && log.measure !== "reps" ? `${Number(log.amount ?? 0)}${log.measure === "seconds" ? "s" : log.measure === "meters" ? "m" : "R"}` : "";
+    return `${log.kind ? MARK[log.kind] : ""}${kg}${other ? (kg ? ` ${other}` : other) : `×${log.reps ?? "–"}`}`;
+  }).join(", ");
 }
 
 /** The sets of one session by exercise, in the order they were done. */

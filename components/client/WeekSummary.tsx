@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { businessDate } from "@/lib/businessTime";
-import { reviewMonth } from "@/lib/trainingStats";
+import { reviewMonth } from "@/lib/analytics";
 import { useI18n } from "@/lib/i18n";
 import { averageLogged, changeTone, formatWeight, fromKg, readUnit } from "@/lib/progress";
 import type { TodayData } from "@/lib/today";
