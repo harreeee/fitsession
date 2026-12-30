@@ -24,6 +24,7 @@ import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import QRCode from "qrcode";
 import AccountAccess from "@/components/admin/AccountAccess";
+import FixedCode from "@/components/checkin/FixedCode";
 import { useDailyCode } from "@/lib/useDailyCode";
 
 import { getCurrentUserRole } from "../../../../lib/checkUserRole";
@@ -350,7 +351,8 @@ function AdminClientDetailPageContent() {
   const action = searchParams.get("action");
 
   const [client, setClient] = useState<ClientDetail | null>(null);
-  const dailyCode = useDailyCode(Boolean(client?.profile_id), client?.id);
+  const [codeTick, setCodeTick] = useState(0);
+  const { image: dailyCode, fixed: hasFixedCode } = useDailyCode(Boolean(client?.profile_id), client?.id, codeTick);
   const [packages, setPackages] = useState<SessionPackage[]>([]);
   const [purchases, setPurchases] = useState<ClientPurchase[]>([]);
   const [fixedCode, setQrCode] = useState("");
@@ -1488,7 +1490,8 @@ function AdminClientDetailPageContent() {
                 )}
               </div>
 
-              <p className="mt-3 text-sm text-gray-300">{client.profile_id ? "Mã của hôm nay, đổi mỗi ngày / Today's code, changes daily" : "Mã cố định, khách chưa có app / Permanent code, no app login yet"}</p>
+              <p className="mt-3 text-sm text-gray-300">{client.profile_id ? t(hasFixedCode ? "code.fixed" : "code.daily") : t("code.noApp")}</p>
+              {client.profile_id ? <FixedCode clientId={client.id} name={client.full_name} on={hasFixedCode} image={dailyCode} canEdit={isAdmin} onChanged={() => setCodeTick((n) => n + 1)} /> : null}
 
               {isAdmin || userRole === "manager" ? <AccountAccess clientId={client.id} hasApp={Boolean(client.profile_id)} /> : null}
             </section>
