@@ -50,6 +50,8 @@ export type ItemPlan = {
   guide?: TwoLanguages;
   /** The program's own video, for a library exercise without one. */
   source_video?: string;
+  /** Made in the builder: its prescription follows the boxes of the form. */
+  built?: boolean;
   method?: Method;
   warmup_sets?: number;
   /** Seconds down, pause, up, pause: "3-1-1-0". */

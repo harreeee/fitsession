@@ -9,7 +9,7 @@
 //              in the same variant of the exercise. A first time or a tie is not a record.
 // Days are Toronto days, weeks run Monday to Sunday, months are calendar months.
 import { addDays, businessDate } from "@/lib/businessTime";
-import type { SetLog, WorkoutSession } from "@/lib/workouts";
+import type { SavedSet, SetLog, WorkoutSession } from "@/lib/workouts";
 
 export type BlockResult = { name: string; protocol: string; measure: "rounds" | "seconds" | "reps"; amount: number; extra_reps?: number };
 export type Trained = Pick<WorkoutSession, "performed_at" | "workout_set_logs"> & { id?: string; duration_seconds?: number | null; results?: BlockResult[] | null };
@@ -124,6 +124,18 @@ export function beats(set: { kg: number; reps: number }, earlier: Best[]): Best 
   if (earlier.some((e) => (e.kg > set.kg || near(e.kg, set.kg)) && e.reps >= set.reps)) return null;
   const same = earlier.filter((e) => (e.reps === set.reps && e.kg < set.kg) || (near(e.kg, set.kg) && e.reps < set.reps));
   return same.length ? same.reduce((a, b) => (b.kg - a.kg || b.reps - a.reps) > 0 ? b : a) : null;
+}
+/** The biggest verified record among these sets, by the same rule as the progress screens. */
+export function personalBest(sets: SavedSet[], earlier: SavedSet[]) {
+  const read = (rows: SavedSet[]) => rows.map((row) => ({ row, r: readSet(row as SetLog) })).flatMap(({ row, r }) => (r && !r.kind && r.measure === "reps" && r.kg !== null ? [{ row, variant: r.variant, kg: r.kg, reps: r.count, at: "" }] : []));
+  const old = read(earlier);
+  let best: { set: SavedSet; gain: number } | null = null;
+  for (const set of read(sets)) {
+    const beaten = beats(set, old.filter((o) => o.variant === set.variant));
+    const gain = beaten ? (set.kg / (beaten.kg || 1)) * (set.reps / beaten.reps) : 0;
+    if (beaten && (!best || gain > best.gain)) best = { set: set.row, gain };
+  }
+  return best?.set ?? null;
 }
 export type LiftRecord = Named & { from: Best; to: Best };
 /** One record at most for an exercise in a period: its heaviest. */

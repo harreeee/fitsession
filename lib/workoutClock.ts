@@ -4,6 +4,7 @@ export type Clock = { start: number; paused: number; /** Set while it stands sti
 /** A page that was gone longer than this was not a rest between sets. */
 const GONE = 20 * 60000;
 export const LONGEST = 6 * 3600;
+export const clockNow = () => Date.now();
 export const newClock = (now: number): Clock => ({ start: now, paused: 0, seen: now });
 export const pauseClock = (c: Clock, now: number): Clock => (c.since ? c : { ...c, since: now, seen: now });
 export const resumeClock = (c: Clock, now: number): Clock => (c.since ? { start: c.start, paused: c.paused + now - c.since, seen: now } : { ...c, seen: now });

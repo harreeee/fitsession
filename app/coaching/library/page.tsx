@@ -5,22 +5,23 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import StaffLibraryTabs from "@/components/library/StaffLibraryTabs";
-import { PLAN_INPUT } from "@/components/workouts/setInputs";
 import TrainerNav from "@/components/TrainerNav";
-import { BlockHeader, ProgramDetails } from "@/components/workouts/WorkoutPlan";
+import { ProgramDetails } from "@/components/workouts/WorkoutPlan";
 import { supabase } from "@/lib/supabaseClient";
-import { forOtherExercise, trackName } from "@/lib/workoutPlan";
+import { trackName } from "@/lib/workoutPlan";
 import { useI18n, type MessageKey } from "@/lib/i18n";
-import { ExerciseField } from "@/components/workouts/ExercisePicker";
 import { fetchMyClients } from "@/lib/staffNames";
 import { inTrainingOrder, NO_FILTER, type Program, type ProgramFilter } from "@/lib/programs";
 import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import ProgramFinder, { useProgramFacts } from "@/components/library/ProgramFinder";
+import ItemEditor from "@/components/library/ItemEditor";
+import ProgramBuilder, { NewProgram } from "@/components/library/ProgramBuilder";
+import { dayName } from "@/lib/planEdit";
 import ProgramForm from "@/components/library/ProgramForm";
 import TemplateCard from "@/components/library/TemplateCard";
 import { byProgram, inLanguage, isMissingWorkoutSchema, isWorkoutChanged, libraryName, sortItems, type Exercise, type Template, type TemplateItem, type WorkoutLevel } from "@/lib/workouts";
 
-type Draft = { id: string | null; updatedAt: string | null; title: string; titleEn: string; program: string; goal: string; goalEn: string; minutes: string; description: string; descriptionEn: string | null; level: WorkoutLevel | ""; items: TemplateItem[] };
+type Draft = { id: string | null; updatedAt: string | null; title: string; titleEn: string; program: string; goal: string; goalEn: string; minutes: string; description: string; descriptionEn: string | null; level: WorkoutLevel | ""; items: TemplateItem[]; /** The place of a new workout in its program. */ day?: number; asDraft?: boolean };
 
 const LEVELS: WorkoutLevel[] = ["beginner", "intermediate", "advanced"];
 const emptyDraft = (): Draft => ({ id: null, updatedAt: null, title: "", titleEn: "", program: "", goal: "", goalEn: "", minutes: "", description: "", descriptionEn: null, level: "", items: [] });
@@ -39,6 +40,8 @@ export default function WorkoutLibraryPage() {
   const [filter, setFilter] = useState<ProgramFilter>(NO_FILTER);
   const programFacts = useProgramFacts();
   const [editingProgram, setEditingProgram] = useState(false);
+  const [building, setBuilding] = useState(false);
+  const [making, setMaking] = useState(false);
   const [assignedTo, setAssignedTo] = useState<{ id: string; name: string; title: string } | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [search, setSearch] = useState("");
@@ -101,21 +104,6 @@ export default function WorkoutLibraryPage() {
     });
   }
 
-  function updateItem(index: number, patch: Partial<TemplateItem>) {
-    setDraft((current) => current && { ...current, items: current.items.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
-  }
-
-  function moveItem(index: number, direction: -1 | 1) {
-    setDraft((current) => {
-      if (!current) return current;
-      const target = index + direction;
-      if (target < 0 || target >= current.items.length) return current;
-      const items = [...current.items];
-      [items[index], items[target]] = [items[target], items[index]];
-      return { ...current, items };
-    });
-  }
-
   async function saveTemplate() {
     if (!draft) return;
     if (!draft.title.trim()) return setMessage(t("workout.needTitle"));
@@ -127,7 +115,7 @@ export default function WorkoutLibraryPage() {
     const { error: saveError } = await supabase.rpc("save_workout_template", {
       p_template_id: draft.id,
       p_expected_updated_at: draft.updatedAt,
-      p_template: { title: draft.title.trim(), description: draft.description.trim() || null, ...(draft.descriptionEn === null ? {} : { description_en: draft.descriptionEn.trim() || null }), level: draft.level || null, title_en: draft.titleEn.trim() || null, program: draft.program || null, goal: draft.goal.trim() || null, goal_en: draft.goalEn.trim() || null, minutes: draft.minutes ? Math.min(300, Math.max(1, Number(draft.minutes))) : null },
+      p_template: { title: draft.title.trim(), description: draft.description.trim() || null, ...(draft.descriptionEn === null ? {} : { description_en: draft.descriptionEn.trim() || null }), level: draft.level || null, title_en: draft.titleEn.trim() || null, program: draft.program || null, goal: draft.goal.trim() || null, goal_en: draft.goalEn.trim() || null, minutes: draft.minutes ? Math.min(300, Math.max(1, Number(draft.minutes))) : null, ...(draft.id ? {} : { program_day: draft.day ?? null, ...(draft.asDraft ? { status: "draft" } : {}) }) },
       p_items: draft.items.map((item) => ({
         exercise_id: item.exercise_id,
         sets: Math.min(20, Math.max(1, Number(item.sets) || 1)),
@@ -158,6 +146,14 @@ export default function WorkoutLibraryPage() {
     if (!statusError) void load();
   }
 
+  /** Finished: clients and coaches can use it. Imported drafts still wait for an admin. */
+  async function publish(name: string) {
+    if (!window.confirm(t("build.publishAsk"))) return;
+    const { error: failure } = await supabase.rpc("publish_library_program", { p_program: name });
+    setMessage(failure ? failure.message : t("build.published"));
+    if (!failure) void load();
+  }
+
   /** The trainer takes this program for their own training and goes straight to its first workout. */
   async function trainMyself(name: string) {
     if (tracks.filter(Boolean).length) return router.push(`/trainer/my-fitness?program=${encodeURIComponent(name)}`);
@@ -169,6 +165,23 @@ export default function WorkoutLibraryPage() {
       if (failure) return setMessage(failure.message);
     }
     router.push("/trainer/my-fitness?go=1");
+  }
+
+  function made(name: string) {
+    setMaking(false);
+    setBuilding(true);
+    setEditingProgram(false);
+    setFilter(NO_FILTER);
+    setOpenProgram(name);
+    window.scrollTo({ top: 0 });
+    void load();
+  }
+  /** The next workout of a program, already named and placed. */
+  function newDay(into: Program, day: number, asDraft: boolean) {
+    const name = dayName(day, into.days_per_week || 7);
+    setMessage("");
+    setDraft({ ...emptyDraft(), program: into.name, title: name.title, titleEn: name.title_en, day, asDraft });
+    window.scrollTo({ top: 0 });
   }
 
   async function hideTemplate(id: string) {
@@ -296,28 +309,8 @@ export default function WorkoutLibraryPage() {
             {draft.descriptionEn === null ? null : <label className="mt-3 block text-sm text-zinc-300">{t("plan.descriptionEn")}<textarea value={draft.descriptionEn} maxLength={2000} onChange={(e) => setDraft({ ...draft, descriptionEn: e.target.value })} rows={2} className="mt-1 w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-base text-white outline-none focus:border-yellow-400" /></label>}
 
             <ol className="mt-4 space-y-3">
-              {draft.items.map((item, index) => (
-                <li key={index} className="rounded-2xl border border-white/[0.08] bg-black/40 p-3">
-                  {item.plan && item.plan.block.order !== draft.items[index - 1]?.plan?.block.order ? <div className="mb-2"><BlockHeader block={item.plan.block} coach /></div> : null}
-                  <div className="flex items-center gap-2">
-                    <span className="w-6 text-sm text-zinc-500">{index + 1}</span>
-                    <ExerciseField name={exerciseById.has(item.exercise_id) ? libraryName(exerciseById.get(item.exercise_id)!, lang) : ""} onPick={(exercise) => {
-                      setExercises((list) => (list.some((x) => x.id === exercise.id) ? list : [...list, exercise].sort((a, b) => a.name.localeCompare(b.name))));
-                      updateItem(index, { exercise_id: exercise.id, plan: forOtherExercise(item.plan) });
-                    }} />
-                  </div>
-                  <div className="mt-2 grid grid-cols-3 items-end gap-2">
-                    <label className="text-xs font-semibold text-yellow-300">{t("workout.sets")}<input inputMode="numeric" value={item.sets} onChange={(e) => updateItem(index, { sets: Number(e.target.value.replace(/\D/g, "")) || 0 })} className={PLAN_INPUT} /></label>
-                    <label className="text-xs font-semibold text-yellow-300">{t("workout.reps")}<input value={item.reps} onChange={(e) => updateItem(index, { reps: e.target.value.slice(0, 20) })} className={PLAN_INPUT} /></label>
-                    <label className="text-xs text-zinc-400">{t("workout.rest")}<input inputMode="numeric" value={item.rest_seconds ?? ""} onChange={(e) => updateItem(index, { rest_seconds: e.target.value === "" ? null : Number(e.target.value.replace(/\D/g, "")) })} className={input} /></label>
-                  </div>
-                  <input aria-label={t("workout.notes")} placeholder={t("workout.notes")} value={item.notes || ""} onChange={(e) => updateItem(index, { notes: e.target.value.slice(0, 500) })} className={`${input} mt-2`} />
-                  <div className="mt-2 flex gap-3 text-xs font-semibold">
-                    <button type="button" onClick={() => moveItem(index, -1)} className="text-zinc-300">↑ {t("workout.moveUp")}</button>
-                    <button type="button" onClick={() => moveItem(index, 1)} className="text-zinc-300">↓ {t("workout.moveDown")}</button>
-                    <button type="button" onClick={() => setDraft({ ...draft, items: draft.items.filter((_, i) => i !== index) })} className="ml-auto text-rose-300">{t("workout.remove")}</button>
-                  </div>
-                </li>
+              {draft.items.map((_, index) => (
+                <ItemEditor key={index} items={draft.items} index={index} exercises={exerciseById} onItems={(items) => setDraft((current) => current && { ...current, items })} onExercise={(exercise) => setExercises((list) => (list.some((x) => x.id === exercise.id) ? list : [...list, exercise].sort((a, b) => a.name.localeCompare(b.name))))} />
               ))}
             </ol>
             <button type="button" onClick={() => setDraft({ ...draft, items: [...draft.items, { exercise_id: "", sets: 3, reps: "10", rest_seconds: 60, notes: null }] })} className="mt-3 min-h-11 rounded-xl border border-dashed border-yellow-400/40 px-4 text-sm font-semibold text-yellow-300">
@@ -355,12 +348,13 @@ export default function WorkoutLibraryPage() {
                       <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold">{t("lib.how")}</summary>
                       <ol className="list-decimal space-y-1 pb-3 pl-5 text-sm leading-6 text-zinc-300"><li>{t("lib.how1")}</li><li>{t("lib.how2")}</li><li>{t("lib.how3")}</li></ol>
                     </details>
-                    <ProgramFinder programs={programs} counts={new Map(groups.map(([name, group]) => [name || "", group.length]))} filter={filter} onFilter={setFilter} onOpen={(name) => { setOpenProgram(name); setEditingProgram(false); setMessage(""); window.scrollTo({ top: 0 }); }} />
+                    <ProgramFinder programs={programs} counts={new Map(groups.map(([name, group]) => [name || "", group.length]))} filter={filter} onFilter={setFilter} onOpen={(name) => { setOpenProgram(name); setEditingProgram(false); setBuilding(false); setMaking(false); setMessage(""); window.scrollTo({ top: 0 }); }} />
+                    {canWrite ? making ? <NewProgram onMade={made} onCancel={() => setMaking(false)} /> : <button type="button" onClick={() => setMaking(true)} className="mr-2 mt-4 min-h-12 rounded-xl bg-yellow-400 px-4 text-base font-bold text-black">+ {t("build.newProgram")}</button> : null}
                     {canWrite ? <button type="button" onClick={() => { setMessage(""); setDraft(emptyDraft()); }} className="mt-4 min-h-11 rounded-xl border border-yellow-400/60 px-4 text-sm font-bold text-yellow-300">{t("workout.newTemplate")}</button> : null}
                   </>
                 ) : (
                   <>
-                    <button type="button" onClick={() => setOpenProgram(null)} className="min-h-11 text-sm font-semibold text-yellow-300">{t("lib.allPrograms")}</button>
+                    <button type="button" onClick={() => { setOpenProgram(null); setMaking(false); }} className="min-h-11 text-sm font-semibold text-yellow-300">{t("lib.allPrograms")}</button>
                     <h2 className="mt-1 text-2xl font-semibold">{openProgram ? inLanguage(lang, program?.title, program?.title_en) || openProgram : t("lib.others")}</h2>
                     {program ? (
                       <>
@@ -371,16 +365,20 @@ export default function WorkoutLibraryPage() {
                         {program.details ? <ProgramDetails details={program.details} sessionName={(key) => { const found = templates.find((tpl) => tpl.plan?.session_key === key); return found ? inLanguage(lang, found.title, found.title_en) : key; }} /> : null}
                         {drafts.length ? (
                           <div className="mt-2 rounded-2xl border border-amber-300/40 bg-amber-300/10 p-3 text-sm text-amber-50">
-                            <p><b>{t("plan.draft")}.</b> {t("plan.draftHint")}</p>
-                            {access.role === "admin" ? <button type="button" onClick={() => approve(drafts)} className="mt-2 min-h-12 w-full rounded-xl bg-yellow-400 px-4 text-sm font-bold text-black">{t("plan.approve")}</button> : null}
+                            <p><b>{t("plan.draft")}.</b> {t(drafts.every((d) => d.created_by === access.userId) ? "build.draftHint" : "plan.draftHint")}</p>
+                            {canWrite && drafts.every((d) => d.created_by === access.userId) ? <button type="button" onClick={() => void publish(program.name)} className="mt-2 min-h-12 w-full rounded-xl bg-yellow-400 px-4 text-base font-bold text-black">{t("build.publish")}</button> : access.role === "admin" ? <button type="button" onClick={() => approve(drafts)} className="mt-2 min-h-12 w-full rounded-xl bg-yellow-400 px-4 text-sm font-bold text-black">{t("plan.approve")}</button> : null}
                           </div>
                         ) : null}
                         {access.role === "trainer" && !drafts.length ? <button type="button" onClick={() => void trainMyself(program.name)} className="mt-3 min-h-14 w-full rounded-2xl bg-yellow-400 px-4 text-lg font-bold text-black">{t("pick.self")}</button> : null}
                         {canWrite && clients.length && !drafts.length ? (
                           <div className="mt-3"><ClientPicker showLeft label={t("prog.assignFromLibrary")} clients={clients} value="" onChange={(id) => router.push(`/coaching/clients/${id}?assign=${encodeURIComponent(program.name)}`)} /></div>
                         ) : null}
+                        {canWrite && !tracks.filter(Boolean).length ? <button type="button" aria-expanded={building} onClick={() => setBuilding(!building)} className="mr-5 min-h-11 text-sm font-semibold text-yellow-300">{t("build.title")}</button> : null}
+                        {canWrite ? <button type="button" aria-expanded={making} onClick={() => setMaking(!making)} className="mr-5 min-h-11 text-sm text-zinc-300 underline">{t("build.copyProgram")}</button> : null}
                         {canWrite ? <button type="button" aria-expanded={editingProgram} onClick={() => setEditingProgram(!editingProgram)} className="min-h-11 text-sm text-zinc-300 underline">{t("lib.editProgram")}</button> : null}
                         {editingProgram ? <ProgramForm key={program.name} program={program} onSaved={() => { setEditingProgram(false); setMessage(t("workout.saved")); void load(); }} onCancel={() => setEditingProgram(false)} /> : null}
+                        {making && canWrite ? <NewProgram key={`copy-${program.name}`} from={program} onMade={made} onCancel={() => setMaking(false)} /> : null}
+                        {building && canWrite ? <ProgramBuilder key={`build-${program.name}`} program={program} templates={inProgram} onEdit={editTemplate} onNew={(day) => newDay(program, day, drafts.length > 0 || !inProgram.length)} onHide={async (template) => { await supabase.from("workout_templates").update({ is_active: false }).eq("id", template.id); }} onChanged={load} /> : null}
                       </>
                     ) : null}
                     {tracks.map((track) => (

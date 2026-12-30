@@ -52,6 +52,7 @@ export type Template = {
   program_day?: number | null;
   program_extra?: boolean;
   is_active: boolean;
+  created_by?: string | null;
   updated_at: string;
   workout_template_items: (TemplateItem & { position: number })[];
 };

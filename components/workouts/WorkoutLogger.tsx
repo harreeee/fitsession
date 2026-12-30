@@ -21,7 +21,7 @@ import type { BlockResult } from "@/lib/analytics";
 import { blockResult, type BlockEntry } from "@/lib/blockResults";
 import { timedCards } from "@/lib/myFitness";
 import { asLog, badNumber, mainRows, newRows, remembered, savedSet, segmentsOf, typed, type SetFacts } from "@/lib/setRows";
-import { clockResult, newClock, pauseClock, reopenClock, type Clock } from "@/lib/workoutClock";
+import { clockNow, clockResult, newClock, pauseClock, reopenClock, type Clock } from "@/lib/workoutClock";
 import { choices, forOtherExercise, factsOf, groupOf, isTimedBlock, methodLine, methodOf, places, prescription, repsBySet, restOf, rowNames, setCount, toBlocks } from "@/lib/workoutPlan";
 import { inLanguage, sortItems, type ClientWorkout, type ClientWorkoutItem, type SavedSet, type SetLog } from "@/lib/workouts";
 import {
@@ -276,7 +276,7 @@ export default function WorkoutLogger({
     setChanges(nextChanges);
     setNotes(nextNotes);
     if (closed.current) return;
-    const payload: DraftPayload = { rows: nextRows, notes: nextNotes, ...(Object.keys(nextChanges).length ? { changes: nextChanges } : {}), ...(nextOrder.length ? { order: nextOrder } : {}), ...(nextPicks.length ? { picks: nextPicks } : {}), ...(nextClock ? { clock: { ...nextClock, seen: Date.now() } } : {}), ...(Object.keys(nextResults).length ? { results: nextResults } : {}), ...(Object.keys(nextFacts).length ? { facts: nextFacts } : {}) };
+    const payload: DraftPayload = { rows: nextRows, notes: nextNotes, ...(Object.keys(nextChanges).length ? { changes: nextChanges } : {}), ...(nextOrder.length ? { order: nextOrder } : {}), ...(nextPicks.length ? { picks: nextPicks } : {}), ...(nextClock ? { clock: { ...nextClock, seen: clockNow() } } : {}), ...(Object.keys(nextResults).length ? { results: nextResults } : {}), ...(Object.keys(nextFacts).length ? { facts: nextFacts } : {}) };
     pending.current = payload;
     if (userId.current) writeLocal(workout.id, userId.current, { requestId: requestId.current, version: version.current, payload });
     window.clearTimeout(timer.current);
@@ -333,7 +333,7 @@ export default function WorkoutLogger({
   async function close() {
     setSaving(true);
     // Closed is paused: the time until it is opened again is not training. Nothing typed yet leaves no draft.
-    if (clock && (resumed || pending.current || version.current)) store(rows, notes, changes, order, picks, { clock: pauseClock(clock, Date.now()) });
+    if (clock && (resumed || pending.current || version.current)) store(rows, notes, changes, order, picks, { clock: pauseClock(clock, clockNow()) });
     await flush();
     setSaving(false);
     onCancel();
@@ -349,7 +349,7 @@ export default function WorkoutLogger({
     const entries = cards.map((card) => blockResult(card, results[card.key]));
     if (entries.includes("bad")) return setMessage(t("block.bad"));
     const scored = entries.filter((r): r is BlockResult => r !== null && r !== "bad");
-    const seconds = clockResult(clock, Date.now());
+    const seconds = clockResult(clock, clockNow());
     if (noteRequired && !notes.trim()) {
       noteBox.current?.focus();
       return setMessage(t("workout.needNote"));
@@ -366,7 +366,7 @@ export default function WorkoutLogger({
     await flush();
     const { data, error } = await supabase.rpc(deduct ? "finish_online_workout" : "log_workout_session", {
       p_client_workout_id: workout.id,
-      p_sets: sets.map(({ key, bad: _bad, ...set }) => (changes[key] ? { ...set, item_id: null, exercise_id: changes[key]!.exercise_id } : { ...set, item_id: key })),
+      p_sets: sets.map(({ key, set_no, weight_kg, reps, measure, amount, kind, load_per, per_side }) => ({ set_no, weight_kg, reps, measure, amount, kind, load_per, per_side, key })).map(({ key, ...set }) => (changes[key] ? { ...set, item_id: null, exercise_id: changes[key]!.exercise_id } : { ...set, item_id: key })),
       p_notes: notes.trim() || null,
       p_request_id: requestId.current,
       p_extra: seconds || scored.length ? { ...(seconds ? { duration_seconds: seconds } : {}), ...(scored.length ? { results: scored } : {}) } : null,

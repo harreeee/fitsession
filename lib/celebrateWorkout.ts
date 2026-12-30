@@ -1,21 +1,8 @@
-import { beats, readSet, totals } from "@/lib/analytics";
+import { personalBest, totals } from "@/lib/analytics";
 import { playBadge, playWorkoutDone, prepareCelebrations } from "@/lib/celebrate";
 import { loadEarlierSets, recordedName, type SavedSet, type SetLog } from "@/lib/workouts";
 import { liftNumber, liftUnit, showLift, unitName } from "@/lib/liftUnit";
 import type { useI18n } from "@/lib/i18n";
-
-/** The biggest verified record among these sets, by the same rule as the progress screens. */
-export function personalBest(sets: SavedSet[], earlier: SavedSet[]) {
-  const read = (rows: SavedSet[]) => rows.map((row) => ({ row, r: readSet(row as SetLog) })).flatMap(({ row, r }) => (r && !r.kind && r.measure === "reps" && r.kg !== null ? [{ row, variant: r.variant, kg: r.kg, reps: r.count, at: "" }] : []));
-  const old = read(earlier);
-  let best: { set: SavedSet; gain: number } | null = null;
-  for (const set of read(sets)) {
-    const beaten = beats(set, old.filter((o) => o.variant === set.variant));
-    const gain = beaten ? (set.kg / (beaten.kg || 1)) * (set.reps / beaten.reps) : 0;
-    if (beaten && (!best || gain > best.gain)) best = { set: set.row, gain };
-  }
-  return best?.set ?? null;
-}
 
 /**
  * After a workout is saved. The client sees the barbell every time. For staff it only fills the
