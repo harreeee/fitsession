@@ -35,7 +35,7 @@ export default function MealForm({
   initial: MealDraft;
   photoUrl?: string | null;
   copiedFrom?: string | null;
-  onSaved: () => void;
+  onSaved: (eatenAt: string) => void;
   onReload: () => void;
   onCancel: () => void;
 }) {
@@ -201,7 +201,7 @@ export default function MealForm({
     // The old photo is no longer referenced once the meal points at a new one (or none).
     if (initial.photoPath && initial.photoPath !== photoPath) await supabase.storage.from(PHOTO_BUCKET).remove([initial.photoPath]);
     setBusy(false);
-    onSaved();
+    onSaved(draft.eatenAt);
   }
 
   return (
