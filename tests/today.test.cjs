@@ -10,7 +10,7 @@ Module._load = function (name, ...rest) { return name === '@/lib/supabaseClient'
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { planToday, hasNumbers } = require('../lib/today.ts');
-const { strengthHistory } = require('../lib/strength.ts');
+const { strengthHistory } = require('../lib/analytics.ts');
 
 const now = Date.parse('2026-12-29T22:00:00Z'); // 17:00 in Toronto
 const w = (id, mode = 'self') => ({ id, title: id, title_en: null, mode, counts: true, done_at: null, skipped: false });

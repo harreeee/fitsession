@@ -11,7 +11,7 @@ Module._resolveFilename = function (request, ...rest) {
   return original.call(this, request, ...rest);
 };
 const { reachedWeightGoal } = require('../lib/progress.ts');
-const { personalBest, summarizeSets } = require('../lib/workouts.ts');
+const { personalBest } = require('../lib/analytics.ts');
 Module._resolveFilename = original;
 
 const w = (day, weight_kg) => ({ measured_at: `2026-12-${day}T12:00:00Z`, weight_kg });
@@ -39,5 +39,8 @@ test('personal best: heavier than every earlier set, never for a first time', ()
   assert.equal(personalBest([set('Squat', 75), set('Press', null)], earlier), null);
   assert.equal(personalBest([set('Row', 50)], earlier), null);
   assert.equal(personalBest([set('Squat', 80)], []), null);
-  assert.deepEqual(summarizeSets([set('Squat', 80), set('Plank', null, 1), set('Press', 40, null)]), { sets: 3, volumeKg: 400 });
+  assert.equal(personalBest([set('Squat', 80, 3)], earlier), null, 'heavier for fewer reps is not comparable');
+  assert.equal(personalBest([set('Squat', 75, 6)], earlier).reps, 6, 'more reps at the same weight');
+  assert.equal(personalBest([{ ...set('Squat', 80), kind: 'drop' }], earlier), null);
+  assert.equal(personalBest([{ ...set('Squat', 80), load_per: 'each' }], earlier), null, 'another way of counting the weight');
 });
