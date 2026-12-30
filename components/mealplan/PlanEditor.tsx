@@ -6,7 +6,7 @@ import PlanView from "@/components/mealplan/PlanView";
 import { addDays, businessDate } from "@/lib/businessTime";
 import { foodName, type Food } from "@/lib/foods";
 import { useI18n, type MessageKey } from "@/lib/i18n";
-import { copyMeals, dayTotals, inTimeOrder, isFood, itemOf, newItem, newMeal, toContent, wrongAmounts, type DayKind, type EditDay, type EditItem, type EditMeal, type EditSwap } from "@/lib/mealPlans";
+import { copyMeals, dayTotals, inTimeOrder, isFood, itemOf, newItem, newMeal, toContent, wrongAmounts, type DayKind, type EditDay, type EditItem, type EditMeal, type EditSwap, type PlanContent } from "@/lib/mealPlans";
 import { supabase } from "@/lib/supabaseClient";
 
 const input = "min-h-12 w-full rounded-xl border border-white/20 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
@@ -80,15 +80,19 @@ function MealCard({ meal, index, foods, canRemove, onChange, onRemove }: { meal:
   );
 }
 
+/** A trainer's own plan: it has a name and is kept, not sent. */
+export type OwnPlan = { title: string; save: (plan: { title: string; content: PlanContent; note: string; expected: string | null }) => Promise<{ message: string } | null> };
+
 /** Writing one client's plan: meals, times, foods, swaps and notes. Nothing reaches the client before "send". */
-export default function PlanEditor({ clientId, clientName, hasApp, foods, goalKcal, initial, onClose, onSent, onChanged }: {
-  clientId: string; clientName: string; hasApp: boolean; foods: Food[]; goalKcal: number | null;
+export default function PlanEditor({ clientId = "", clientName = "", hasApp = true, own, foods, goalKcal, initial, onClose, onSent, onChanged }: {
+  clientId?: string; clientName?: string; hasApp?: boolean; own?: OwnPlan; foods: Food[]; goalKcal: number | null;
   initial: { days: EditDay[]; note: string; startsOn: string; version: string | null };
-  onClose: () => void; onSent: () => void; onChanged: () => void;
+  onClose: () => void; onSent: () => void; onChanged?: () => void;
 }) {
   const { t } = useI18n();
   const today = businessDate();
   const [days, setDays] = useState(initial.days);
+  const [title, setTitle] = useState(own?.title || "");
   const [note, setNote] = useState(initial.note);
   const [startsOn, setStartsOn] = useState(initial.startsOn > today ? initial.startsOn : today);
   const [version, setVersion] = useState(initial.version);
@@ -142,8 +146,20 @@ export default function PlanEditor({ clientId, clientName, hasApp, foods, goalKc
   }
   async function saveDraft() {
     setBusy(true);
-    if (await store()) { setMessage({ text: t("mealPlan.draftSaved"), good: true }); onChanged(); }
+    if (await store()) { setMessage({ text: t("mealPlan.draftSaved"), good: true }); onChanged?.(); }
     setBusy(false);
+  }
+  async function keep() {
+    const wrong = wrongAmounts(days, foods);
+    if (wrong.length) return setMessage({ text: t("mealPlan.wrongAmount", { names: wrong.join(", ") }) });
+    if (!title.trim()) return setMessage({ text: t("myFood.needTitle") });
+    const content = toContent(inTimeOrder(days), foods);
+    if (content.days.some((d) => d.meals.some((meal) => !meal.items.length))) return setMessage({ text: t("mealPlan.emptyMeal") });
+    setBusy(true);
+    const failure = await own!.save({ title: title.trim(), content, note, expected: version });
+    setBusy(false);
+    if (!failure) return onSent();
+    setMessage({ text: /PLAN_CHANGED/.test(failure.message) ? t("mealPlan.changed") : `${t("mealPlan.notSaved")} ${failure.message}` });
   }
   async function send() {
     const content = toContent(days, foods);
@@ -166,21 +182,22 @@ export default function PlanEditor({ clientId, clientName, hasApp, foods, goalKc
   const actions = (
     <div className="sticky bottom-[calc(84px+env(safe-area-inset-bottom))] z-20 mt-5 rounded-2xl border border-white/20 bg-[#161616] p-2 shadow-2xl md:bottom-4">
       {message ? <p role={message.good ? "status" : "alert"} className={`px-2 pb-2 text-base ${message.good ? "text-emerald-200" : "text-rose-200"}`}>{message.text}</p> : null}
-      <div className={`grid gap-2 ${preview ? "grid-cols-2" : "grid-cols-3"}`}>
+      <div className={`grid gap-2 ${preview || own ? "grid-cols-2" : "grid-cols-3"}`}>
         <button type="button" onClick={() => { setPreview(!preview); window.scrollTo({ top: 0 }); }} className="min-h-12 rounded-xl border border-white/25 px-1 text-sm font-bold leading-tight">{t(preview ? "mealPlan.backToEdit" : "mealPlan.preview")}</button>
-        {preview ? null : <button type="button" disabled={busy || !dirty} onClick={() => void saveDraft()} className="min-h-12 rounded-xl border border-white/25 px-1 text-sm font-bold leading-tight disabled:opacity-40">{t(dirty ? "mealPlan.saveDraft" : "mealPlan.saved")}</button>}
-        <button type="button" disabled={busy} onClick={() => void send()} className="min-h-12 rounded-xl bg-yellow-400 px-1 text-sm font-bold leading-tight text-black disabled:opacity-50">{busy ? "…" : t("mealPlan.send")}</button>
+        {preview || own ? null : <button type="button" disabled={busy || !dirty} onClick={() => void saveDraft()} className="min-h-12 rounded-xl border border-white/25 px-1 text-sm font-bold leading-tight disabled:opacity-40">{t(dirty ? "mealPlan.saveDraft" : "mealPlan.saved")}</button>}
+        <button type="button" disabled={busy} onClick={() => void (own ? keep() : send())} className="min-h-12 rounded-xl bg-yellow-400 px-1 text-sm font-bold leading-tight text-black disabled:opacity-50">{busy ? "…" : t(own ? "myFood.savePlan" : "mealPlan.send")}</button>
       </div>
     </div>
   );
 
-  if (preview) return <div><p className="mb-3 rounded-xl bg-sky-300/10 p-3 text-base text-sky-100">{t("mealPlan.previewHint", { name: clientName })}</p><PlanView content={toContent(inTimeOrder(days), foods)} note={note.trim() || null} />{actions}</div>;
+  if (preview) return <div>{own ? null : <p className="mb-3 rounded-xl bg-sky-300/10 p-3 text-base text-sky-100">{t("mealPlan.previewHint", { name: clientName })}</p>}<PlanView own={Boolean(own)} content={toContent(inTimeOrder(days), foods)} note={note.trim() || null} />{actions}</div>;
 
   const split = days.length > 1;
   return (
     <div>
       <button type="button" onClick={close} className={`${quiet} text-zinc-200`}>← {t("mealPlan.close")}</button>
       {hasApp ? null : <p className="mb-3 rounded-xl border border-amber-300/50 bg-amber-300/10 p-3 text-base text-amber-50">{t("mealPlan.noApp")}</p>}
+      {own ? <label className="mb-3 block text-base font-semibold">{t("myFood.planTitle")}<input value={title} maxLength={120} onChange={(e) => { setTitle(e.target.value); setDirty(true); setMessage(null); }} className={`mt-1 font-normal ${input}`} /></label> : null}
       <div role="group" aria-label={t("mealPlan.dayType")} className="grid grid-cols-2 gap-2">
         {[false, true].map((value) => <button key={String(value)} type="button" aria-pressed={split === value} onClick={() => setSplit(value)} className={`min-h-14 rounded-xl px-2 text-base font-bold leading-tight ${split === value ? "bg-white text-black" : "border border-white/25 text-zinc-200"}`}>{t(value ? "mealPlan.twoDays" : "mealPlan.oneDay")}</button>)}
       </div>
@@ -210,8 +227,8 @@ export default function PlanEditor({ clientId, clientName, hasApp, foods, goalKc
       </ol>
       {split ? <button type="button" onClick={() => { const other = days.find((d) => d.kind !== day.kind)!; if (window.confirm(t("mealPlan.copyDayAsk", { day: t(`mealPlan.kind.${other.kind}` as MessageKey) }))) { change(days.map((d) => (d.kind === other.kind ? { ...d, meals: copyMeals(day.meals) } : d))); setKind(other.kind); window.scrollTo({ top: 0 }); } }} className="mt-3 min-h-12 w-full rounded-xl border border-white/25 text-base font-bold">{t(day.kind === "training" ? "mealPlan.copyToRest" : "mealPlan.copyToTraining")}</button> : null}
 
-      <label className="mt-5 block text-base font-semibold">{t("mealPlan.dayNote")}<textarea rows={4} maxLength={2000} value={note} onChange={(e) => { setNote(e.target.value); setDirty(true); setMessage(null); }} placeholder={t("mealPlan.dayNoteHint")} className={`mt-1 py-2 font-normal ${input}`} /></label>
-      <label className="mt-3 block text-base font-semibold">{t("mealPlan.startsOn")}<input type="date" min={today} max={addDays(today, 90)} value={startsOn} onChange={(e) => { setStartsOn(e.target.value || today); setDirty(true); }} className={`mt-1 font-normal ${input} [color-scheme:dark]`} /></label>
+      <label className="mt-5 block text-base font-semibold">{t("mealPlan.dayNote")}<textarea rows={4} maxLength={2000} value={note} onChange={(e) => { setNote(e.target.value); setDirty(true); setMessage(null); }} placeholder={own ? undefined : t("mealPlan.dayNoteHint")} className={`mt-1 py-2 font-normal ${input}`} /></label>
+      {own ? null : <label className="mt-3 block text-base font-semibold">{t("mealPlan.startsOn")}<input type="date" min={today} max={addDays(today, 90)} value={startsOn} onChange={(e) => { setStartsOn(e.target.value || today); setDirty(true); }} className={`mt-1 font-normal ${input} [color-scheme:dark]`} /></label>}
       {actions}
     </div>
   );

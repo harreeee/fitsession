@@ -115,18 +115,18 @@ export function isMissingNutritionSchema(error: { message?: string; code?: strin
 }
 
 /** Uploads a prepared photo to the client's private folder and returns its path. */
-export async function uploadMealPhoto(clientId: string, photo: Blob) {
-  const path = `${clientId}/${crypto.randomUUID()}.jpg`;
-  const { error } = await supabase.storage.from(PHOTO_BUCKET).upload(path, photo, { contentType: "image/jpeg", upsert: false });
+export async function uploadMealPhoto(folder: string, photo: Blob, bucket = PHOTO_BUCKET) {
+  const path = `${folder}/${crypto.randomUUID()}.jpg`;
+  const { error } = await supabase.storage.from(bucket).upload(path, photo, { contentType: "image/jpeg", upsert: false });
   if (error) throw error;
   return path;
 }
 
 /** Short-lived signed URLs (10 minutes) for private meal photos. */
-export async function signedPhotoUrls(paths: string[]) {
+export async function signedPhotoUrls(paths: string[], bucket = PHOTO_BUCKET) {
   const unique = [...new Set(paths.filter(Boolean))];
   if (!unique.length) return new Map<string, string>();
-  const { data } = await supabase.storage.from(PHOTO_BUCKET).createSignedUrls(unique, 600);
+  const { data } = await supabase.storage.from(bucket).createSignedUrls(unique, 600);
   return new Map((data || []).flatMap((row) => (row.path && row.signedUrl ? [[row.path, row.signedUrl] as [string, string]] : [])));
 }
 
@@ -156,7 +156,10 @@ export type MealDraft = {
   photoPath: string | null;
   notes: string;
   items: MealItem[];
+  /** The meal of the person's own plan it is filled in from. */
+  planned?: PlannedRef | null;
 };
+export type PlannedRef = { plan_id: string; kind: string; index: number };
 
 /** The meal was changed (another screen, or the client) after it was opened. */
 export const isMealChanged = (error: { message?: string } | null | undefined) => /MEAL_CHANGED/.test(error?.message || "");
@@ -165,17 +168,19 @@ export const isMealChanged = (error: { message?: string } | null | undefined) =>
  * Saves a meal and its foods in one database transaction. For a new meal, repeating the
  * same requestId updates that meal instead of adding another one.
  */
-export async function saveMeal(draft: MealDraft, requestId: string, copiedFrom: string | null = null) {
+/** The time and foods of a draft as the database takes them; throws when the time cannot be used. */
+export function mealPayload(draft: MealDraft) {
   const eatenAt = draft.eatenAt ? inputToIso(draft.eatenAt) : null;
   if (!eatenAt) throw new Error("invalid-time");
   if (Date.parse(eatenAt) > Date.now() + 10 * 60000) throw new Error("future-time");
-  const { error } = await supabase.rpc("save_meal", {
-    p_meal_id: draft.id,
-    p_request_id: requestId,
-    p_expected_version: draft.version,
-    p_meal: { eaten_at: eatenAt, meal_type: draft.mealType, mode: draft.mode, photo_path: draft.photoPath, notes: draft.notes.trim() || null, copied_from: copiedFrom },
-    p_items: draft.mode === "photo_only" ? [] : cleanItems(draft.items),
-  });
+  return {
+    meal: { eaten_at: eatenAt, meal_type: draft.mealType, mode: draft.mode, photo_path: draft.photoPath, notes: draft.notes.trim() || null },
+    items: draft.mode === "photo_only" ? [] : cleanItems(draft.items),
+  };
+}
+export async function saveMeal(draft: MealDraft, requestId: string, copiedFrom: string | null = null) {
+  const { meal, items } = mealPayload(draft);
+  const { error } = await supabase.rpc("save_meal", { p_meal_id: draft.id, p_request_id: requestId, p_expected_version: draft.version, p_meal: { ...meal, copied_from: copiedFrom }, p_items: items });
   if (error) throw error;
 }
 

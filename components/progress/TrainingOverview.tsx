@@ -4,6 +4,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { UnitSwitch } from "@/components/workouts/WeightInput";
 import { fromCm, readLengthUnit } from "@/components/progress/BodyPanels";
 import { bodyChange, bodyChanges, change, movePeriod, periodAt, review, reviewMonth, totals, trend, type BlockResult, type Measured, type PeriodKind, type Standing, type Weighed } from "@/lib/analytics";
+import type { Span } from "@/components/progress/NutritionSummary";
 import { businessDate } from "@/lib/businessTime";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { liftNumber, showLift, unitName, useLiftUnit } from "@/lib/liftUnit";
@@ -19,11 +20,12 @@ const TONE: Record<Standing, string> = { improved: "text-emerald-300", maintaine
 export const blockText = (r: BlockResult) => (r.measure === "seconds" ? clockText(r.amount) : `${r.amount}${r.extra_reps ? ` + ${r.extra_reps}` : ""}`);
 
 /** Training at a glance for a week or a month, now or earlier. For a client or a trainer's own training. */
-export default function TrainingOverview({ sessions, weights = [], measured = [], month, program, children }: {
+export default function TrainingOverview({ sessions, weights = [], measured = [], month, program, nutrition, children }: {
   sessions: WorkoutSession[];
   /** Null: could not be read, which is said and not shown as no measurement. */ weights?: Weighed[] | null; measured?: Measured[] | null;
   /** Opens on the review of this month. */ month?: string | null;
   /** Finished and required workouts of the current program cycle. */ program?: { title: string; done: number; total: number } | null;
+  /** Nutrition of the period shown. */ nutrition?: (span: Span) => ReactNode;
   /** One exercise in detail, opened on demand. */ children?: ReactNode;
 }) {
   const { t, lang, date } = useI18n();
@@ -46,7 +48,7 @@ export default function TrainingOverview({ sessions, weights = [], measured = []
   const short = (day: string) => date(at(day), { day: "numeric", month: "short" });
   const total = (kg: number) => Math.round(liftNumber(kg, unit)).toLocaleString();
   const move = (by: number) => setChosen({ kind, day: movePeriod(period, by).from });
-  if (!sessions.length && !weights?.length && !measured?.length) return <><section id="month-review" className={card}><h2 className="text-lg font-semibold text-white">{t("stats.title")}</h2><p className="mt-1 text-sm leading-6 text-zinc-300">{t("stats.empty")}</p></section>{children}</>;
+  if (!nutrition && !sessions.length && !weights?.length && !measured?.length) return <><section id="month-review" className={card}><h2 className="text-lg font-semibold text-white">{t("stats.title")}</h2><p className="mt-1 text-sm leading-6 text-zinc-300">{t("stats.empty")}</p></section>{children}</>;
 
   const { now, then } = data;
   function delta(value: number, before: number, write: (n: number) => string = (n) => n.toLocaleString()) {
@@ -136,6 +138,8 @@ export default function TrainingOverview({ sessions, weights = [], measured = []
             <ul className="mt-1 divide-y divide-white/[0.07]">{data.blocks.map((b) => <li key={b.protocol} className="flex justify-between gap-3 py-2 text-base text-white"><span className="min-w-0">{b.name}</span><span className="shrink-0 text-right tabular-nums">{b.before ? <span className="text-zinc-300">{blockText(b.before)} → </span> : null}<b className={b.better ? "text-emerald-300" : ""}>{blockText(b.now)}</b></span></li>)}</ul>
           </div>
         ) : null}
+
+        {nutrition?.({ from: period.from, until: data.until, days: data.days, before: data.before })}
 
         {weights === null || measured === null ? <p role="alert" className={`${line} text-sm text-rose-200`}>{t("body.failed")}</p> : null}
         {body ? (

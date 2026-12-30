@@ -20,7 +20,7 @@ export function mealTitle(meal: Pick<PlanMeal, "name">, index: number, t: Return
 }
 
 /** The plan exactly as the client reads it. The coach's preview uses the same component. */
-export default function PlanView({ content, note, askHref }: { content: PlanContent; note: string | null; askHref?: string }) {
+export default function PlanView({ content, note, askHref, own }: { content: PlanContent; note: string | null; askHref?: string; /** The reader wrote it. */ own?: boolean }) {
   const { t, lang } = useI18n();
   const [kind, setKind] = useState<DayKind>(content.days[0].kind);
   const day = content.days.find((d) => d.kind === kind) ?? content.days[0];
@@ -48,7 +48,7 @@ export default function PlanView({ content, note, askHref }: { content: PlanCont
         </section>
       ) : null}
 
-      {note ? <section className="rounded-2xl border border-yellow-400/40 bg-yellow-400/10 p-4"><h2 className="text-sm font-bold text-yellow-200">{t("mealPlan.coachSays")}</h2><p className="mt-1 whitespace-pre-wrap break-words text-base leading-7 text-white">{note}</p></section> : null}
+      {note ? <section className="rounded-2xl border border-yellow-400/40 bg-yellow-400/10 p-4"><h2 className="text-sm font-bold text-yellow-200">{t(own ? "mealPlan.dayNote" : "mealPlan.coachSays")}</h2><p className="mt-1 whitespace-pre-wrap break-words text-base leading-7 text-white">{note}</p></section> : null}
 
       <ol className="space-y-3">
         {day.meals.map((meal, index) => {

@@ -8,6 +8,11 @@ import { useLiftUnit } from "@/lib/liftUnit";
 import { itemGoal, lastOfExercise, nextWeights } from "@/lib/nextWeight";
 import LoadFailed from "@/components/ui/LoadFailed";
 import { useReturn } from "@/lib/useReturn";
+import MyNutrition from "@/components/fitness/MyNutrition";
+import NutritionSummary from "@/components/progress/NutritionSummary";
+import { myMeals } from "@/lib/mealStore";
+import { loadMyFood, type MyFood } from "@/lib/myNutrition";
+import { myTargetOn } from "@/lib/nutritionStats";
 import MyMeasures from "@/components/fitness/MyMeasures";
 import LibraryStart from "@/components/fitness/LibraryStart";
 import ProgramDayList from "@/components/programs/ProgramDayList";
@@ -30,7 +35,8 @@ import { GroupLine, Tag } from "@/components/workouts/WorkoutPlan";
 import { groupOf, places, prescription, rowNames, setCount } from "@/lib/workoutPlan";
 import { inLanguage, lastSetsByName, setsByExercise, type WorkoutSession } from "@/lib/workouts";
 
-type Tab = "training" | "progress";
+const TABS = ["training", "nutrition", "progress"] as const;
+type Tab = (typeof TABS)[number];
 const card = "rounded-3xl border border-white/10 bg-fxa-surface p-4";
 
 // A trainer's own training. Private to them: no client is chosen, and nothing here reaches packages, sessions or reports.
@@ -53,6 +59,8 @@ export default function MyFitnessPage() {
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [measures, setMeasures] = useState<Measure[] | null>([]);
+  const [food, setFood] = useState<MyFood | null>(null);
+  const [foodFailed, setFoodFailed] = useState("");
   const [looking] = useState(() => reviewMonth(businessDate()));
 
   const load = useCallback(async (id: string) => {
@@ -73,6 +81,14 @@ export default function MyFitnessPage() {
     return data.program;
   }, [t]);
 
+  const loadFood = useCallback(async (id: string) => {
+    const { data, error: failure } = await loadMyFood();
+    const { data: auth } = await supabase.auth.getSession();
+    if (auth.session?.user.id !== id) return;
+    setFoodFailed(failure ? (isMissingMyFitness(failure) ? t("my.notReady") : failure.message) : "");
+    if (data) setFood(data);
+  }, [t]);
+
   useEffect(() => {
     let alive = true;
     void getCurrentUserRole().then(({ user, role }) => {
@@ -82,6 +98,8 @@ export default function MyFitnessPage() {
       setUserId(user.id);
       setHasDraft(Boolean(readOwnDraft(user.id)));
       if (new URLSearchParams(window.location.search).get("tab") === "progress") setTab("progress");
+      if (new URLSearchParams(window.location.search).get("tab") === "nutrition") setTab("nutrition");
+      void loadFood(user.id);
       // From the library: that program is ready to start.
       const chosen = new URLSearchParams(window.location.search).get("program");
       if (chosen) { setWanted(chosen); setPicking(true); }
@@ -94,11 +112,11 @@ export default function MyFitnessPage() {
     });
     const { data: watch } = supabase.auth.onAuthStateChange((event) => {
       if (event !== "SIGNED_OUT") return;
-      setOwn(null); setProgram(null); setRoutines([]); setSessions([]); setPast([]); setMeasures([]); setUserId("");
+      setOwn(null); setProgram(null); setRoutines([]); setSessions([]); setPast([]); setMeasures([]); setFood(null); setUserId("");
       router.replace("/login");
     });
     return () => { alive = false; watch.subscription.unsubscribe(); };
-  }, [router, load, t, lang]);
+  }, [router, load, loadFood, t, lang]);
 
   const weights = useMemo(() => measures && measures.filter((m) => m.metric === "weight").map((m) => ({ day: m.day, kg: m.value })), [measures]);
   const measured = useMemo(() => measures && measures.filter((m) => m.metric !== "weight"), [measures]);
@@ -113,7 +131,9 @@ export default function MyFitnessPage() {
     window.scrollTo({ top: 0 });
   }
   // While a workout is being typed nothing under it changes.
-  useReturn(() => load(userId), Boolean(userId) && !own);
+  useReturn(() => { void load(userId); void loadFood(userId); }, Boolean(userId) && !own);
+  const meals = useMemo(() => (userId ? myMeals(userId) : null), [userId]);
+  const targetOn = useCallback((day: string) => (food ? myTargetOn(food.goals, food.days, day).target : null), [food]);
   /** One unfinished workout at a time: starting another asks first. */
   function begin(workout: OwnWorkout) {
     if (readOwnDraft(userId) && !window.confirm(t("own.confirmReplace"))) return;
@@ -193,8 +213,8 @@ export default function MyFitnessPage() {
           </div>
         ) : error ? null : (
           <>
-            <div role="tablist" className="mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-white/[0.08] p-1">
-              {(["training", "progress"] as const).map((key) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => { setTab(key); setMessage(""); }} className={`min-h-12 rounded-xl text-base font-bold ${tab === key ? "bg-yellow-400 text-black" : "text-zinc-200"}`}>{t(`my.${key}`)}</button>)}
+            <div role="tablist" className="mt-4 grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.08] p-1">
+              {TABS.map((key) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => { setTab(key); setMessage(""); }} className={`min-h-12 min-w-0 rounded-xl px-1 text-[15px] font-bold ${tab === key ? "bg-yellow-400 text-black" : "text-zinc-200"}`}>{t(`my.${key}`)}</button>)}
             </div>
 
             {tab === "training" ? (
@@ -257,9 +277,15 @@ export default function MyFitnessPage() {
                   }} />
                 </section>
               </div>
+            ) : tab === "nutrition" ? (
+              <div className="mt-4 space-y-4">
+                {foodFailed ? <LoadFailed detail={foodFailed} onRetry={() => loadFood(userId)} /> : null}
+                {food && meals ? <MyNutrition store={meals} food={food} onChanged={() => loadFood(userId)} /> : foodFailed ? null : <PageSkeleton />}
+              </div>
             ) : (
               <div className="mt-4 space-y-4">
-                <TrainingOverview sessions={sessions} weights={weights} measured={measured} program={program ? { title: inLanguage(lang, program.title, program.title_en), done: program.done, total: program.total } : null}><StrengthPanel sessions={sessions} /></TrainingOverview>
+                {foodFailed ? <LoadFailed detail={foodFailed} onRetry={() => loadFood(userId)} /> : null}
+                <TrainingOverview sessions={sessions} weights={weights} measured={measured} program={program ? { title: inLanguage(lang, program.title, program.title_en), done: program.done, total: program.total } : null} nutrition={food && meals ? (span) => <NutritionSummary store={meals} targetOn={targetOn} span={span} /> : undefined}><StrengthPanel sessions={sessions} /></TrainingOverview>
                 {measures ? <MyMeasures userId={userId} rows={measures} onChanged={() => load(userId)} /> : null}
                 {past.length ? (
                   <section className={card}>

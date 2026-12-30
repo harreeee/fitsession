@@ -1,14 +1,15 @@
 "use client";
 
 import { useI18n } from "@/lib/i18n";
-import { MACROS, macroGrams, type NutritionGoal } from "@/lib/goals";
+import { MACROS, macroGrams } from "@/lib/goals";
+import type { DayTarget } from "@/lib/nutritionStats";
 import type { totals } from "@/lib/meals";
 import { loggedNutrient } from "@/lib/nutritionDisplay";
 
 const fmt = (n: number) => Math.round(n).toLocaleString();
 
 /** What was eaten in a day against the goal. Above the goal the bar and the numbers turn red. */
-export default function DayGoal({ goal, total }: { goal: NutritionGoal; total: ReturnType<typeof totals> }) {
+export default function DayGoal({ goal, total }: { goal: DayTarget; total: ReturnType<typeof totals> }) {
   const { t } = useI18n();
   const grams = macroGrams(goal);
   const kcal = loggedNutrient(total.sum.kcal, total.known.kcal, total.complete.kcal);

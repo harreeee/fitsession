@@ -1,16 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { MacroBar } from "@/components/goals/MacroSplit";
+import MacroTargetFields, { MAX, MIN } from "@/components/goals/MacroTargetFields";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
 import { addDays, businessDate } from "@/lib/businessTime";
-import { MACROS, macroGrams, type NutritionGoal } from "@/lib/goals";
+import type { NutritionGoal } from "@/lib/goals";
 
 const input = "min-h-12 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
-const step = "min-h-12 rounded-xl border border-white/15 bg-black text-xl font-bold text-white disabled:opacity-40";
-const MIN = 1000;
-const MAX = 8000;
 
 /** `goal` fills the form: the upcoming goal when there is one, otherwise the current one. */
 export default function NutritionGoalForm({ clientId, goal, onClose, onSaved }: { clientId: string; goal: NutritionGoal | null; onClose: () => void; onSaved: () => void }) {
@@ -25,8 +22,6 @@ export default function NutritionGoalForm({ clientId, goal, onClose, onSaved }: 
 
   const kcal = Number(kcalText) || 0;
   const sum = split.protein_pct + split.carbs_pct + split.fat_pct;
-  const grams = macroGrams({ kcal, ...split });
-  const nudge = (by: number) => setKcalText(String(Math.min(MAX, Math.max(MIN, (kcal || MIN) + by))));
 
   async function save() {
     if (kcal < MIN || kcal > MAX) return setMessage(t("goal.wrongKcal", { min: MIN.toLocaleString(), max: MAX.toLocaleString() }));
@@ -50,34 +45,7 @@ export default function NutritionGoalForm({ clientId, goal, onClose, onSaved }: 
   return (
     <section className="space-y-5 rounded-3xl border border-yellow-400/30 bg-fxa-surface p-4">
       <h2 className="text-lg font-semibold">{t("goal.nutrition")}</h2>
-      <div>
-        <label htmlFor="goal-kcal" className="text-sm font-semibold">{t("goal.kcalPerDay")}</label>
-        <div className="mt-1 grid grid-cols-[56px_minmax(0,1fr)_56px] gap-2">
-          <button type="button" aria-label={t("goal.less", { name: "50 kcal" })} disabled={kcal <= MIN} onClick={() => nudge(-50)} className={step}>−</button>
-          <input id="goal-kcal" inputMode="numeric" value={kcalText} onChange={(e) => setKcalText(e.target.value.replace(/\D/g, "").slice(0, 4))} className={`${input} text-center text-2xl font-bold`} />
-          <button type="button" aria-label={t("goal.more", { name: "50 kcal" })} disabled={kcal >= MAX} onClick={() => nudge(50)} className={step}>+</button>
-        </div>
-      </div>
-
-      <div className="space-y-3">
-        <div className="flex items-baseline justify-between gap-3">
-          <h3 className="text-sm font-semibold">{t("goal.split")}</h3>
-          <p role="status" className={`text-sm font-semibold ${sum === 100 ? "text-emerald-300" : "text-rose-300"}`}>{sum === 100 ? t("goal.sumOk") : t("goal.sumWrong", { sum })}</p>
-        </div>
-        <MacroBar goal={{ kcal, ...split }} />
-        {MACROS.map((m) => {
-          const name = t(`meal.${m.key}`);
-          const set = (by: number) => setSplit({ ...split, [m.pct]: Math.min(100, Math.max(0, split[m.pct] + by)) });
-          return (
-            <div key={m.key} className="grid grid-cols-[minmax(0,1fr)_48px_56px_48px] items-center gap-2">
-              <p className="font-semibold" style={{ color: m.color }}>{name}<span className="block text-sm font-normal text-zinc-300">{grams[m.key]} g</span></p>
-              <button type="button" aria-label={t("goal.less", { name: `${name} 5%` })} disabled={split[m.pct] <= 0} onClick={() => set(-5)} className={step}>−</button>
-              <p className="text-center text-lg font-bold tabular-nums">{split[m.pct]}%</p>
-              <button type="button" aria-label={t("goal.more", { name: `${name} 5%` })} disabled={split[m.pct] >= 100} onClick={() => set(5)} className={step}>+</button>
-            </div>
-          );
-        })}
-      </div>
+      <MacroTargetFields kcalText={kcalText} split={split} onKcal={setKcalText} onSplit={setSplit} />
 
       <div>
         <h3 className="text-sm font-semibold">{t("goal.days")}</h3>
