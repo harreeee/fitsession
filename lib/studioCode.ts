@@ -3,37 +3,29 @@ import type { MessageKey } from "@/lib/i18n";
 export const KINDS = ["review", "compliment", "complaint", "report"] as const;
 export type FeedbackKind = (typeof KINDS)[number];
 
-const PATH = "/client/feedback";
-const TOKEN = /^[0-9a-f]{32}$/;
-const RETURN = "fxa-return";
+export const isStudioToken = (token: string) => /^[0-9a-f]{32}$/.test(token);
 
 /** What the code on the wall opens. Always the public address, also when an admin prints it from a preview. */
-export const studioLink = (token: string) => `https://www.fxafitness.app${PATH}?code=${token}`;
+export const studioLink = (token: string) => `https://www.fxafitness.app/feedback?code=${token}`;
 
-/** The token in a scanned text, or null when it is some other code. */
-export function studioToken(text: string): string | null {
-  try {
-    const url = new URL(text.trim());
-    const token = url.pathname === PATH && /^(www\.)?fxafitness\.app$/.test(url.hostname) ? url.searchParams.get("code") || "" : "";
-    return TOKEN.test(token) ? token : null;
-  } catch {
-    return null;
-  }
-}
+export type Feedback = { id: string; code: string; kind: FeedbackKind; rating: number | null; message: string | null; contact: string | null };
 
-/** Scanned while signed out: the form opens after signing in. Only this page is ever returned to. */
-export function returnToFeedback(token: string) {
-  if (!TOKEN.test(token)) return;
-  try { window.sessionStorage.setItem(RETURN, token); } catch { /* Then the client scans again. */ }
-}
-export function takeReturn(home: string): string {
-  if (home !== "/client") return home;
+/**
+ * Sends without the app's own connection on purpose: that one adds the login of whoever is signed in
+ * on this phone, and the page promises that nobody is recognised. Returns what went wrong, if anything.
+ */
+export async function sendFeedback(f: Feedback): Promise<MessageKey | null> {
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
   try {
-    const token = window.sessionStorage.getItem(RETURN) || "";
-    window.sessionStorage.removeItem(RETURN);
-    return TOKEN.test(token) ? `${PATH}?code=${token}` : home;
+    const answer = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/send_studio_feedback`, {
+      method: "POST",
+      credentials: "omit",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_id: f.id, p_code: f.code, p_kind: f.kind, p_rating: f.rating, p_message: f.message, p_contact: f.contact }),
+    });
+    return answer.ok ? null : sendError(await answer.text());
   } catch {
-    return home;
+    return "voice.failed";
   }
 }
 

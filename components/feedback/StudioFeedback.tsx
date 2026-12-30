@@ -3,13 +3,12 @@
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
-import ClientEmail from "@/components/ClientEmail";
 import { PageSkeleton } from "@/components/ui/PageTitle";
 import { useI18n } from "@/lib/i18n";
 import { KINDS, studioLink, type FeedbackKind } from "@/lib/studioCode";
 import { supabase } from "@/lib/supabaseClient";
 
-type Row = { id: string; client_id: string; kind: FeedbackKind; rating: number | null; message: string | null; status: "new" | "handled"; admin_note: string | null; created_at: string; clients: { full_name: string | null; phone: string | null } | null };
+type Row = { id: string; kind: FeedbackKind; rating: number | null; message: string | null; status: "new" | "handled"; admin_note: string | null; created_at: string; contact: string | null };
 const TONE: Record<FeedbackKind, string> = { review: "text-yellow-200", compliment: "text-emerald-200", complaint: "text-rose-200", report: "text-sky-200" };
 
 /** The code for the studio wall and what clients sent through it. Admin only. */
@@ -26,7 +25,7 @@ export default function StudioFeedback() {
   const load = useCallback(async () => {
     const [codes, sent] = await Promise.all([
       supabase.from("studio_codes").select("token").eq("is_active", true).maybeSingle(),
-      supabase.from("studio_feedback").select("id, client_id, kind, rating, message, status, admin_note, created_at, clients(full_name, phone)").order("created_at", { ascending: false }).limit(300),
+      supabase.from("studio_feedback").select("id, kind, rating, message, status, admin_note, created_at, contact").order("created_at", { ascending: false }).limit(300),
     ]);
     setError(codes.error?.message || sent.error?.message || "");
     const active = (codes.data as { token: string } | null)?.token || null;
@@ -54,7 +53,7 @@ export default function StudioFeedback() {
         <p className={`text-base font-semibold ${TONE[r.kind]}`}>{t(`voice.kind.${r.kind}`)}{r.rating ? <span aria-label={t("voice.stars", { count: r.rating })}> {"★".repeat(r.rating)}</span> : null}</p>
         <p className="shrink-0 text-sm text-zinc-400">{date(r.created_at)} {time(r.created_at)}</p>
       </div>
-      <Link href={`/admin/clients/${r.client_id}`} className="mt-1 inline-block font-semibold text-white underline decoration-white/30">{r.clients?.full_name || "—"}<ClientEmail id={r.client_id} /></Link>
+      <p className={`mt-1 break-words text-sm ${r.contact ? "font-semibold text-white" : "text-zinc-400"}`}>{r.contact || t("voice.anonymous")}</p>
       {r.message ? <p className="mt-2 whitespace-pre-wrap break-words text-base leading-7 text-zinc-100">{r.message}</p> : null}
     </>
   );
@@ -88,7 +87,6 @@ export default function StudioFeedback() {
             {open.map((r) => (
               <li key={r.id} className="rounded-3xl border border-white/10 bg-[#121212] p-4">
                 {body(r)}
-                {r.clients?.phone ? <a href={`tel:${r.clients.phone}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300">{t("leads.call")} {r.clients.phone}</a> : null}
                 <input aria-label={t("voice.note")} placeholder={t("voice.note")} maxLength={1000} value={notes[r.id] || ""} onChange={(e) => setNotes({ ...notes, [r.id]: e.target.value })} className="mt-3 min-h-12 w-full rounded-xl border border-white/15 bg-black px-3 text-base text-white outline-none focus:border-yellow-400" />
                 <button type="button" disabled={busy} onClick={() => void run("handle_studio_feedback", { p_id: r.id, p_handled: true, p_note: notes[r.id] || null })} className="mt-2 min-h-12 w-full rounded-2xl border border-yellow-400/70 text-base font-semibold text-yellow-200">{t("voice.handled")}</button>
               </li>

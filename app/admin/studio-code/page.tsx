@@ -44,10 +44,10 @@ export default function StudioCodeSheet() {
         <div className="flex items-center gap-[6%] bg-white px-[8%] py-[7%]">
           <div aria-label="QR" role="img" className="w-[46%] shrink-0 [&_svg]:block [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: svg }} />
           <div className="text-[clamp(12px,3.1vw,20px)] leading-snug print:text-[17pt]">
-            <p className="font-bold">Scan to leave a review, a compliment, a complaint or a report.</p>
-            <p className="mt-[6%]">Only the FxA admin reads it.</p>
-            <p lang="vi" className="mt-[10%] font-bold">Quét mã để đánh giá, khen, góp ý hoặc báo sự cố.</p>
-            <p lang="vi" className="mt-[6%]">Chỉ admin FxA đọc được.</p>
+            <p className="font-bold">Scan with your phone camera to leave a review, a compliment, a complaint or a report.</p>
+            <p className="mt-[6%]">No app, no sign-in. Anonymous if you like.</p>
+            <p lang="vi" className="mt-[10%] font-bold">Quét bằng camera điện thoại để đánh giá, khen, góp ý hoặc báo sự cố.</p>
+            <p lang="vi" className="mt-[6%]">Không cần app hay đăng nhập. Có thể ẩn danh.</p>
           </div>
         </div>
       </article>
