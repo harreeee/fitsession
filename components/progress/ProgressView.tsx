@@ -1,10 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode, useMemo } from "react";
 import Link from "next/link";
 import WeightPanel from "@/components/progress/WeightPanel";
 import ActivityPanel from "@/components/progress/ActivityPanel";
-import { MeasurementsPanel, RecoveryPanel } from "@/components/progress/BodyPanels";
+import LoadFailed from "@/components/ui/LoadFailed";
+import type { Measured, Weighed } from "@/lib/analytics";
+import { businessDate } from "@/lib/businessTime";
+import { useReturn } from "@/lib/useReturn";
+import { MeasurementsPanel, RecoveryPanel, type Measurement } from "@/components/progress/BodyPanels";
 import { PageSkeleton } from "@/components/ui/PageTitle";
 import { useI18n } from "@/lib/i18n";
 import {
@@ -21,18 +25,19 @@ import {
  * Weight and activity for one client. Used by the client (own data) and by coaching staff (the
  * client's data; staff can log on the client's behalf). Goals are set in GoalsView.
  */
-export default function ProgressView({ clientId, viewer, userId, canWrite, log, strength }: { clientId: string; viewer: "client" | "staff"; userId: string | null; canWrite: boolean; log?: string | null; strength?: ReactNode }) {
+export default function ProgressView({ clientId, viewer, userId, canWrite, log, strength }: { clientId: string; viewer: "client" | "staff"; userId: string | null; canWrite: boolean; log?: string | null; /** What stands above the panels. It gets the same rows they show, so nothing is kept twice. */ strength?: (body: { weights: Weighed[]; measured: Measured[] }) => ReactNode }) {
   const { t } = useI18n();
   const [weights, setWeights] = useState<WeightEntry[]>([]);
   const [activity, setActivity] = useState<ActivityEntry[]>([]);
   const [goals, setGoals] = useState<ClientGoals | null>(null);
   const [unit, setUnit] = useState<WeightUnit>("kg");
+  const [measures, setMeasures] = useState<Measurement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const load = useCallback(async () => {
-    const [weightRes, activityRes, goalRes] = await loadProgress(clientId);
-    const failure = weightRes.error || activityRes.error || goalRes.error;
+    const [weightRes, activityRes, goalRes, measureRes] = await loadProgress(clientId);
+    const failure = weightRes.error || activityRes.error || goalRes.error || measureRes.error;
     if (failure) {
       setError(isMissingProgressSchema(failure) ? t("progress.migrationMissing") : failure.message);
       setLoading(false);
@@ -41,6 +46,8 @@ export default function ProgressView({ clientId, viewer, userId, canWrite, log, 
     setWeights((weightRes.data || []) as WeightEntry[]);
     setActivity((activityRes.data || []) as ActivityEntry[]);
     setGoals((goalRes.data as ClientGoals | null) || null);
+    setMeasures((measureRes.data || []) as Measurement[]);
+    setError("");
     setLoading(false);
   }, [clientId, t]);
 
@@ -55,8 +62,11 @@ export default function ProgressView({ clientId, viewer, userId, canWrite, log, 
     if (!loading && log) document.getElementById(`progress-${log}`)?.scrollIntoView();
   }, [loading, log]);
 
+  useReturn(load, !loading);
+  const body = useMemo(() => ({ weights: weights.map((w) => ({ day: businessDate(w.measured_at), kg: Number(w.weight_kg) })), measured: measures.map((m) => ({ day: businessDate(m.measured_at), metric: m.metric, value: Number(m.value_cm) })) }), [weights, measures]);
+
   if (loading) return <PageSkeleton />;
-  if (error) return <p className="rounded-2xl border border-rose-400/30 bg-rose-400/10 p-4 text-sm text-rose-200">{error}</p>;
+  if (error) return <LoadFailed detail={error} onRetry={load} />;
 
   return (
     <div className="space-y-4">
@@ -65,10 +75,10 @@ export default function ProgressView({ clientId, viewer, userId, canWrite, log, 
           {t("goal.myGoals")} <span aria-hidden="true">→</span>
         </Link>
       ) : null}
-      {strength}
+      {strength?.(body)}
       <div id="progress-weight" className="scroll-mt-24"><WeightPanel openNew={log === "weight"} clientId={clientId} entries={weights} goals={goals} unit={unit} onUnit={setUnit} viewer={viewer} userId={userId} canWrite={canWrite} onChanged={load} /></div>
       <div id="progress-activity" className="scroll-mt-24"><ActivityPanel openNew={log === "activity"} clientId={clientId} entries={activity} goals={goals} viewer={viewer} userId={userId} canWrite={canWrite} onChanged={load} /></div>
-      <MeasurementsPanel clientId={clientId} viewer={viewer} userId={userId} canWrite={canWrite} />
+      <div id="progress-measure" className="scroll-mt-24"><MeasurementsPanel clientId={clientId} viewer={viewer} userId={userId} canWrite={canWrite} rows={measures} onChanged={load} /></div>
       <div id="progress-recovery" className="scroll-mt-24"><RecoveryPanel clientId={clientId} viewer={viewer} /></div>
     </div>
   );

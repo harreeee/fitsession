@@ -15,12 +15,12 @@ type LengthUnit = "cm" | "in";
 const CM_PER_IN = 2.54;
 const UNIT_KEY = "fxa-length-unit";
 
-type Measurement = { id: string; measured_at: string; metric: Metric; value_cm: number; entered_unit: LengthUnit; source: string; notes: string | null };
+export type Measurement = { id: string; measured_at: string; metric: Metric; value_cm: number; entered_unit: LengthUnit; source: string; notes: string | null };
 
 export const toCm = (value: number, unit: LengthUnit) => (unit === "in" ? value * CM_PER_IN : value);
 export const fromCm = (cm: number, unit: LengthUnit) => (unit === "in" ? cm / CM_PER_IN : cm);
 
-function readLengthUnit(): LengthUnit {
+export function readLengthUnit(): LengthUnit {
   try {
     return localStorage.getItem(UNIT_KEY) === "in" ? "in" : "cm";
   } catch {
@@ -29,9 +29,8 @@ function readLengthUnit(): LengthUnit {
 }
 
 /** Tape measurements: stored in cm, shown in cm or in. Clients edit/delete only their own manual rows. */
-export function MeasurementsPanel({ clientId, viewer, userId, canWrite }: { clientId: string; viewer: "client" | "staff"; userId: string | null; canWrite: boolean }) {
+export function MeasurementsPanel({ clientId, viewer, userId, canWrite, rows, onChanged }: { clientId: string; viewer: "client" | "staff"; userId: string | null; canWrite: boolean; /** Read once by the page and shared with its overview. */ rows: Measurement[]; onChanged: () => Promise<unknown> }) {
   const { t, date } = useI18n();
-  const [rows, setRows] = useState<Measurement[]>([]);
   const [unit, setUnit] = useState<LengthUnit>("cm");
   const [metric, setMetric] = useState<Metric>("waist");
   const [form, setForm] = useState<{ at: string; values: Partial<Record<Metric, string>> } | null>(null);
@@ -39,23 +38,7 @@ export function MeasurementsPanel({ clientId, viewer, userId, canWrite }: { clie
   const [message, setMessage] = useState("");
   const ownSource = viewer === "client" ? "client" : "coach";
 
-  const load = useCallback(async () => {
-    const { data, error } = await supabase
-      .from("body_measurements")
-      .select("id, measured_at, metric, value_cm, entered_unit, source, notes")
-      .eq("client_id", clientId)
-      .order("measured_at", { ascending: false })
-      .limit(1000);
-    if (error) return setMessage(error.message);
-    setRows((data || []) as Measurement[]);
-  }, [clientId]);
-
-  useEffect(() => {
-    void Promise.resolve().then(() => {
-      setUnit(readLengthUnit());
-      return load();
-    });
-  }, [load]);
+  useEffect(() => { void Promise.resolve().then(() => setUnit(readLengthUnit())); }, []);
 
   function changeUnit(next: LengthUnit) {
     setUnit(next);
@@ -92,14 +75,14 @@ export function MeasurementsPanel({ clientId, viewer, userId, canWrite }: { clie
     if (error) return setMessage(error.message);
     setForm(null);
     setMessage(t("measure.saved"));
-    void load();
+    void onChanged();
   }
 
   async function remove(row: Measurement) {
     if (!window.confirm(t("measure.confirmDelete"))) return;
     const { error } = await supabase.from("body_measurements").delete().eq("id", row.id);
     if (error) return setMessage(error.message);
-    void load();
+    void onChanged();
   }
 
   const series = rows.filter((r) => r.metric === metric).slice().reverse();

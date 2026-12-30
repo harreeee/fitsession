@@ -5,8 +5,9 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 import { supabase } from "@/lib/supabaseClient";
 import { PhotoError, preparePhoto } from "@/lib/photoUpload";
 import FoodSearch from "@/components/meals/FoodSearch";
-import { loadFoods, loadRecentItems, NUTRIENT_KEYS, nutrientsFor, recentPicks, requestFood, type Food, type FoodPick } from "@/lib/foods";
-import { emptyItem, isMealChanged, PHOTO_BUCKET, MEAL_TYPES, saveMeal, UNITS, uploadMealPhoto, type FoodUnit, type MealDraft, type MealItem, type MealType } from "@/lib/meals";
+import { loadFoods, NUTRIENT_KEYS, nutrientsFor, recentPicks, type Food, type FoodPick } from "@/lib/foods";
+import type { MealStore } from "@/lib/mealStore";
+import { emptyItem, isMealChanged, MEAL_TYPES, UNITS, uploadMealPhoto, type FoodUnit, type MealDraft, type MealItem, type MealType } from "@/lib/meals";
 
 const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
 
@@ -23,7 +24,7 @@ const num = (value: string, max: number) => {
  * their own number. Blank nutrients are saved as unknown, not zero.
  */
 export default function MealForm({
-  clientId,
+  store,
   initial,
   photoUrl,
   copiedFrom,
@@ -31,11 +32,11 @@ export default function MealForm({
   onReload,
   onCancel,
 }: {
-  clientId: string;
+  store: MealStore;
   initial: MealDraft;
   photoUrl?: string | null;
   copiedFrom?: string | null;
-  onSaved: () => void;
+  onSaved: (eatenAt: string) => void;
   onReload: () => void;
   onCancel: () => void;
 }) {
@@ -49,7 +50,7 @@ export default function MealForm({
     return map;
   });
   // The picked library food per row; null once the client takes over the numbers.
-  const [picks, setPicks] = useState<(FoodPick | null)[]>([]);
+  const [picks, setPicks] = useState<(FoodPick | null)[]>(() => (initial.planned ? initial.items.map((item) => recentPicks([item])[0] ?? null) : []));
   const [foods, setFoods] = useState<Food[]>([]);
   const [recentItems, setRecentItems] = useState<MealItem[]>([]);
   const recent = useMemo(() => recentPicks(recentItems), [recentItems]);
@@ -58,11 +59,11 @@ export default function MealForm({
     let alive = true;
     // Without the library the form still works with typed numbers.
     void loadFoods("active").then(({ data }) => { if (alive) setFoods(data); });
-    void loadRecentItems(clientId).then((items) => { if (alive) setRecentItems(items); });
+    void store.recent().then((items) => { if (alive) setRecentItems(items); });
     return () => {
       alive = false;
     };
-  }, [clientId]);
+  }, [store]);
 
   const [preview, setPreview] = useState<string | null>(photoUrl || null);
   const [photo, setPhoto] = useState<Blob | null>(null);
@@ -178,7 +179,7 @@ export default function MealForm({
     let photoPath = draft.photoPath;
     try {
       if (photo) {
-        if (uploaded.current?.blob !== photo) uploaded.current = { blob: photo, path: await uploadMealPhoto(clientId, photo) };
+        if (uploaded.current?.blob !== photo) uploaded.current = { blob: photo, path: await uploadMealPhoto(store.owner, photo, store.bucket) };
         photoPath = uploaded.current.path;
       }
     } catch {
@@ -188,7 +189,7 @@ export default function MealForm({
     }
     try {
       requestId.current ||= crypto.randomUUID();
-      await saveMeal({ ...draft, photoPath, items }, requestId.current, copiedFrom ?? null);
+      await store.save({ ...draft, photoPath, items }, requestId.current, copiedFrom ?? null);
     } catch (error) {
       setBusy(false);
       if (isMealChanged(error as Error)) {
@@ -199,15 +200,16 @@ export default function MealForm({
       return setMessage(reason === "invalid-time" ? t("meal.invalidTime") : reason === "future-time" ? t("meal.futureTime") : `${t("meal.notSaved")} ${reason}`);
     }
     // The old photo is no longer referenced once the meal points at a new one (or none).
-    if (initial.photoPath && initial.photoPath !== photoPath) await supabase.storage.from(PHOTO_BUCKET).remove([initial.photoPath]);
+    if (initial.photoPath && initial.photoPath !== photoPath) await supabase.storage.from(store.bucket).remove([initial.photoPath]);
     setBusy(false);
-    onSaved();
+    onSaved(draft.eatenAt);
   }
 
   return (
     <section className="rounded-3xl border border-yellow-400/30 bg-zinc-950 p-4" aria-labelledby="meal-form-title">
-      <h2 id="meal-form-title" className="text-lg font-black text-white">{editing ? t("meal.edit") : copiedFrom ? t("meal.copyTitle") : t("meal.log")}</h2>
+      <h2 id="meal-form-title" className="text-lg font-black text-white">{editing ? t("meal.edit") : initial.planned ? t("myFood.fromPlan") : copiedFrom ? t("meal.copyTitle") : t("meal.log")}</h2>
 
+      {initial.planned ? <p className="mt-1 text-sm leading-5 text-zinc-200">{t("myFood.confirm")}</p> : null}
       <div role="group" aria-label={t("meal.mode")} className="mt-3 grid grid-cols-2 gap-1 rounded-2xl bg-white/[0.05] p-1">
         {(["detailed", "photo_only"] as const).map((mode) => (
           <button key={mode} type="button" aria-pressed={draft.mode === mode} onClick={() => setDraft({ ...draft, mode })} className={`min-h-11 rounded-xl text-sm font-bold ${draft.mode === mode ? "bg-yellow-400 text-black" : "text-zinc-300"}`}>
@@ -265,10 +267,10 @@ export default function MealForm({
                 className={input}
                 onType={(name) => typeName(index, name)}
                 onPick={(pick) => chooseFood(index, pick)}
-                onRequest={async (name) => {
-                  const result = await requestFood(clientId, name);
+                onRequest={store.ask ? async (name) => {
+                  const result = await store.ask!(name);
                   return t(result === "sent" ? "food.askSent" : result === "limit" ? "food.askLimit" : "food.askFailed");
-                }}
+                } : undefined}
               />
               {picks[index]?.portions.length ? (
                 <div role="group" aria-label={t("food.portions")} className="mt-2 flex flex-wrap gap-2">
@@ -317,15 +319,15 @@ export default function MealForm({
           </li>
         </ol>
       ) : (
-        <p className="mt-3 rounded-2xl bg-yellow-400/[0.06] p-3 text-xs text-yellow-100">{t("meal.photoOnlyHint")}</p>
+        <p className="mt-3 rounded-2xl bg-yellow-400/[0.06] p-3 text-xs text-yellow-100">{t(store.personal ? "myFood.photoHint" : "meal.photoOnlyHint")}</p>
       )}
 
       <label className="mt-3 block text-xs text-zinc-400">
-        {t("meal.notes")}
+        {t(store.personal ? "myFood.notes" : "meal.notes")}
         <textarea value={draft.notes} maxLength={1000} rows={2} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} className="mt-1 w-full rounded-xl border border-white/10 bg-black px-3 py-2 text-base text-white outline-none focus:border-yellow-400" />
       </label>
       {draft.mode === "detailed" ? <p className="mt-2 text-[11px] text-zinc-500">{t("meal.unknownHint")}</p> : null}
-      {editing ? <p className="mt-1 text-[11px] text-zinc-500">{t("meal.editReopens")}</p> : null}
+      {editing && !store.personal ? <p className="mt-1 text-[11px] text-zinc-500">{t("meal.editReopens")}</p> : null}
 
       {message ? <p role="alert" className="mt-3 rounded-xl border border-rose-400/30 bg-rose-400/10 p-3 text-sm text-rose-100">{message}</p> : null}
       {changed ? <button type="button" onClick={onReload} className="mt-2 min-h-11 w-full rounded-2xl border border-yellow-400/40 text-sm font-bold text-yellow-300">{t("meal.loadLatest")}</button> : null}

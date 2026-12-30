@@ -52,7 +52,8 @@ export default function FoodSearch({ value, foods, recent, className, onType, on
           // Leave room below for the list, above the keyboard and the bottom navigation.
           e.currentTarget.parentElement?.scrollIntoView({ block: "start", behavior: "smooth" });
         }}
-        onBlur={() => setOpen(false)}
+        // Closing at once would move the button that is being pressed below the list, and the press would miss it.
+        onBlur={() => window.setTimeout(() => setOpen(false), 200)}
         onChange={(e) => { setOpen(true); setActive(-1); onType(e.target.value.slice(0, 120)); }}
         onKeyDown={(e) => {
           if (e.key === "Escape") return setOpen(false);

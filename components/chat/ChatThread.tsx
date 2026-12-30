@@ -69,7 +69,7 @@ export default function ChatThread({ clientId, userId, viewer, replyToMeal, onLe
         if (meal) { setReply(meal); wanted.current = null; }
         if (atEnd) toEnd();
         void addPhotos(thread.items);
-        void supabase.rpc("chat_mark_read", { p_client_id: clientId });
+        void supabase.rpc("chat_mark_read", { p_client_id: clientId }).then(() => undefined);
       } catch (error) {
         if (!alive) return;
         if (/CHAT_CLOSED|ACCOUNT_PAUSED/.test(String((error as Error)?.message))) setClosed(true);

@@ -1,5 +1,6 @@
+import { personalBest, totals } from "@/lib/analytics";
 import { playBadge, playWorkoutDone, prepareCelebrations } from "@/lib/celebrate";
-import { loadEarlierWeights, personalBest, recordedName, summarizeSets, type SavedSet } from "@/lib/workouts";
+import { loadEarlierSets, recordedName, type SavedSet, type SetLog } from "@/lib/workouts";
 import { liftNumber, liftUnit, showLift, unitName } from "@/lib/liftUnit";
 import type { useI18n } from "@/lib/i18n";
 
@@ -9,9 +10,9 @@ import type { useI18n } from "@/lib/i18n";
  * small badge confirms what was saved.
  */
 export async function celebrateWorkout(o: {
-  /** Missing for a trainer's own workout, which brings its `earlier` weights along. */
+  /** Missing for a trainer's own workout, which brings its `earlier` sets along. */
   clientId?: string;
-  earlier?: { exercise_name: string; weight_kg: number | null }[];
+  earlier?: SavedSet[];
   clientName?: string;
   sets: SavedSet[];
   sessionId: string | null;
@@ -21,18 +22,19 @@ export async function celebrateWorkout(o: {
 }) {
   const { t, lang } = o;
   const [earlier] = await Promise.all([
-    o.earlier || (o.sessionId && o.clientId ? loadEarlierWeights(o.clientId, [...new Set(o.sets.map((set) => set.exercise_name))], o.sessionId) : []),
+    o.earlier || (o.sessionId && o.clientId ? loadEarlierSets(o.clientId, o.sets, o.sessionId) : []),
     prepareCelebrations(),
   ]);
-  const best = personalBest(o.sets, earlier);
-  const { sets: count, volumeKg } = summarizeSets(o.sets);
-  if (!count) return;
+  const best = earlier ? personalBest(o.sets, earlier) : null;
+  const done = totals([{ performed_at: new Date().toISOString(), workout_set_logs: o.sets as SetLog[] }]);
+  if (!o.sets.length) return;
+  const count = done.sets || o.sets.length;
   const setsText = t(count === 1 ? "celebrate.set" : "celebrate.sets", { count });
-  const detail = volumeKg ? t("celebrate.setsVolume", { sets: setsText, kg: `${Math.round(liftNumber(volumeKg)).toLocaleString()} ${unitName(liftUnit())}` }) : setsText;
+  const detail = done.volume ? t("celebrate.setsVolume", { sets: setsText, kg: `${Math.round(liftNumber(done.volume)).toLocaleString()} ${unitName(liftUnit())}` }) : setsText;
   if (o.staff && !best) return playBadge({ value: t("celebrate.workoutSaved"), label: detail });
   playWorkoutDone({
     title: o.staff && o.clientName ? o.clientName : t("celebrate.workout"),
     detail,
-    best: best ? { label: t("celebrate.best"), detail: `${recordedName(best, lang)} · ${showLift(best.weight_kg!)}` } : null,
+    best: best ? { label: t("celebrate.best"), detail: `${recordedName(best, lang)} · ${showLift(best.weight_kg!)} × ${best.reps}` } : null,
   });
 }

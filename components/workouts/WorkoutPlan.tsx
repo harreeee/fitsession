@@ -1,8 +1,8 @@
 "use client";
 
-import { useI18n } from "@/lib/i18n";
+import { useI18n, type MessageKey } from "@/lib/i18n";
 import { libraryName, sortItems, type Exercise, type Template } from "@/lib/workouts";
-import { blockLine, blockTargets, prescription, rowNotes, toBlocks, trackName, type Choice, type ItemPlan, type PlanBlock, type ProgramPlan, type SessionPlan } from "@/lib/workoutPlan";
+import { blockLine, blockTargets, prescription, rowNotes, toBlocks, trackName, type Choice, type ItemPlan, type Place, type PlanBlock, type ProgramPlan, type SessionPlan } from "@/lib/workoutPlan";
 
 /** Name, grouping and rest of a block. Coaches also see its notes and later targets. */
 export function BlockHeader({ block, coach = false }: { block: PlanBlock; coach?: boolean }) {
@@ -20,6 +20,14 @@ export function BlockHeader({ block, coach = false }: { block: PlanBlock; coach?
     </div>
   );
 }
+
+/** "Superset A · A1 → A2 back to back, then rest", above the first exercise of a group. */
+export function GroupLine({ place }: { place: Place | null | undefined }) {
+  const { t } = useI18n();
+  if (!place?.first) return null;
+  return <p className="mb-2 rounded-xl bg-yellow-400 px-3 py-2 text-sm font-bold text-black">{t(`plan.${place.kind}` as MessageKey)} {place.tag[0]} · {t("group.line", { tags: place.tags.join(" → ") })}</p>;
+}
+export const Tag = ({ place }: { place: Place | null | undefined }) => (place ? <span className="mr-2 rounded-md bg-yellow-400 px-1.5 py-0.5 text-sm font-bold text-black">{place.tag}</span> : null);
 
 export function RowNotes({ plan }: { plan: ItemPlan | null | undefined }) {
   const { t } = useI18n();

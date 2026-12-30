@@ -2,6 +2,9 @@
 
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { sortedItems, totals, type Meal } from "@/lib/meals";
+import { dayTotals } from "@/lib/mealPlans";
+import type { AnyMeal } from "@/lib/mealStore";
+import { loggedNutrient } from "@/lib/nutritionDisplay";
 
 const STATUS_STYLE: Record<Meal["review_status"], string> = {
   pending: "bg-zinc-800 text-zinc-300",
@@ -12,11 +15,12 @@ const STATUS_STYLE: Record<Meal["review_status"], string> = {
 const fmt = (n: number) => (Math.round(n * 10) / 10).toLocaleString();
 
 /** One meal as the client and coaching staff see it: photo, foods, known totals, review. */
-export default function MealCard({ meal, photoUrl, actions }: { meal: Meal; photoUrl?: string | null; actions?: React.ReactNode }) {
+export default function MealCard({ meal, photoUrl, personal, actions }: { meal: AnyMeal; photoUrl?: string | null; /** A trainer's own meal: nobody reviews it. */ personal?: boolean; actions?: React.ReactNode }) {
   const { t, time } = useI18n();
   const items = sortedItems(meal.meal_items);
   const total = totals([meal]);
-  const sumOf = (key: "kcal" | "protein_g" | "carbs_g" | "fat_g") => (total.known[key] ? fmt(total.sum[key]) : "?");
+  const sumOf = (key: "kcal" | "protein_g" | "carbs_g" | "fat_g") => (total.complete[key] && total.known[key] ? fmt(total.sum[key]) : loggedNutrient(total.sum[key], total.known[key], total.complete[key]).text);
+  const plan = meal.planned?.meal ? dayTotals([meal.planned.meal]) : null;
   const reviewedOlder = meal.review_status === "pending" && meal.reviewed_version !== null && meal.coach_feedback;
 
   return (
@@ -29,7 +33,7 @@ export default function MealCard({ meal, photoUrl, actions }: { meal: Meal; phot
             {meal.mode === "photo_only" ? ` · ${t("meal.modePhoto")}` : ""}
           </p>
         </div>
-        <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[meal.review_status]}`}>{t(`meal.status.${meal.review_status}` as MessageKey)}</span>
+        {personal ? null : <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${STATUS_STYLE[meal.review_status]}`}>{t(`meal.status.${meal.review_status}` as MessageKey)}</span>}
       </header>
 
       {photoUrl ? (
@@ -60,6 +64,7 @@ export default function MealCard({ meal, photoUrl, actions }: { meal: Meal; phot
           {!total.allComplete ? <span className="text-amber-200"> · {t("meal.partial")}</span> : null}
         </p>
       ) : null}
+      {plan ? <p className="mt-2 text-sm leading-5 text-sky-200">{t("myFood.planned", { title: meal.planned!.title })}: {plan.uncounted ? "≥ " : ""}{fmt(plan.kcal)} kcal{total.complete.kcal && total.known.kcal && !plan.uncounted ? ` (${total.sum.kcal - plan.kcal > 0 ? "+" : total.sum.kcal < plan.kcal ? "−" : "±"}${fmt(Math.abs(total.sum.kcal - plan.kcal))})` : ""}</p> : null}
       {meal.notes ? <p className="mt-2 text-sm text-zinc-300">{meal.notes}</p> : null}
 
       {meal.coach_feedback ? (

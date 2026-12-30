@@ -3,18 +3,27 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import { useI18n } from "@/lib/i18n";
-import { showLift, unitName, useLiftUnit } from "@/lib/liftUnit";
-import WeightInput, { UnitSwitch } from "@/components/workouts/WeightInput";
+import { showLift, useLiftUnit } from "@/lib/liftUnit";
+import { UnitSwitch } from "@/components/workouts/WeightInput";
 import SortList from "@/components/SortList";
 import ExercisePicker from "@/components/workouts/ExercisePicker";
 import IconButton from "@/components/workouts/IconButton";
+import LastAndNext from "@/components/workouts/LastAndNext";
 import NoteChips from "@/components/workouts/NoteChips";
-import { BlockHeader, ChooseRows, RowGuide, RowNotes } from "@/components/workouts/WorkoutPlan";
+import { BlockHeader, ChooseRows, GroupLine, RowGuide, Tag, RowNotes } from "@/components/workouts/WorkoutPlan";
 import { checkinError } from "@/lib/checkin";
+import { goalOf, itemGoal, lastFor, lastOfExercise, nextWeights } from "@/lib/nextWeight";
 import { plannedReps, type OnlineResult } from "@/lib/onlineTeaching";
-import { SET_GRID, setBadge, setInput } from "@/components/workouts/setInputs";
-import { choices, forOtherExercise, isTimed, prescription, repsBySet, rowNames, setCount, toBlocks } from "@/lib/workoutPlan";
-import { describeSets, inLanguage, sortItems, type ClientWorkout, type ClientWorkoutItem, type SavedSet, type SetLog } from "@/lib/workouts";
+import SetTable from "@/components/workouts/SetTable";
+import BlockResultCard from "@/components/workouts/BlockResultCard";
+import { RestTimer, WorkoutClock } from "@/components/workouts/WorkoutTimers";
+import type { BlockResult } from "@/lib/analytics";
+import { blockResult, type BlockEntry } from "@/lib/blockResults";
+import { timedCards } from "@/lib/myFitness";
+import { asLog, badNumber, mainRows, newRows, remembered, savedSet, segmentsOf, typed, type SetFacts } from "@/lib/setRows";
+import { clockNow, clockResult, newClock, pauseClock, reopenClock, type Clock } from "@/lib/workoutClock";
+import { choices, forOtherExercise, factsOf, groupOf, isTimedBlock, methodLine, methodOf, places, prescription, repsBySet, restOf, rowNames, setCount, toBlocks } from "@/lib/workoutPlan";
+import { inLanguage, sortItems, type ClientWorkout, type ClientWorkoutItem, type SavedSet, type SetLog } from "@/lib/workouts";
 import {
   clearLocal,
   currentUserId,
@@ -33,9 +42,6 @@ const RETRY_MS = 5000;
 
 type SaveState = "idle" | "saving" | "saved" | "offline" | "conflict";
 
-const emptyRows = (sets: number): DraftRow[] => Array.from({ length: sets }, () => ({ kg: "", reps: "" }));
-
-const hint = (value: number | string | null | undefined) => (value === null || value === undefined ? "" : String(value));
 
 /** Postgres does not keep key order in jsonb, so compare drafts in one fixed order. */
 const sameDraft = (a: DraftPayload, b: DraftPayload) => JSON.stringify(sortedPayload(a)) === JSON.stringify(sortedPayload(b));
@@ -44,7 +50,9 @@ const sortedPayload = (payload: DraftPayload) => ({
   order: payload.order || [],
   picks: [...(payload.picks || [])].sort(),
   changes: Object.entries(payload.changes || {}).sort(([a], [b]) => a.localeCompare(b)).map(([id, change]) => [id, change?.exercise_id ?? null]),
-  rows: Object.keys(payload.rows).sort().map((id) => [id, payload.rows[id].map((row) => [row.kg, row.reps])]),
+  rows: Object.keys(payload.rows).sort().map((id) => [id, payload.rows[id].map((row) => [row.kg, row.reps, row.kind || "", Boolean(row.done)])]),
+  results: Object.entries(payload.results || {}).sort(([a], [b]) => a.localeCompare(b)).map(([key, r]) => [key, r.amount, r.extra || ""]),
+  facts: Object.entries(payload.facts || {}).sort(([a], [b]) => a.localeCompare(b)).map(([key, f]) => [key, f.measure || "", f.loadPer || "", Boolean(f.perSide)]),
 });
 
 type Changes = Record<string, SessionExercise | null>;
@@ -74,8 +82,10 @@ export type AfterSave = { scan: boolean; keep: boolean; library: boolean; title:
 function mergeRows(workout: ClientWorkout, saved?: Record<string, DraftRow[]>, changes: Changes = {}) {
   return Object.fromEntries(
     [...workout.client_workout_items, ...sessionItems(workout, changes).filter((item) => item.position >= 1000)].map((item) => {
-      const rows = saved?.[item.id] || [];
-      return [item.id, rows.length >= setCount(item) ? rows : [...rows, ...emptyRows(setCount(item) - rows.length)]];
+      const rows = saved?.[item.id];
+      if (!rows) return [item.id, newRows(setCount(item), methodOf(item.plan), item.plan?.warmup_sets)];
+      const missing = setCount(item) - mainRows(rows).length;
+      return [item.id, missing > 0 ? [...rows.filter((row) => row.kind === "warmup"), ...mainRows(rows), ...newRows(missing), ...rows.filter((row) => row.kind && row.kind !== "warmup")] : rows];
     }),
   );
 }
@@ -114,12 +124,21 @@ export default function WorkoutLogger({
   const [order, setOrder] = useState<string[]>([]);
   const [sorting, setSorting] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
-  const everything = inOrder(sessionItems(workout, changes), order);
+  const [clock, setClock] = useState<Clock | null>(null);
+  const [results, setResults] = useState<Record<string, BlockEntry>>({});
+  const [ownFacts, setOwnFacts] = useState<Record<string, Partial<SetFacts>>>({});
+  const planned = inOrder(sessionItems(workout, changes), order);
+  // EMOM, AMRAP and the like have one result for the block, not sets for each exercise.
+  const everything = planned.filter((item) => !isTimedBlock(item.plan?.block));
+  const cards = timedCards(planned, t, lang);
   // Extra work (GPP) is part of the session only when it was ticked.
   const extra = everything.filter((item) => item.plan?.block.choose);
   const items = [...everything.filter((item) => !item.plan?.block.choose), ...extra.filter((item) => picks.includes(item.id))];
   const isDone = (id: string) => rows[id].some((row) => row.kg.trim() || row.reps.trim());
-  const timed = (item: ClientWorkoutItem) => !changes[item.id] && isTimed(item);
+  const lastOf = (item: ClientWorkoutItem) => (changes[item.id] ? lastOfExercise(lastSets, item) : lastFor(lastSets, item));
+  /** How an exercise is counted: as the program says, held as last time, unless changed here. */
+  const factsFor = (item: ClientWorkoutItem): SetFacts => { const plan = factsOf(item); return { ...plan, ...(plan.measure === "reps" && !plan.perSide ? remembered(lastOf(item)) : {}), ...(plan.warmup ? { warmup: true } : {}), ...ownFacts[item.id] }; };
+  const timed = (item: ClientWorkoutItem) => factsFor(item).measure !== "reps";
   const [picking, setPicking] = useState("");
   const [keep, setKeep] = useState(false);
   const [library, setLibrary] = useState(false);
@@ -218,6 +237,8 @@ export default function WorkoutLogger({
         setPicks(source.picks || []);
         setRows(mergeRows(workout, source.rows, source.changes));
         setNotes(source.notes || "");
+        setResults(source.results || {});
+        setOwnFacts(source.facts || {});
         setResumed(true);
         setSaveState(useLocal ? "offline" : "saved");
         if (!useLocal && draft) setSavedAt(new Date(draft.updated_at));
@@ -226,6 +247,7 @@ export default function WorkoutLogger({
           void flush();
         }
       }
+      setClock(source?.clock ? reopenClock(source.clock, Date.now()) : newClock(Date.now()));
       setReady(true);
     })();
     const online = () => void flush();
@@ -242,28 +264,29 @@ export default function WorkoutLogger({
     };
   }, [workout, flush]);
 
-  function store(nextRows: Record<string, DraftRow[]>, nextNotes: string, nextChanges: Changes = changes, nextOrder: string[] = order, nextPicks: string[] = picks) {
+  function store(nextRows: Record<string, DraftRow[]>, nextNotes: string, nextChanges: Changes = changes, nextOrder: string[] = order, nextPicks: string[] = picks, more: { clock?: Clock | null; results?: Record<string, BlockEntry>; facts?: Record<string, Partial<SetFacts>> } = {}) {
+    const nextClock = more.clock === undefined ? clock : more.clock;
+    const nextResults = more.results || results, nextFacts = more.facts || ownFacts;
+    setClock(nextClock);
+    setResults(nextResults);
+    setOwnFacts(nextFacts);
     setRows(nextRows);
     setPicks(nextPicks);
     setOrder(nextOrder);
     setChanges(nextChanges);
     setNotes(nextNotes);
     if (closed.current) return;
-    const payload: DraftPayload = { rows: nextRows, notes: nextNotes, ...(Object.keys(nextChanges).length ? { changes: nextChanges } : {}), ...(nextOrder.length ? { order: nextOrder } : {}), ...(nextPicks.length ? { picks: nextPicks } : {}) };
+    const payload: DraftPayload = { rows: nextRows, notes: nextNotes, ...(Object.keys(nextChanges).length ? { changes: nextChanges } : {}), ...(nextOrder.length ? { order: nextOrder } : {}), ...(nextPicks.length ? { picks: nextPicks } : {}), ...(nextClock ? { clock: { ...nextClock, seen: clockNow() } } : {}), ...(Object.keys(nextResults).length ? { results: nextResults } : {}), ...(Object.keys(nextFacts).length ? { facts: nextFacts } : {}) };
     pending.current = payload;
     if (userId.current) writeLocal(workout.id, userId.current, { requestId: requestId.current, version: version.current, payload });
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void flush(), AUTOSAVE_MS);
   }
 
-  function update(itemId: string, index: number, field: keyof DraftRow, value: string) {
-    store({ ...rows, [itemId]: rows[itemId].map((row, i) => (i === index ? { ...row, [field]: value.replace(",", ".") } : row)) }, notes);
-  }
-
   // Only this session: the client's program keeps its own exercise.
   function takeExercise(id: string, exercise: SessionExercise) {
     const key = id === "new" ? `x-${crypto.randomUUID()}` : id;
-    store({ ...rows, [key]: emptyRows(id === "new" ? 3 : rows[id].length) }, notes, { ...changes, [key]: exercise });
+    store({ ...rows, [key]: id === "new" ? newRows(3) : newRows(mainRows(rows[id]).length, methodOf(workout.client_workout_items.find((x) => x.id === id)?.plan)) }, notes, { ...changes, [key]: exercise });
     setPicking("");
   }
   function leaveOut(id: string) {
@@ -276,28 +299,16 @@ export default function WorkoutLogger({
     store(rows, notes, Object.fromEntries(Object.entries(changes).filter(([, change]) => change)));
   }
 
-  function addSet(itemId: string) {
-    if (rows[itemId].length < 20) store({ ...rows, [itemId]: [...rows[itemId], { kg: "", reps: "" }] }, notes);
-  }
+  /** Last time and the weight for now, for any exercise done before. A weight the coach planned comes first. */
+  const nextOf = (item: ClientWorkoutItem) => nextWeights(item.target_kg === null ? lastOf(item) : undefined, mainRows(rows[item.id]).length, changes[item.id] ? goalOf(item.reps) : itemGoal(item), unit);
 
-  function removeSet(itemId: string) {
-    const list = rows[itemId];
-    const last = list[list.length - 1];
-    if (list.length > 1 && !last.kg && !last.reps) store({ ...rows, [itemId]: list.slice(0, -1) }, notes);
-  }
-
-  // Copies the first entered weight into the sets that have none.
-  function copyWeight(itemId: string) {
-    const kg = rows[itemId].find((row) => row.kg.trim())?.kg;
-    if (kg) store({ ...rows, [itemId]: rows[itemId].map((row) => (row.kg.trim() ? row : { ...row, kg })) }, notes);
-  }
-
-  // Fills what is still empty with the prescribed reps and the last or planned weight; the coach corrects the rest.
+  // Fills what is still empty with the prescribed reps and the planned or suggested weight; the coach corrects the rest.
   function fillAsPlanned() {
     store(Object.fromEntries(items.map((item) => [item.id, rows[item.id].map((row, index) => {
-      const last = lastSets.get(item.id);
-      const kg = last?.[index]?.weight_kg ?? last?.[0]?.weight_kg ?? item.target_kg;
-      return { kg: row.kg.trim() || (kg == null ? "" : String(kg)), reps: row.reps.trim() || String(repsBySet(item)?.[index] ?? plannedReps(item.reps, index, timed(item))) };
+      const before = rows[item.id].filter((r) => r.kind === "warmup").length;
+      if (row.kind) return row;
+      const kg = item.target_kg ?? item.plan?.prescription.load_kg ?? nextOf(item).kg[index - before];
+      return { kg: row.kg.trim() || (kg == null ? "" : String(kg)), reps: row.reps.trim() || String(repsBySet(item)?.[index - before] ?? plannedReps(item.reps, index - before, timed(item))) };
     })])), notes);
   }
 
@@ -321,6 +332,8 @@ export default function WorkoutLogger({
 
   async function close() {
     setSaving(true);
+    // Closed is paused: the time until it is opened again is not training. Nothing typed yet leaves no draft.
+    if (clock && (resumed || pending.current || version.current)) store(rows, notes, changes, order, picks, { clock: pauseClock(clock, clockNow()) });
     await flush();
     setSaving(false);
     onCancel();
@@ -329,15 +342,20 @@ export default function WorkoutLogger({
   async function save(deduct = false, thenScan = false) {
     const sets = items.flatMap((item) =>
       rows[item.id]
-        .map((row, index) => ({ key: item.id, set_no: index + 1, weight_kg: row.kg.trim() === "" ? null : Number(row.kg), reps: row.reps.trim() === "" ? null : Number(row.reps) }))
-        .filter((set) => set.weight_kg !== null || set.reps !== null),
+        .map((row, index) => ({ row, key: item.id, set_no: index + 1, ...savedSet(row, factsFor(item)) }))
+        .filter(({ row }) => typed(row))
+        .map(({ row, ...set }) => ({ ...set, bad: badNumber(row, set.measure || "reps") })),
     );
+    const entries = cards.map((card) => blockResult(card, results[card.key]));
+    if (entries.includes("bad")) return setMessage(t("block.bad"));
+    const scored = entries.filter((r): r is BlockResult => r !== null && r !== "bad");
+    const seconds = clockResult(clock, clockNow());
     if (noteRequired && !notes.trim()) {
       noteBox.current?.focus();
       return setMessage(t("workout.needNote"));
     }
-    if (sets.length === 0 && !noteRequired) return setMessage(t("workout.noSets"));
-    if (sets.some((set) => (set.weight_kg !== null && !Number.isFinite(set.weight_kg)) || (set.reps !== null && !Number.isInteger(set.reps)))) {
+    if (sets.length === 0 && !scored.length && !noteRequired) return setMessage(t("workout.noSets"));
+    if (sets.some((set) => set.bad)) {
       return setMessage(t("draft.invalidNumber"));
     }
     const skipped = items.filter((item) => rows[item.id].every((row) => !row.kg.trim() && !row.reps.trim()));
@@ -348,9 +366,10 @@ export default function WorkoutLogger({
     await flush();
     const { data, error } = await supabase.rpc(deduct ? "finish_online_workout" : "log_workout_session", {
       p_client_workout_id: workout.id,
-      p_sets: sets.map(({ key, ...set }) => (changes[key] ? { ...set, item_id: null, exercise_id: changes[key]!.exercise_id } : { ...set, item_id: key })),
+      p_sets: sets.map(({ key, set_no, weight_kg, reps, measure, amount, kind, load_per, per_side }) => ({ set_no, weight_kg, reps, measure, amount, kind, load_per, per_side, key })).map(({ key, ...set }) => (changes[key] ? { ...set, item_id: null, exercise_id: changes[key]!.exercise_id } : { ...set, item_id: key })),
       p_notes: notes.trim() || null,
       p_request_id: requestId.current,
+      p_extra: seconds || scored.length ? { ...(seconds ? { duration_seconds: seconds } : {}), ...(scored.length ? { results: scored } : {}) } : null,
     });
     let used = deduct && !error ? (data as OnlineResult) : null;
     if (deduct && error && !error.code) unsure.current = true;
@@ -371,12 +390,12 @@ export default function WorkoutLogger({
     await onSaved(
       sets.map((set) => {
         const item = items.find((row) => row.id === set.key)!;
-        return { exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, weight_kg: set.weight_kg, reps: timed(item) ? null : set.reps };
+        return { exercise_id: item.exercise_id, exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, ...asLog(set) };
       }),
       used?.workout_session_id ?? (typeof data === "string" ? data : null),
       used,
       { scan: thenScan, keep, library, title: title.trim() || workout.title, items: everything.map((item) => {
-        const filled = rows[item.id].filter((row) => row.kg.trim() || row.reps.trim());
+        const filled = mainRows(rows[item.id]).filter(typed);
         const same = !changes[item.id];
         const kg = filled.find((row) => row.kg.trim())?.kg;
         const reps = filled.find((row) => row.reps.trim())?.reps;
@@ -395,27 +414,33 @@ export default function WorkoutLogger({
     : saveState === "conflict" ? t("draft.conflict")
     : t("draft.idle");
 
-  const list = (part: ClientWorkoutItem[]) => (
+  const list = (part: ClientWorkoutItem[]) => { const place = places(part.map(groupOf)); return (
     <ol className="mt-4 space-y-4">
         {toBlocks(part).flatMap(({ block, rows: inBlock }) => inBlock.map((item, n) => {
-          const last = changes[item.id] ? undefined : lastSets.get(item.id);
+          const last = lastOf(item);
+          const next = nextOf(item);
           const names = rowNames(item, lang);
+          const spot = place[part.indexOf(item)];
+          const method = methodOf(item.plan);
+          const extraLine = methodLine(item.plan, t);
           const video = item.video_url || item.plan?.source_video;
           return (
-            <li key={item.id} className="rounded-2xl border border-white/[0.08] bg-black/40 p-3">
+            <li key={item.id} className={`rounded-2xl border bg-black/40 p-3 ${spot ? `border-yellow-400/60 ${spot.first ? "" : "!mt-0 rounded-t-none border-t-0"} ${spot.last ? "" : "!mb-0 rounded-b-none"}` : "border-white/[0.08]"}`}>
+              <GroupLine place={spot} />
               {block && n === 0 ? <div className="mb-3 border-b border-white/[0.08] pb-2"><BlockHeader block={block} coach={workout.mode === "pt"} /></div> : null}
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="font-semibold text-white">{names.title}</p>
+                  <p className="font-semibold text-white"><Tag place={spot} />{names.title}</p>
                   {names.library ? <p className="text-sm text-zinc-400">{names.library}</p> : null}
                   <p className="text-sm text-zinc-300">
                     {prescription(item, t)}
                     {item.target_kg !== null ? ` · ${showLift(item.target_kg)}` : ""}
                     {item.notes ? ` · ${item.notes}` : ""}
                   </p>
+                  {extraLine ? <p className="text-sm font-semibold text-yellow-200">{extraLine}</p> : null}
                   <RowGuide plan={item.plan} />
                   {workout.mode === "pt" && !changes[item.id] ? <RowNotes plan={item.plan && { ...item.plan, substitution_candidates_en: undefined }} /> : null}
-                  {last?.length ? <p className="mt-0.5 text-xs text-sky-300">{t("workout.last", { value: describeSets(last) })}</p> : null}
+                  <LastAndNext last={last} next={next} />
                 </div>
                 {noteRequired ? (
                   <div className="flex shrink-0 gap-2">
@@ -426,36 +451,24 @@ export default function WorkoutLogger({
               </div>
               {video ? <a href={video} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300 underline">{t("workout.watch")}</a> : null}
               {picking === item.id ? <ExercisePicker instead={{ exerciseId: item.exercise_id, names: workout.client_workout_items.find((own) => own.id === item.id)?.plan?.substitution_candidates_en }} onClose={() => setPicking("")} onPick={(x) => takeExercise(item.id, { exercise_id: x.id, exercise_name: x.name, exercise_name_en: x.name_en })} /> : null}
-              <div className={SET_GRID}>
-                <span>{t("plan.setNo")}</span>
-                <span>{t("lift.weight", { unit: unitName(unit) })}</span>
-                <span>{t(timed(item) ? "plan.seconds" : "workout.reps")}</span>
-                {rows[item.id].map((row, index) => (
-                  <div key={index} className="contents">
-                    <span aria-hidden="true" className={setBadge(Boolean(row.kg || row.reps))}>{index + 1}</span>
-                    <WeightInput kg={row.kg} hintKg={last?.[index]?.weight_kg ?? item.target_kg} label={`${names.title} · ${index + 1}`} className={setInput(Boolean(row.kg))} onChange={(kg) => update(item.id, index, "kg", kg)} />
-                    <input
-                      inputMode="numeric"
-                      aria-label={`${names.title} · ${index + 1} · ${t(timed(item) ? "plan.seconds" : "workout.reps")}`}
-                      value={row.reps}
-                      placeholder={hint(repsBySet(item)?.[index] ?? last?.[index]?.reps ?? (/^\d+$/.test(item.reps) ? item.reps : null))}
-                      onChange={(event) => update(item.id, index, "reps", event.target.value)}
-                      className={setInput(Boolean(row.reps))}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="mt-2 flex items-center gap-2">
-                <IconButton icon="remove" label={t("draft.removeSet")} disabled={rows[item.id].length < 2 || Boolean(rows[item.id][rows[item.id].length - 1].kg || rows[item.id][rows[item.id].length - 1].reps)} onClick={() => removeSet(item.id)} />
-                <span className="min-w-14 text-center text-sm font-semibold text-zinc-200">{t("sets.count", { count: rows[item.id].length })}</span>
-                <IconButton icon="add" tone="gold" label={t("draft.addSet")} disabled={rows[item.id].length >= 20} onClick={() => addSet(item.id)} />
-                <span className="ml-auto"><IconButton icon="copyDown" label={t("draft.copyWeight")} disabled={!rows[item.id].some((row) => row.kg.trim())} onClick={() => copyWeight(item.id)} /></span>
-              </div>
+              <SetTable
+                name={names.title}
+                rows={rows[item.id]}
+                facts={factsFor(item)}
+                method={segmentsOf(method) || method ? method : null}
+                rest={restOf(item, Boolean(spot), Boolean(spot?.last))}
+                kgHint={(set) => item.target_kg ?? item.plan?.prescription.load_kg ?? next.kg[set]}
+                repsHint={(set) => repsBySet(item)?.[set] ?? (/^\d+$/.test(item.reps) ? item.reps : last?.[set]?.reps ?? last?.[set]?.amount)}
+                onFacts={(facts) => store(rows, notes, changes, order, picks, { facts: { ...ownFacts, [item.id]: { ...ownFacts[item.id], ...facts } } })}
+                onRows={(changed) => store({ ...rows, [item.id]: changed }, notes)}
+              />
             </li>
           );
         }))}
         </ol>
-  );
+  ); };
+
+  const blockCards = (first: boolean) => cards.filter((card) => card.first === first).map((card) => <div key={card.key} className="mt-4"><BlockResultCard card={card} entry={results[card.key]} onChange={(entry) => store(rows, notes, changes, order, picks, { results: { ...results, [card.key]: entry } })} /></div>);
 
   return (
     <section className="rounded-3xl border border-yellow-400/30 bg-[#101010] p-4">
@@ -472,6 +485,8 @@ export default function WorkoutLogger({
         <p role="status" className={`min-w-0 text-xs ${saveState === "offline" || saveState === "conflict" ? "font-semibold text-amber-200" : "text-zinc-400"}`}>{stateText}</p>
         <UnitSwitch />
       </div>
+      {clock ? <div className="mt-2 flex justify-end"><WorkoutClock clock={clock} onChange={(next) => store(rows, notes, changes, order, picks, { clock: next })} /></div> : null}
+      <RestTimer />
       {resumed ? (
         <p className="mt-2 flex items-center justify-between gap-3 rounded-2xl bg-yellow-400/[0.08] p-3 text-xs text-yellow-100">
           {t("draft.resumed")}
@@ -493,7 +508,9 @@ export default function WorkoutLogger({
       ) : null}
 
       {sorting ? null : <>
+        {blockCards(true)}
         {list(items.filter((item) => !item.plan?.block.choose))}
+        {blockCards(false)}
         <ChooseRows groups={choices(extra)} picked={picks} done={(item) => isDone(item.id)} name={(item) => rowNames(item, lang).title} onChange={(next) => store(rows, notes, changes, order, next)} />
         {list(items.filter((item) => item.plan?.block.choose))}
       </>}

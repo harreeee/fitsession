@@ -205,5 +205,6 @@ export async function loadProgress(clientId: string) {
     supabase.from("body_weight_entries").select("id, client_id, measured_at, weight_kg, entered_unit, source, notes, recorded_by").eq("client_id", clientId).order("measured_at", { ascending: false }).limit(1000),
     supabase.from("activity_entries").select("id, client_id, activity_date, kind, steps, distance_km, duration_min, cardio_type, notes, source, recorded_by").eq("client_id", clientId).gte("activity_date", since).order("activity_date", { ascending: false }).limit(2000),
     supabase.from("client_goals").select("client_id, weight_direction, target_weight_kg, daily_steps, weekly_cardio_min, notes").eq("client_id", clientId).maybeSingle(),
+    supabase.from("body_measurements").select("id, measured_at, metric, value_cm, entered_unit, source, notes").eq("client_id", clientId).order("measured_at", { ascending: false }).limit(1000),
   ]);
 }
