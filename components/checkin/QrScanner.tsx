@@ -5,16 +5,14 @@ import { useI18n } from "@/lib/i18n";
 import { createQrReader, startQrReader } from "@/lib/qrCamera";
 
 /** Camera view that reports the first code starting with `prefix`; other codes only show a hint. */
-export default function QrScanner({ prefix, accept, onCode }: { prefix: string; /** A closer look at codes that start right. */ accept?: (text: string) => boolean; onCode: (code: string) => void }) {
+export default function QrScanner({ prefix, onCode }: { prefix: string; onCode: (code: string) => void }) {
   const { t } = useI18n();
   const [problem, setProblem] = useState<"" | "blocked" | "none" | "other">("");
   const [hint, setHint] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const report = useRef(onCode);
-  const accepts = useRef(accept);
   useEffect(() => {
     report.current = onCode;
-    accepts.current = accept;
   });
 
   useEffect(() => {
@@ -38,7 +36,7 @@ export default function QrScanner({ prefix, accept, onCode }: { prefix: string; 
           (w, h) => ({ width: Math.floor(Math.min(w, h) * 0.8), height: Math.floor(Math.min(w, h) * 0.8) }),
           (text) => {
             if (done || !alive) return;
-            if (!text.trim().startsWith(prefix) || accepts.current?.(text) === false) return setHint(true);
+            if (!text.trim().startsWith(prefix)) return setHint(true);
             done = true;
             void stop().then(() => report.current(text.trim()));
           },

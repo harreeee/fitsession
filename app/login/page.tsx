@@ -3,7 +3,6 @@
 import { pausedAccount } from "@/lib/clientStatus";
 import { type FormEvent, useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { takeReturn } from "@/lib/studioCode";
 import { useRouter } from "next/navigation";
 import AuthShell, { AuthError, AuthField, AuthSubmit, AuthTitle } from "@/components/auth/AuthShell";
 import { HOME_READY, playWelcome, prepareCelebrations } from "@/lib/celebrate";
@@ -72,7 +71,7 @@ export default function LoginPage() {
           if (!profileError) setError("auth.noRole");
           return setRestoring(false);
         }
-        router.replace(takeReturn(destination));
+        router.replace(destination);
       } catch (cause) {
         console.error("Could not restore saved login session:", cause);
         if (alive) setRestoring(false);
@@ -129,7 +128,7 @@ export default function LoginPage() {
         void playWelcome({ greeting: t("client.welcome"), name, ready });
       }
       // Stays busy: the next page replaces this one.
-      router.replace(takeReturn(destination));
+      router.replace(destination);
     } catch (cause) {
       console.error("Sign-in failed:", cause);
       setError("auth.failed");
