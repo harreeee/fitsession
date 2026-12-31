@@ -3,6 +3,9 @@
 import { useI18n } from "@/lib/i18n";
 import { blockText } from "@/components/progress/TrainingOverview";
 import { clockText } from "@/lib/workoutClock";
+import { Tag } from "@/components/workouts/WorkoutPlan";
+import { readGroups } from "@/lib/planEdit";
+import { places } from "@/lib/workoutPlan";
 import { useLiftUnit } from "@/lib/liftUnit";
 import { describeSets, recordedName, setsByExercise, type WorkoutSession } from "@/lib/workouts";
 
@@ -36,6 +39,7 @@ export default function WorkoutHistory({
     <ul className="space-y-2">
       {sessions.map((session) => {
         const groups = setsByExercise(session);
+        const spots = places(readGroups(session.groups, groups.size));
         const alone = !session.client_workout_id;
         const inProgram = Boolean(session.program_cycle && session.client_workout_id && program?.main.has(session.client_workout_id));
         const recorder = session.logged_by ? names?.get(session.logged_by) : undefined;
@@ -53,9 +57,9 @@ export default function WorkoutHistory({
               {inProgram ? ` · ${session.program_counted ? t("prog.cycle", { count: session.program_cycle! }) : t("prog.notCounted")}` : ""}
             </p>}
             <ul className="mt-2 space-y-1 text-sm text-zinc-300">
-              {[...groups.entries()].map(([name, logs]) => (
+              {[...groups.entries()].map(([name, logs], i) => (
                 <li key={name}>
-                  <span className="text-zinc-100">{recordedName(logs[0], lang)}</span>: {describeSets(logs)}
+                  <Tag place={spots[i]} /><span className="text-zinc-100">{recordedName(logs[0], lang)}</span>: {describeSets(logs)}
                   {logs[0].planned ? <span className="block text-xs text-zinc-500">{t("history.planned", { value: logs[0].planned })}</span> : null}
                 </li>
               ))}

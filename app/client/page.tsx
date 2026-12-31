@@ -4,7 +4,7 @@ import ContactForm from "@/components/client/ContactForm";
 import { sessionTypeKey } from "@/lib/sessionMode";
 import { currentPackage as selectCurrentPackage } from "@/lib/businessTime";
 import BalanceRow from "@/components/client/BalanceRow";
-import { useDailyCode } from "@/lib/useDailyCode";
+import { useClientCode } from "@/lib/useClientCode";
 import ExpiryNotice from "@/components/client/ExpiryNotice";
 import { termText } from "@/lib/packageStatus";
 
@@ -342,7 +342,7 @@ function ClientPortal() {
 
   const [client, setClient] = useState<ClientData | null>(null);
   // Changes once a day; loaded after the client is known.
-  const qrCode = useDailyCode(Boolean(client));
+  const qrCode = useClientCode(Boolean(client));
   const [hold, setHold] = useState<PackageHold | null>(null);
   const [split, setSplit] = useState<{ online: number; offline: number } | null>(null);
   const holdFor = client?.id;

@@ -1446,7 +1446,7 @@ export default function TrainerScanPage() {
         if(error)throw new Error(checkinError(error,t));
         qrToken=String(data);
       }else if(scanned){
-        // Only today's code counts; a photo of an earlier one is refused.
+        // Only the client's current code counts; one an admin replaced is refused.
         if(sessionType==="training"&&sessionStatus==="success"){
           // The workout was saved before: this scan records and charges it, no form.
           const {data,error}=await supabase.rpc("finish_saved_session",{p_code:qrToken,p_booking_id:new URLSearchParams(window.location.search).get("bookingId")});
@@ -2005,7 +2005,7 @@ export default function TrainerScanPage() {
                 <Link href="/coaching/session" className="mt-3 flex min-h-14 w-full items-center justify-center rounded-2xl border border-yellow-400/70 px-4 text-base font-bold text-yellow-200">{t("session.start")}</Link>
                 <SessionSteps />
                 {trainerId ? <SessionsToScan showEmpty refresh={checkinTick} onScan={() => void startScanner()} /> : null}
-                <AbsencePicker onPick={(qr, status) => markSession(qr, "training", status)} />
+                <AbsencePicker />
               </div>
             ) : null}
 

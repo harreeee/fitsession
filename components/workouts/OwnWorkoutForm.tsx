@@ -20,6 +20,8 @@ import type { BlockResult } from "@/lib/analytics";
 import { blockResult, type BlockCard, type BlockEntry } from "@/lib/blockResults";
 import { asLog, badNumber, mainRows, newRows, remembered, savedSet, type SetFacts, type SetRow } from "@/lib/setRows";
 import { clockResult, newClock, pauseClock, reopenClock, type Clock } from "@/lib/workoutClock";
+import { joinOwn, readGroups, savedGroups, sizedGroups, splitOwn, type SavedGroup } from "@/lib/planEdit";
+import SupersetAdder, { GroupButton } from "@/components/workouts/SupersetAdder";
 import { places, type Method, type PlanBlock } from "@/lib/workoutPlan";
 
 type LibraryExercise = { id: string; name: string; name_en: string | null };
@@ -58,7 +60,7 @@ function writeOwnDraft(userId: string, workout: OwnWorkout | null) {
 export type OwnStore = {
   hint: MessageKey;
   library: () => Promise<LibraryExercise[]>;
-  save: (workout: OwnWorkout, fields: { title: string; at: string | null; notes: string | null; exercises: unknown[]; extra: { duration_seconds?: number; results?: BlockResult[] } | null }) => Promise<{ id: string | null; error: string | null }>;
+  save: (workout: OwnWorkout, fields: { title: string; at: string | null; notes: string | null; exercises: unknown[]; extra: { duration_seconds?: number; results?: BlockResult[]; groups?: SavedGroup[] } | null }) => Promise<{ id: string | null; error: string | null }>;
 };
 export const CLIENT_STORE: OwnStore = {
   hint: "own.hint",
@@ -101,6 +103,8 @@ export default function OwnWorkoutForm({
   const [query, setQuery] = useState("");
   const [swapping, setSwapping] = useState(-1);
   const [swapSearch, setSwapSearch] = useState("");
+  /** The superset being added: its exercises by name, or null. */
+  const [adding, setAdding] = useState<string[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const editing = Boolean(workout.sessionId);
@@ -130,7 +134,11 @@ export default function OwnWorkoutForm({
     setQuery("");
     if (!name || has(name) || workout.exercises.length >= 30) return;
     const sets = Math.min(20, Math.max(1, lastOfExercise(lastByName, { exercise_id: exercise.id ?? known?.id, exercise_name: name })?.filter((log) => !log.kind).length || 3));
-    change({ exercises: [...workout.exercises, { id: exercise.id ?? known?.id ?? null, name, name_en: exercise.name_en, rows: newRows(sets), facts: remembered(lastOfExercise(lastByName, { exercise_id: exercise.id ?? known?.id, exercise_name: name })) }] });
+    const above = adding?.length ? workout.exercises.findIndex((e) => e.name === adding[adding.length - 1]) : -1;
+    const at = above < 0 ? workout.exercises.length : above + 1;
+    const list = [...workout.exercises.slice(0, at), { id: exercise.id ?? known?.id ?? null, name, name_en: exercise.name_en, rows: newRows(sets), facts: remembered(lastOfExercise(lastByName, { exercise_id: exercise.id ?? known?.id, exercise_name: name })) }, ...workout.exercises.slice(at)];
+    change({ exercises: above < 0 ? list : joinOwn(list, at, crypto.randomUUID()) });
+    if (adding) setAdding([...adding, name]);
   }
 
   const libraryName = (e: { name: string; name_en: string | null }) => (lang === "en" ? e.name_en || e.name : e.name);
@@ -164,6 +172,9 @@ export default function OwnWorkoutForm({
     const at = kept || (workout.day === today ? new Date().toISOString() : torontoLocalToIso(`${workout.day}T12:00`));
     // An earlier day has no clock: its time is not known.
     const seconds = !editing && workout.day === today ? clockResult(workout.clock, Date.now()) : null;
+    // Places are counted over the exercises as saved; the same exercise twice is saved as one, so then none are kept.
+    const backToBack = new Set(done.map((e) => e.id || plain(e.name))).size === done.length ? savedGroups(done) : [];
+    const groups = backToBack.length || editing ? backToBack : null;
     setBusy(true);
     setMessage("");
     const saved = await store.save(workout, {
@@ -171,7 +182,7 @@ export default function OwnWorkoutForm({
       at,
       notes: workout.notes.trim() || null,
       exercises: done.map((e) => ({ exercise_id: e.id, name: e.name, ...(e.target ? { planned: e.target.slice(0, 200) } : {}), sets: e.rows.map((r) => savedSet(r, factsFor(e))) })),
-      extra: seconds || scored.length ? { ...(seconds ? { duration_seconds: seconds } : {}), ...(scored.length ? { results: scored } : {}) } : null,
+      extra: seconds || scored.length || groups ? { ...(seconds ? { duration_seconds: seconds } : {}), ...(scored.length ? { results: scored } : {}), ...(groups ? { groups } : {}) } : null,
     });
     setBusy(false);
     if (saved.error) return setMessage(`${t("own.notSaved")} ${saved.error}`);
@@ -193,6 +204,28 @@ export default function OwnWorkoutForm({
     writeOwnDraft(userId, null);
     onClose();
   }
+
+  const addBox = (
+    <>
+        <label className="text-base font-semibold text-white">{t(adding ? "superset.search" : "own.addExercise")}
+          <input type="search" enterKeyHint="done" value={query} maxLength={120} placeholder={t("own.searchExercise")} onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const hit = library.find((l) => sameName(l.name, query) || sameName(l.name_en || "", query)); if (query.trim()) add(hit || { name: query, name_en: null }); } }}
+            className={`${input} mt-2 font-normal`} />
+        </label>
+        {query.trim() ? (
+          <ul className="mt-2 divide-y divide-white/10">
+            {matches.map((e) => (
+              <li key={e.id}><button type="button" disabled={has(e.name)} onClick={() => add(e)} className="flex min-h-12 w-full items-center justify-between gap-3 text-left text-base text-white disabled:text-zinc-500">{label(e)}<span className="text-sm font-semibold text-yellow-300">{has(e.name) ? t("own.added") : `+ ${t("own.add")}`}</span></button></li>
+            ))}
+            {!exact ? <li><button type="button" disabled={has(query)} onClick={() => add({ name: query, name_en: null })} className="min-h-12 w-full text-left text-base font-semibold text-yellow-300 disabled:text-zinc-500">+ {t("own.addTyped", { name: query.trim() })}</button></li> : null}
+          </ul>
+        ) : suggestions.length ? (
+          <div className="mt-3 flex flex-wrap gap-2" aria-label={t("own.recent")}>
+            {suggestions.map((e) => <button key={e.name} type="button" onClick={() => add(e)} className="min-h-12 rounded-full border border-white/20 px-4 text-sm font-semibold text-white">+ {label(e)}</button>)}
+          </div>
+        ) : null}
+    </>
+  );
 
   return (
     <section aria-label={t("own.title")}>
@@ -233,7 +266,7 @@ export default function OwnWorkoutForm({
                 </div>
                 <div className="flex shrink-0 gap-2">
                   {library.length ? <IconButton icon="swap" tone="gold" label={`${t("live.swap")}: ${label(exercise)}`} active={swapping === index} onClick={() => { setSwapSearch(""); setSwapping(swapping === index ? -1 : index); }} /> : null}
-                  <IconButton icon="remove" label={`${t("workout.remove")} ${label(exercise)}`} onClick={() => { setSwapping(-1); change({ exercises: workout.exercises.filter((_, i) => i !== index) }); }} />
+                  <IconButton icon="remove" label={`${t("workout.remove")} ${label(exercise)}`} onClick={() => { setSwapping(-1); change({ exercises: sizedGroups(workout.exercises.filter((_, i) => i !== index)) }); }} />
                 </div>
               </div>
               {swapping === index ? (
@@ -244,6 +277,7 @@ export default function OwnWorkoutForm({
                   </div>
                 </div>
               ) : null}
+              {exercise.option || swapping === index ? null : <GroupButton grouped={Boolean(spot)} first={index === 0 || Boolean(workout.exercises[index - 1].option)} name={label(exercise)} onJoin={() => change({ exercises: joinOwn(workout.exercises, index, crypto.randomUUID()) })} onSplit={() => change({ exercises: splitOwn(workout.exercises, index, crypto.randomUUID()) })} />}
               <SetTable
                 name={label(exercise)}
                 rows={exercise.rows}
@@ -283,23 +317,12 @@ export default function OwnWorkoutForm({
       ) : null}
 
       <div className="mt-3 rounded-3xl border border-white/10 bg-[#121212] p-4">
-        <label className="text-base font-semibold text-white">{t("own.addExercise")}
-          <input type="search" enterKeyHint="done" value={query} maxLength={120} placeholder={t("own.searchExercise")} onChange={(e) => setQuery(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); const hit = library.find((l) => sameName(l.name, query) || sameName(l.name_en || "", query)); if (query.trim()) add(hit || { name: query, name_en: null }); } }}
-            className={`${input} mt-2 font-normal`} />
-        </label>
-        {query.trim() ? (
-          <ul className="mt-2 divide-y divide-white/10">
-            {matches.map((e) => (
-              <li key={e.id}><button type="button" disabled={has(e.name)} onClick={() => add(e)} className="flex min-h-12 w-full items-center justify-between gap-3 text-left text-base text-white disabled:text-zinc-500">{label(e)}<span className="text-sm font-semibold text-yellow-300">{has(e.name) ? t("own.added") : `+ ${t("own.add")}`}</span></button></li>
-            ))}
-            {!exact ? <li><button type="button" disabled={has(query)} onClick={() => add({ name: query, name_en: null })} className="min-h-12 w-full text-left text-base font-semibold text-yellow-300 disabled:text-zinc-500">+ {t("own.addTyped", { name: query.trim() })}</button></li> : null}
-          </ul>
-        ) : suggestions.length ? (
-          <div className="mt-3 flex flex-wrap gap-2" aria-label={t("own.recent")}>
-            {suggestions.map((e) => <button key={e.name} type="button" onClick={() => add(e)} className="min-h-12 rounded-full border border-white/20 px-4 text-sm font-semibold text-white">+ {label(e)}</button>)}
-          </div>
-        ) : null}
+        {adding ? <SupersetAdder names={adding.map((name) => { const e = workout.exercises.find((x) => x.name === name); return e ? label(e) : name; })} onDone={() => { setAdding(null); setQuery(""); }}><div className="mt-2">{addBox}</div></SupersetAdder> : (
+          <>
+            {addBox}
+            <button type="button" disabled={workout.exercises.length > 28} onClick={() => { setAdding([]); setQuery(""); }} className="mt-3 min-h-14 w-full rounded-2xl border border-dashed border-yellow-400/60 text-base font-semibold text-yellow-200">+ {t("superset.add")}</button>
+          </>
+        )}
       </div>
 
       <label className="mt-5 block text-base font-semibold text-white">{t("workout.notes")}
@@ -314,8 +337,10 @@ export default function OwnWorkoutForm({
 }
 
 /** Turns a recorded own workout back into the form, with its numbers or as a fresh copy. */
-export function fromSession(session: { id: string; title: string | null; notes: string | null; performed_at: string; workout_set_logs: SetLog[] }, sets: Map<string, SetLog[]>, copy: boolean): OwnWorkout {
-  const exercises = [...sets.values()].map((logs) => ({
+export function fromSession(session: { id: string; groups?: SavedGroup[] | null; title: string | null; notes: string | null; performed_at: string; workout_set_logs: SetLog[] }, sets: Map<string, SetLog[]>, copy: boolean): OwnWorkout {
+  const groups = session.groups ? readGroups(session.groups, sets.size) : null;
+  const exercises = [...sets.values()].map((logs, i) => ({
+    ...(groups ? { group: groups[i] } : {}),
     id: logs[0].exercise_id ?? null, name: logs[0].exercise_name, name_en: logs[0].exercise_name_en,
     facts: { ...remembered(logs), ...(!copy && logs.some((l) => !l.measure && l.reps !== null) ? { unclassified: true } : {}) },
     rows: logs.map((l): SetRow => ({ kg: copy || l.weight_kg === null ? "" : String(Number(l.weight_kg)), reps: copy || (l.amount ?? l.reps) === null ? "" : String(l.amount ?? l.reps), ...(l.kind ? { kind: l.kind } : {}) })),

@@ -55,6 +55,8 @@ export function timeLeft(until: string | null, t: T, now = Date.now()) {
 const ERRORS: Record<string, MessageKey> = {
   code_expired: "checkin.err.code_expired",
   code_old: "checkin.err.code_old",
+  code_needed: "nocode.needCode",
+  content_needed: "nocode.needContent",
   code_used: "checkin.err.code_used",
   wrong_code: "checkin.err.wrong_code",
   record_late: "checkin.err.record_late",

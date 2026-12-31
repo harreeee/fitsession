@@ -1,5 +1,6 @@
 "use client";
 
+import AbsenceRequests, { type AbsenceRequest } from "@/components/admin/AbsenceRequests";
 import LockRequests, { type LockRequest } from "@/components/admin/LockRequests";
 import ClientPicker from "@/components/ClientPicker";
 import ClientEmail from "@/components/ClientEmail";
@@ -17,12 +18,12 @@ import { useI18n, type MessageKey } from "@/lib/i18n";
 
 type ClientRow = { id: string; full_name: string; profile_id: string | null; assigned_trainer_id: string | null; assigned_nutrition_coach_id: string | null };
 type BookingRow = { id: string; client_id: string | null; client_name: string; trainer_id: string | null; starts_at: string };
-type Tab = "unassigned" | "covering" | "bookings" | "packages";
+type Tab = "absences" | "unassigned" | "covering" | "bookings" | "packages";
 type Mismatch = { client_id: string; full_name: string; assigned_coach_id: string | null; follow_up_coach_id: string };
 type Grant = { id: string; client_id: string; user_id: string; starts_at: string; ends_at: string; note: string | null; clients: { full_name: string } | null };
 type SessionRow = { id: string; client_id: string; created_at: string; status: string; session_topic: string | null };
 
-const TABS: Tab[] = ["unassigned", "covering", "bookings", "packages"];
+const TABS: Tab[] = ["absences", "unassigned", "covering", "bookings", "packages"];
 const select = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
 
 /**
@@ -39,6 +40,7 @@ export default function OperationsReviewPage() {
   const [clients, setClients] = useState<ClientRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [packages, setPackages] = useState<LockRequest[]>([]);
+  const [absences, setAbsences] = useState<AbsenceRequest[]>([]);
   const [mismatches, setMismatches] = useState<Mismatch[]>([]);
   const [grants, setGrants] = useState<Grant[]>([]);
   const [sessions, setSessions] = useState<SessionRow[]>([]);
@@ -49,7 +51,7 @@ export default function OperationsReviewPage() {
   const [message, setMessage] = useState("");
 
   const load = useCallback(async () => {
-    const [clientRes, bookingRes, packageRes, staffRes, mismatchRes, grantRes, everyoneRes] = await Promise.all([
+    const [clientRes, bookingRes, packageRes, staffRes, mismatchRes, grantRes, everyoneRes, absenceRes] = await Promise.all([
       supabase
         .from("clients")
         .select("id, full_name, profile_id, assigned_trainer_id, assigned_nutrition_coach_id")
@@ -61,6 +63,8 @@ export default function OperationsReviewPage() {
       supabase.rpc("fxa_coach_mismatches"),
       supabase.from("session_access_grants").select("id, client_id, user_id, starts_at, ends_at, note, clients(full_name)").is("revoked_at", null).gt("ends_at", new Date().toISOString()).order("starts_at"),
       fetchMyClients(),
+      // Admins only: a manager is refused, and the tab is not shown to them.
+      supabase.rpc("absence_requests_to_review"),
     ]);
     const failure = clientRes.error || bookingRes.error || packageRes.error || staffRes.error || mismatchRes.error || grantRes.error;
     if (failure) setMessage(failure.message);
@@ -87,6 +91,7 @@ export default function OperationsReviewPage() {
     }
     setBookings((bookingRes.data || []) as BookingRow[]);
     setPackages((packageRes.data || []) as LockRequest[]);
+    setAbsences((absenceRes.data || []) as AbsenceRequest[]);
     setStaff(staffRes.data || []);
     setReady(true);
   }, []);
@@ -96,7 +101,7 @@ export default function OperationsReviewPage() {
       if (role !== "admin" && role !== "manager") return router.push("/login");
       setIsAdmin(role === "admin");
       const wanted = new URLSearchParams(window.location.search).get("tab") as Tab;
-      if (TABS.includes(wanted)) setTab(wanted);
+      if (TABS.includes(wanted) && (wanted !== "absences" || role === "admin")) setTab(wanted);
       return load();
     });
   }, [router, load]);
@@ -140,7 +145,7 @@ export default function OperationsReviewPage() {
   const nameOf = (id: string | null) => staff.find((s) => s.id === id)?.full_name || "—";
   // No coach at all first: nobody but management sees their meals or workouts.
   const sorted = [...clients].sort((a, b) => Number(Boolean(a.assigned_trainer_id || a.assigned_nutrition_coach_id)) - Number(Boolean(b.assigned_trainer_id || b.assigned_nutrition_coach_id)));
-  const counts: Record<Tab, number> = { unassigned: clients.length, covering: grants.length, bookings: bookings.length, packages: packages.length };
+  const counts: Record<Tab, number> = { absences: absences.filter((r) => r.status === "pending").length, unassigned: clients.length, covering: grants.length, bookings: bookings.length, packages: packages.length };
 
   if (!ready) return <main className="min-h-screen bg-black px-3 pt-5"><div className="mx-auto max-w-3xl"><PageSkeleton /></div></main>;
 
@@ -150,8 +155,8 @@ export default function OperationsReviewPage() {
         <Link href="/admin" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300">← Admin</Link>
         <PageTitle eyebrow="Admin" title={t("review.title")} subtitle={t("review.subtitle")} />
 
-        <div role="tablist" className="mt-4 grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-4 bg-white/[0.05] p-1">
-          {TABS.map((key) => (
+        <div role="tablist" className="mt-4 grid grid-cols-2 gap-1 rounded-2xl sm:grid-cols-5 bg-white/[0.05] p-1">
+          {TABS.filter((key) => key !== "absences" || isAdmin).map((key) => (
             <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)} className={`min-h-12 rounded-xl px-1 text-sm font-bold ${tab === key ? "bg-yellow-400 text-black" : "text-zinc-300"}`}>
               {t(`review.tab.${key}` as MessageKey)} ({counts[key]})
             </button>
@@ -262,6 +267,7 @@ export default function OperationsReviewPage() {
               ))
             : null}
         </ul>
+        {tab === "absences" ? <AbsenceRequests rows={absences} onChanged={(text) => { setMessage(text); void load(); }} /> : null}
         {tab === "packages" ? <LockRequests rows={packages} isAdmin={isAdmin} onChanged={(text) => { setMessage(text); void load(); }} /> : null}
       </div>
     </main>
