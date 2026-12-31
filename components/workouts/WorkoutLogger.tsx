@@ -103,6 +103,7 @@ export default function WorkoutLogger({
   online,
   noteRequired,
   scan,
+  noCode,
   oneOff,
   onSaved,
   onCancel,
@@ -115,6 +116,8 @@ export default function WorkoutLogger({
   noteRequired?: boolean;
   /** The client's code ends the session: offer saving and opening the camera in one tap. */
   scan?: boolean;
+  /** This client was marked by an admin: finishing needs recorded exercises instead of a scan. */
+  noCode?: boolean;
   /** Chosen for this session only, so keeping it makes a new workout for the client. */
   oneOff?: boolean;
   onSaved: (sets: SavedSet[], sessionId: string | null, used: OnlineResult | null, after: AfterSave) => void | Promise<void>;
@@ -378,6 +381,7 @@ export default function WorkoutLogger({
       noteBox.current?.focus();
       return setMessage(t("workout.needNote"));
     }
+    if (thenScan && noCode && !sets.length && !scored.length) return setMessage(t("nocode.needContent"));
     if (sets.length === 0 && !scored.length && !noteRequired) return setMessage(t("workout.noSets"));
     if (sets.some((set) => set.bad)) {
       return setMessage(t("draft.invalidNumber"));
@@ -598,11 +602,12 @@ export default function WorkoutLogger({
       {online ? <p className="mt-2 text-center text-sm text-zinc-300">{t(online.left > 0 ? "online.leftBefore" : "online.usedUp", { count: online.left })}</p> : null}
       {scan ? (
         <button type="button" onClick={() => void save(false, true)} disabled={saving || saveState === "conflict"} className={`mt-4 min-h-14 w-full rounded-2xl px-3 text-base font-bold disabled:opacity-50 ${online ? "border border-yellow-400 text-yellow-200" : "bg-yellow-400 text-black"}`}>
-          {saving ? t("workout.saving") : t(online ? "live.saveScanOffline" : "live.saveScan")}
+          {saving ? t("workout.saving") : t(noCode ? "nocode.finish" : online ? "live.saveScanOffline" : "live.saveScan")}
         </button>
       ) : null}
+      {scan && noCode ? <p className="mt-2 text-center text-sm text-zinc-300">{t("nocode.finishHint")}</p> : null}
       <button type="button" onClick={() => void save()} disabled={saving || saveState === "conflict"} className={`mt-3 min-h-12 w-full rounded-2xl text-sm font-bold disabled:opacity-50 ${online || scan ? "border border-white/20 text-zinc-200" : "bg-yellow-400 text-black"}`}>
-        {saving ? t("workout.saving") : t(scan ? "live.saveOnly" : online ? "online.saveOnly" : "workout.finish")}
+        {saving ? t("workout.saving") : t(scan && noCode ? "nocode.saveOnly" : scan ? "live.saveOnly" : online ? "online.saveOnly" : "workout.finish")}
       </button>
     </section>
   );

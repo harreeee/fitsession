@@ -24,6 +24,7 @@ import { loadTrainingOverview, programError, programResult } from "@/lib/program
 import { type ClientProgram } from "@/lib/programs";
 import { loadOpenDraftIds } from "@/lib/workoutDraft";
 import { checkinError } from "@/lib/checkin";
+import { finishWithoutCode, useWithoutCode } from "@/lib/withoutCode";
 import { onlineLeft, type OnlineClient, type OnlineResult } from "@/lib/onlineTeaching";
 import {
   inLanguage,
@@ -61,6 +62,7 @@ export default function StartSessionPage() {
   const [program, setProgram] = useState<ClientProgram | null>(null);
   const [result, setResult] = useState("");
   const router = useRouter();
+  const withoutCode = useWithoutCode(access.ready);
   const [oneOff, setOneOff] = useState(false);
   const [tab, setTab] = useState<"assigned" | "library" | "note" | "">("");
   const [note, setNote] = useState("");
@@ -231,12 +233,13 @@ export default function StartSessionPage() {
   const listed = new Set([...mine, ...todayClients].map((c) => c.id));
   const onlineOthers = online.flatMap((row) => clients.filter((c) => c.id === row.id && !listed.has(c.id)));
   const emailOf = useClientEmails(clients.map((c) => c.id));
-  const left = useSessionsLeft(clients.map((c) => c.id));
+  const left = useSessionsLeft(clients.map((c) => c.id), true, tick);
   const matches = query ? clients.filter((c) => plainText(`${c.full_name} ${emailOf(c.id)}`).includes(query)).slice(0, 30) : [];
 
   const tabs = ([["assigned", "live.tabAssigned", assigned], ["library", "live.tabToday", true], ["note", "live.tabNote", true]] as const).filter(([, , on]) => on);
   const shownTab = tab || (assigned ? "assigned" : "library");
   const atStudio = picked?.mode !== "online";
+  const noCode = atStudio && Boolean(client && withoutCode.has(client.id));
   const steps: { id: Step; label: string }[] = [
     { id: "client", label: t("session.step1") },
     { id: "workout", label: t("session.step2") },
@@ -264,6 +267,7 @@ export default function StartSessionPage() {
           <span className="shrink-0 text-right text-sm font-semibold">
             {startsAt ? <span className="block text-yellow-300">{formatClock(startsAt)}</span> : null}
             {remote ? <span className="block text-sky-300">{remote.mode === "mix" ? "Mix" : "Online"}</span> : null}
+            {withoutCode.has(row.id) ? <span className="block text-emerald-200">{t("nocode.tag")}</span> : null}
             {row.relation !== "assigned" ? <span className="block text-zinc-300">{t("session.other")}</span> : null}
           </span>
         </button>
@@ -302,6 +306,7 @@ export default function StartSessionPage() {
               <p className="truncate text-lg font-semibold">{client.full_name}</p>
               <ClientEmail id={client.id} />
               {step === "done" ? null : leftText(client.id)}
+              {noCode ? <span className="block text-sm font-semibold text-emerald-200">{t("nocode.tag")}</span> : null}
             </div>
             {step !== "done" ? (
               <button type="button" onClick={() => { setStep("client"); setClient(null); setWorkout(null); }} className="shrink-0 text-sm text-zinc-300 underline">
@@ -391,6 +396,7 @@ export default function StartSessionPage() {
 
             {shownTab === "note" ? (
               <div className="rounded-2xl border border-white/15 bg-[#111] p-4">
+                {noCode ? <p className="mb-3 text-sm leading-6 text-amber-200">{t("nocode.noteHint")}</p> : null}
                 <label className="block text-base font-semibold text-white">{t("live.noteOnly")}
                   <textarea value={note} onChange={(e) => setNote(e.target.value.slice(0, 2000))} rows={2} placeholder={t("workout.noteHint")} className="mt-2 w-full rounded-xl border border-white/20 bg-black px-3 py-2 text-base font-normal text-white outline-none placeholder:text-zinc-500 focus:border-yellow-400" />
                 </label>
@@ -410,8 +416,16 @@ export default function StartSessionPage() {
         {step === "log" && workout ? (
           <div className="mt-4">
             <ExpiredHint clientId={client?.id || ""} />
-            <WorkoutLogger key={workout.id} noteRequired scan={atStudio} oneOff={oneOff} workout={workout} lastSets={lastSets} online={picked ? { left: onlineLeft(picked) } : undefined} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={async (sets, sessionId, spent, after) => {
+            <WorkoutLogger key={workout.id} noteRequired scan={atStudio} noCode={noCode} oneOff={oneOff} workout={workout} lastSets={lastSets} online={picked ? { left: onlineLeft(picked) } : undefined} onCancel={() => { setStep("workout"); void loadOpenDraftIds().then(setOpenDrafts); }} onSaved={async (sets, sessionId, spent, after) => {
               const failed = await keepWorkout(workout, after);
+              if (after.scan && noCode && client) {
+                // Saved already. If finishing fails, it stays on the list of this page to try again.
+                const finished = await finishWithoutCode(client.id, client.full_name, t, (e) => checkinError(e, t));
+                backToClients(finished.ok ? [finished.text, failed].filter(Boolean).join(" ") : "");
+                if (!finished.ok) setError([t("nocode.savedNotFinished"), finished.text, failed].filter(Boolean).join(" "));
+                void celebrateWorkout({ clientId: client.id, clientName: client.full_name, sets, sessionId, staff: true, t, lang });
+                return;
+              }
               if (after.scan && !failed) return router.push(SCAN_NOW);
               if (!spent && atStudio) {
                 backToClients([t("live.savedLater", { name: client?.full_name || "" }), failed].filter(Boolean).join(" "));

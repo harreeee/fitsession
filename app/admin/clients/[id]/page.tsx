@@ -35,6 +35,7 @@ import {
   type AppRole,
 } from "../../../../lib/role";
 import { SessionTypeBadge } from "@/components/checkin/SessionMode";
+import ClientWithoutCode from "@/components/admin/ClientWithoutCode";
 import ClientSessionMode from "@/components/admin/ClientSessionMode";
 import type { ClientMode } from "@/lib/sessionMode";
 
@@ -1497,6 +1498,9 @@ function AdminClientDetailPageContent() {
           </div>
 
           <div role="tabpanel" hidden={activeTab !== "sessions"}>
+          <section className="mb-6 rounded-3xl border border-white/20 bg-[#121212] px-5 pb-5 pt-2">
+            <ClientWithoutCode clientId={clientId} canEdit={userRole === "admin"} />
+          </section>
           <section className="mb-6 rounded-3xl border border-white/20 bg-[#121212] p-5">
             <h2 className="mb-4 text-xl font-semibold text-white">{t("status.log")}</h2>
             <ClientStatusLog clientId={clientId} status={client.status} refresh={statusTick} />

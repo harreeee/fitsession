@@ -89,7 +89,7 @@ export function useClientPhoto(id: Id) {
 }
 
 /** Sessions left per client. Read again on every screen, since a scan changes it; undefined while unknown. */
-export function useSessionsLeft(ids: string[], enabled = true) {
+export function useSessionsLeft(ids: string[], enabled = true, /** Another number reads them again, after a session was deducted. */ refresh = 0) {
   const [left, setLeft] = useState<ReadonlyMap<string, number>>(new Map());
   const key = enabled ? [...new Set(ids)].sort().join(",") : "";
   useEffect(() => {
@@ -102,7 +102,7 @@ export function useSessionsLeft(ids: string[], enabled = true) {
       });
     }
     return () => { alive = false; };
-  }, [key]);
+  }, [key, refresh]);
   return left;
 }
 
