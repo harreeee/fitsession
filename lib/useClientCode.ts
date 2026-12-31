@@ -1,24 +1,24 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { businessDate } from "@/lib/businessTime";
 import { codeImage } from "@/lib/checkin";
 import { supabase } from "@/lib/supabaseClient";
 
-/** Today's QR code as an image; a new one comes by itself after midnight in Toronto. Management passes a client id. */
-export function useDailyCode(enabled: boolean, clientId?: string) {
-  const [code, setCode] = useState<{ image: string; day: string } | null>(null);
-  const day = code?.day;
+/** The client's one QR code as an image. Tries again until it is there. Management passes a client id; another `version` reads it again. */
+export function useClientCode(enabled: boolean, clientId?: string, version = 0) {
+  const [code, setCode] = useState<{ image: string; key: string } | null>(null);
+  const key = `${clientId || ""}:${version}`;
+  const ready = code?.key === key;
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || ready) return;
     let alive = true;
     const load = async () => {
-      if (document.visibilityState !== "visible" || day === businessDate()) return;
+      if (document.visibilityState !== "visible") return;
       const { data } = await supabase.rpc("client_daily_code", clientId ? { p_client_id: clientId } : {});
-      const next = data as { token: string; day: string } | null;
-      if (!next?.token) return;
-      const image = await codeImage(next.token);
-      if (alive) setCode({ image, day: next.day });
+      const token = (data as { token: string } | null)?.token;
+      if (!token) return;
+      const image = await codeImage(token);
+      if (alive) setCode({ image, key });
     };
     void load();
     const timer = window.setInterval(() => void load(), 15000);
@@ -31,6 +31,6 @@ export function useDailyCode(enabled: boolean, clientId?: string) {
       document.removeEventListener("visibilitychange", wake);
       window.removeEventListener("online", wake);
     };
-  }, [enabled, clientId, day]);
-  return code?.image || "";
+  }, [enabled, ready, key, clientId]);
+  return ready ? code!.image : "";
 }

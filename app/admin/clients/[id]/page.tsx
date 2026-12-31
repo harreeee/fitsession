@@ -22,9 +22,8 @@ import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "../../../../lib/supabaseClient";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import QRCode from "qrcode";
 import AccountAccess from "@/components/admin/AccountAccess";
-import { useDailyCode } from "@/lib/useDailyCode";
+import { useClientCode } from "@/lib/useClientCode";
 
 import { getCurrentUserRole } from "../../../../lib/checkUserRole";
 import {
@@ -351,10 +350,10 @@ function AdminClientDetailPageContent() {
   const action = searchParams.get("action");
 
   const [client, setClient] = useState<ClientDetail | null>(null);
-  const dailyCode = useDailyCode(Boolean(client?.profile_id), client?.id);
+  const [codeVersion, setCodeVersion] = useState(0);
+  const clientCode = useClientCode(Boolean(client), client?.id, codeVersion);
   const [packages, setPackages] = useState<SessionPackage[]>([]);
   const [purchases, setPurchases] = useState<ClientPurchase[]>([]);
-  const [fixedCode, setQrCode] = useState("");
 
   const [salesPeople, setSalesPeople] = useState<TrainerProfile[]>([]);
   const [selectedSalesPersonId, setSelectedSalesPersonId] = useState("");
@@ -595,13 +594,6 @@ function AdminClientDetailPageContent() {
         : "",
     );
     setDebtDeadline(formatDateInput(firstDebtPurchase?.debt_deadline || null));
-
-    if (cleanClient.qr_token) {
-      const qrImage = await QRCode.toDataURL(cleanClient.qr_token);
-      setQrCode(qrImage);
-    } else {
-      setQrCode("");
-    }
 
     await fetchSessionHistory();
 
@@ -1476,9 +1468,9 @@ function AdminClientDetailPageContent() {
               </h2>
 
               <div className="mt-5 inline-block rounded-2xl bg-white p-4">
-                {(client.profile_id ? dailyCode : fixedCode) ? (
+                {clientCode ? (
                   <img
-                    src={client.profile_id ? dailyCode : fixedCode}
+                    src={clientCode}
                     alt="Client QR Code"
                     className="h-56 w-56 rounded-xl"
                   />
@@ -1489,7 +1481,13 @@ function AdminClientDetailPageContent() {
                 )}
               </div>
 
-              <p className="mt-3 text-sm text-gray-300">{client.profile_id ? "Mã của hôm nay, đổi mỗi ngày / Today's code, changes daily" : "Mã cố định, khách chưa có app / Permanent code, no app login yet"}</p>
+              <p className="mt-3 text-sm text-gray-300">{t("code.one")}</p>
+              {isAdmin ? <button type="button" onClick={async () => {
+                if (!window.confirm(t("code.renewAsk", { name: client.full_name || "" }))) return;
+                const { error } = await supabase.rpc("renew_client_code", { p_client_id: client.id });
+                if (error) return window.alert(error.message);
+                setCodeVersion((n) => n + 1);
+              }} className="min-h-11 text-sm font-semibold text-zinc-200 underline">{t("code.renew")}</button> : null}
 
               {isAdmin || userRole === "manager" ? <AccountAccess clientId={client.id} hasApp={Boolean(client.profile_id)} /> : null}
             </section>

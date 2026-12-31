@@ -1446,7 +1446,7 @@ export default function TrainerScanPage() {
         if(error)throw new Error(checkinError(error,t));
         qrToken=String(data);
       }else if(scanned){
-        // Only today's code counts; a photo of an earlier one is refused.
+        // Only the client's current code counts; one an admin replaced is refused.
         if(sessionType==="training"&&sessionStatus==="success"){
           // The workout was saved before: this scan records and charges it, no form.
           const {data,error}=await supabase.rpc("finish_saved_session",{p_code:qrToken,p_booking_id:new URLSearchParams(window.location.search).get("bookingId")});
