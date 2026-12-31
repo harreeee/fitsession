@@ -16,7 +16,7 @@ import { useCoachingAccess } from "@/lib/useCoachingAccess";
 import ProgramFinder, { useProgramFacts } from "@/components/library/ProgramFinder";
 import ItemEditor from "@/components/library/ItemEditor";
 import ProgramBuilder, { NewProgram } from "@/components/library/ProgramBuilder";
-import { dayName } from "@/lib/planEdit";
+import { addGroup, dayName } from "@/lib/planEdit";
 import ProgramForm from "@/components/library/ProgramForm";
 import TemplateCard from "@/components/library/TemplateCard";
 import { byProgram, inLanguage, isMissingWorkoutSchema, isWorkoutChanged, libraryName, sortItems, type Exercise, type Template, type TemplateItem, type WorkoutLevel } from "@/lib/workouts";
@@ -26,6 +26,8 @@ type Draft = { id: string | null; updatedAt: string | null; title: string; title
 const LEVELS: WorkoutLevel[] = ["beginner", "intermediate", "advanced"];
 const emptyDraft = (): Draft => ({ id: null, updatedAt: null, title: "", titleEn: "", program: "", goal: "", goalEn: "", minutes: "", description: "", descriptionEn: null, level: "", items: [] });
 const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
+
+const blankItem = (): TemplateItem => ({ exercise_id: "", sets: 3, reps: "10", rest_seconds: 60, notes: null });
 
 export default function WorkoutLibraryPage() {
   const access = useCoachingAccess();
@@ -313,9 +315,10 @@ export default function WorkoutLibraryPage() {
                 <ItemEditor key={index} items={draft.items} index={index} exercises={exerciseById} onItems={(items) => setDraft((current) => current && { ...current, items })} onExercise={(exercise) => setExercises((list) => (list.some((x) => x.id === exercise.id) ? list : [...list, exercise].sort((a, b) => a.name.localeCompare(b.name))))} />
               ))}
             </ol>
-            <button type="button" onClick={() => setDraft({ ...draft, items: [...draft.items, { exercise_id: "", sets: 3, reps: "10", rest_seconds: 60, notes: null }] })} className="mt-3 min-h-11 rounded-xl border border-dashed border-yellow-400/40 px-4 text-sm font-semibold text-yellow-300">
-              {t("workout.addExercise")}
-            </button>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setDraft({ ...draft, items: [...draft.items, blankItem()] })} className="min-h-12 rounded-xl border border-dashed border-yellow-400/60 px-2 text-sm font-semibold text-yellow-200">+ {t("live.addExercise")}</button>
+              <button type="button" onClick={() => setDraft({ ...draft, items: addGroup(draft.items, blankItem(), blankItem()) })} className="min-h-12 rounded-xl border border-dashed border-yellow-400/60 px-2 text-sm font-semibold text-yellow-200">+ {t("superset.add")}</button>
+            </div>
             <div className="mt-4 flex flex-wrap gap-2">
               <button type="button" onClick={saveTemplate} disabled={saving} className="min-h-12 flex-1 rounded-2xl bg-yellow-400 px-5 text-sm font-bold text-black disabled:opacity-50">{saving ? t("workout.saving") : t("workout.save")}</button>
               <button type="button" onClick={() => setDraft(null)} className="min-h-12 rounded-2xl border border-white/10 px-5 text-sm text-zinc-300">{t("workout.cancel")}</button>

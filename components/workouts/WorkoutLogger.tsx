@@ -6,6 +6,8 @@ import { useI18n } from "@/lib/i18n";
 import { showLift, useLiftUnit } from "@/lib/liftUnit";
 import { UnitSwitch } from "@/components/workouts/WeightInput";
 import SortList from "@/components/SortList";
+import SupersetAdder, { GroupButton } from "@/components/workouts/SupersetAdder";
+import { blocksOf, joinAbove, splitOut, synced, withBlocks } from "@/lib/planEdit";
 import ExercisePicker from "@/components/workouts/ExercisePicker";
 import IconButton from "@/components/workouts/IconButton";
 import LastAndNext from "@/components/workouts/LastAndNext";
@@ -22,7 +24,7 @@ import { blockResult, type BlockEntry } from "@/lib/blockResults";
 import { timedCards } from "@/lib/myFitness";
 import { asLog, badNumber, mainRows, newRows, remembered, savedSet, segmentsOf, typed, type SetFacts } from "@/lib/setRows";
 import { clockNow, clockResult, newClock, pauseClock, reopenClock, type Clock } from "@/lib/workoutClock";
-import { choices, forOtherExercise, factsOf, groupOf, isTimedBlock, methodLine, methodOf, places, prescription, repsBySet, restOf, rowNames, setCount, toBlocks } from "@/lib/workoutPlan";
+import { choices, forOtherExercise, factsOf, groupOf, isGroup, isTimedBlock, methodLine, methodOf, places, prescription, repsBySet, restOf, rowNames, setCount, toBlocks, type PlanBlock } from "@/lib/workoutPlan";
 import { inLanguage, sortItems, type ClientWorkout, type ClientWorkoutItem, type SavedSet, type SetLog } from "@/lib/workouts";
 import {
   clearLocal,
@@ -75,7 +77,7 @@ function inOrder(items: ClientWorkoutItem[], order: string[]) {
 }
 
 /** What the coach wants kept from this session: rows ready for the client's workout or the library. */
-export type KeptItem = Pick<ClientWorkoutItem, "id" | "exercise_id" | "exercise_name" | "exercise_name_en" | "video_url" | "sets" | "reps" | "rest_seconds" | "target_kg" | "notes" | "plan">;
+export type KeptItem = Pick<ClientWorkoutItem, "id" | "exercise_id" | "exercise_name" | "exercise_name_en" | "video_url" | "sets" | "reps" | "rest_seconds" | "target_kg" | "notes" | "plan"> & { /** The plan is saved as it is here. */ structured: true };
 export type AfterSave = { scan: boolean; keep: boolean; library: boolean; title: string; items: KeptItem[] };
 
 /** Draft rows for the exercises the workout has now; extra typed sets are kept. */
@@ -127,7 +129,10 @@ export default function WorkoutLogger({
   const [clock, setClock] = useState<Clock | null>(null);
   const [results, setResults] = useState<Record<string, BlockEntry>>({});
   const [ownFacts, setOwnFacts] = useState<Record<string, Partial<SetFacts>>>({});
-  const planned = inOrder(sessionItems(workout, changes), order);
+  const [blocks, setBlocks] = useState<Record<string, PlanBlock>>({});
+  /** Names of the superset being added, by row. */
+  const [adding, setAdding] = useState<string[]>([]);
+  const planned = withBlocks(inOrder(sessionItems(workout, changes), order), blocks);
   // EMOM, AMRAP and the like have one result for the block, not sets for each exercise.
   const everything = planned.filter((item) => !isTimedBlock(item.plan?.block));
   const cards = timedCards(planned, t, lang);
@@ -235,6 +240,7 @@ export default function WorkoutLogger({
         setChanges(source.changes || {});
         setOrder(source.order || []);
         setPicks(source.picks || []);
+        setBlocks(source.blocks || {});
         setRows(mergeRows(workout, source.rows, source.changes));
         setNotes(source.notes || "");
         setResults(source.results || {});
@@ -264,8 +270,10 @@ export default function WorkoutLogger({
     };
   }, [workout, flush]);
 
-  function store(nextRows: Record<string, DraftRow[]>, nextNotes: string, nextChanges: Changes = changes, nextOrder: string[] = order, nextPicks: string[] = picks, more: { clock?: Clock | null; results?: Record<string, BlockEntry>; facts?: Record<string, Partial<SetFacts>> } = {}) {
+  function store(nextRows: Record<string, DraftRow[]>, nextNotes: string, nextChanges: Changes = changes, nextOrder: string[] = order, nextPicks: string[] = picks, more: { blocks?: Record<string, PlanBlock>; clock?: Clock | null; results?: Record<string, BlockEntry>; facts?: Record<string, Partial<SetFacts>> } = {}) {
     const nextClock = more.clock === undefined ? clock : more.clock;
+    const nextBlocks = more.blocks || blocks;
+    setBlocks(nextBlocks);
     const nextResults = more.results || results, nextFacts = more.facts || ownFacts;
     setClock(nextClock);
     setResults(nextResults);
@@ -276,19 +284,35 @@ export default function WorkoutLogger({
     setChanges(nextChanges);
     setNotes(nextNotes);
     if (closed.current) return;
-    const payload: DraftPayload = { rows: nextRows, notes: nextNotes, ...(Object.keys(nextChanges).length ? { changes: nextChanges } : {}), ...(nextOrder.length ? { order: nextOrder } : {}), ...(nextPicks.length ? { picks: nextPicks } : {}), ...(nextClock ? { clock: { ...nextClock, seen: clockNow() } } : {}), ...(Object.keys(nextResults).length ? { results: nextResults } : {}), ...(Object.keys(nextFacts).length ? { facts: nextFacts } : {}) };
+    const payload: DraftPayload = { rows: nextRows, notes: nextNotes, ...(Object.keys(nextChanges).length ? { changes: nextChanges } : {}), ...(nextOrder.length ? { order: nextOrder } : {}), ...(nextPicks.length ? { picks: nextPicks } : {}), ...(Object.keys(nextBlocks).length ? { blocks: nextBlocks } : {}), ...(nextClock ? { clock: { ...nextClock, seen: clockNow() } } : {}), ...(Object.keys(nextResults).length ? { results: nextResults } : {}), ...(Object.keys(nextFacts).length ? { facts: nextFacts } : {}) };
     pending.current = payload;
     if (userId.current) writeLocal(workout.id, userId.current, { requestId: requestId.current, version: version.current, payload });
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => void flush(), AUTOSAVE_MS);
   }
 
+  // A saved draft does not keep the order in which exercises were added, so the order is written down.
+  const orderWith = (next: Changes) => inOrder(sessionItems(workout, next), order).map((item) => item.id);
   // Only this session: the client's program keeps its own exercise.
   function takeExercise(id: string, exercise: SessionExercise) {
     const key = id === "new" ? `x-${crypto.randomUUID()}` : id;
-    store({ ...rows, [key]: id === "new" ? newRows(3) : newRows(mainRows(rows[id]).length, methodOf(workout.client_workout_items.find((x) => x.id === id)?.plan)) }, notes, { ...changes, [key]: exercise });
+    const nextChanges = { ...changes, [key]: exercise };
+    store({ ...rows, [key]: id === "new" ? newRows(3) : newRows(mainRows(rows[id]).length, methodOf(workout.client_workout_items.find((x) => x.id === id)?.plan)) }, notes, nextChanges, id === "new" ? orderWith(nextChanges) : order);
     setPicking("");
   }
+  /** A new exercise, back to back with the one added just before it. */
+  function takeForSuperset(exercise: SessionExercise) {
+    const key = `x-${crypto.randomUUID()}`, nextChanges = { ...changes, [key]: exercise };
+    const list = withBlocks(inOrder(sessionItems(workout, nextChanges), order), blocks);
+    const at = list.findIndex((item) => item.id === key), above = adding[adding.length - 1];
+    const joined = above && list[at - 1]?.id === above ? joinAbove(list, at) : null;
+    const sets = above && rows[above] ? mainRows(rows[above]).length : 3;
+    store({ ...rows, [key]: newRows(sets) }, notes, nextChanges, orderWith(nextChanges), picks, joined ? { blocks: blocksOf(joined) } : {});
+    setAdding([...adding, key]);
+  }
+  /** Joins with the exercise shown above it, or takes it out of its group. */
+  const regroup = (id: string, change: typeof joinAbove) => store(rows, notes, changes, order, picks, { blocks: blocksOf(change(planned, planned.findIndex((item) => item.id === id))) });
+  const aboveOf = (id: string) => { const above = planned[planned.findIndex((item) => item.id === id) - 1]; return above && !isTimedBlock(above.plan?.block) && !above.plan?.block.choose ? above : null; };
   function leaveOut(id: string) {
     const next = { ...changes };
     if (workout.client_workout_items.some((item) => item.id === id)) next[id] = null;
@@ -399,8 +423,11 @@ export default function WorkoutLogger({
         const same = !changes[item.id];
         const kg = filled.find((row) => row.kg.trim())?.kg;
         const reps = filled.find((row) => row.reps.trim())?.reps;
-        return { id: same ? item.id : "", exercise_id: item.exercise_id, exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, video_url: item.video_url, rest_seconds: item.rest_seconds, notes: item.notes, plan: same ? item.plan : null,
-          sets: same ? item.sets : Math.max(1, filled.length || item.sets), reps: same ? item.reps : reps || item.reps, target_kg: kg ? Number(kg) : item.target_kg };
+        const row = { sets: same ? item.sets : Math.max(1, filled.length || item.sets), reps: same ? item.reps : reps || item.reps, rest_seconds: item.rest_seconds, plan: item.plan };
+        // An added or swapped exercise keeps its place in a superset.
+        const plan = same ? item.plan : item.plan && isGroup(item.plan.block) ? synced({ ...row, plan: { ...item.plan, built: true } }).plan : null;
+        return { id: same ? item.id : "", structured: true, exercise_id: item.exercise_id, exercise_name: item.exercise_name, exercise_name_en: item.exercise_name_en, video_url: item.video_url, rest_seconds: item.rest_seconds, notes: item.notes, plan,
+          sets: row.sets, reps: row.reps, target_kg: kg ? Number(kg) : item.target_kg };
       }) },
     );
   }
@@ -427,7 +454,7 @@ export default function WorkoutLogger({
           return (
             <li key={item.id} className={`rounded-2xl border bg-black/40 p-3 ${spot ? `border-yellow-400/60 ${spot.first ? "" : "!mt-0 rounded-t-none border-t-0"} ${spot.last ? "" : "!mb-0 rounded-b-none"}` : "border-white/[0.08]"}`}>
               <GroupLine place={spot} />
-              {block && n === 0 ? <div className="mb-3 border-b border-white/[0.08] pb-2"><BlockHeader block={block} coach={workout.mode === "pt"} /></div> : null}
+              {block && n === 0 && !(isGroup(block) && (inBlock.length < 2 || !(block.block_name || block.coach_note || block.rounds_range || block.rest_between_exercises_seconds_range || block.rest_after_round_seconds_range))) ? <div className="mb-3 border-b border-white/[0.08] pb-2"><BlockHeader block={block} coach={workout.mode === "pt"} /></div> : null}
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-semibold text-white"><Tag place={spot} />{names.title}</p>
@@ -451,6 +478,7 @@ export default function WorkoutLogger({
               </div>
               {video ? <a href={video} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold text-yellow-300 underline">{t("workout.watch")}</a> : null}
               {picking === item.id ? <ExercisePicker instead={{ exerciseId: item.exercise_id, names: workout.client_workout_items.find((own) => own.id === item.id)?.plan?.substitution_candidates_en }} onClose={() => setPicking("")} onPick={(x) => takeExercise(item.id, { exercise_id: x.id, exercise_name: x.name, exercise_name_en: x.name_en })} /> : null}
+              {noteRequired && !item.plan?.block.choose && picking !== item.id ? <GroupButton grouped={Boolean(spot)} first={!aboveOf(item.id)} name={names.title} onJoin={() => regroup(item.id, joinAbove)} onSplit={() => regroup(item.id, splitOut)} /> : null}
               <SetTable
                 name={names.title}
                 rows={rows[item.id]}
@@ -518,7 +546,15 @@ export default function WorkoutLogger({
       {noteRequired && !sorting ? (
         <div className="mt-3">
           {items.length ? null : <p className="mb-2 text-base text-zinc-200">{t("live.empty")}</p>}
-          <button type="button" onClick={() => setPicking(picking === "new" ? "" : "new")} className="min-h-12 w-full rounded-2xl border border-dashed border-yellow-400/60 text-base font-semibold text-yellow-200">+ {t("live.addExercise")}</button>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" aria-expanded={picking === "new"} onClick={() => setPicking(picking === "new" ? "" : "new")} className="min-h-14 rounded-2xl border border-dashed border-yellow-400/60 px-2 text-base font-semibold text-yellow-200">+ {t("live.addExercise")}</button>
+            <button type="button" aria-expanded={picking === "set"} onClick={() => { setAdding([]); setPicking(picking === "set" ? "" : "set"); }} className="min-h-14 rounded-2xl border border-dashed border-yellow-400/60 px-2 text-base font-semibold text-yellow-200">+ {t("superset.add")}</button>
+          </div>
+          {picking === "set" ? (
+            <SupersetAdder names={adding.flatMap((id) => { const item = items.find((x) => x.id === id); return item ? [rowNames(item, lang).title] : []; })} onDone={() => { setPicking(""); setAdding([]); }}>
+              <ExercisePicker key={adding.length} onClose={() => { setPicking(""); setAdding([]); }} onPick={(x) => takeForSuperset({ exercise_id: x.id, exercise_name: x.name, exercise_name_en: x.name_en })} />
+            </SupersetAdder>
+          ) : null}
           {picking === "new" ? <ExercisePicker onClose={() => setPicking("")} onPick={(x) => takeExercise("new", { exercise_id: x.id, exercise_name: x.name, exercise_name_en: x.name_en })} /> : null}
           {Object.values(changes).some((change) => change === null) ? <button type="button" onClick={putBack} className="min-h-11 text-sm text-zinc-300 underline">{t("live.putBack")}</button> : null}
         </div>

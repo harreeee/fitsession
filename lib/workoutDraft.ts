@@ -1,12 +1,13 @@
 import type { BlockEntry } from "@/lib/blockResults";
 import type { SetFacts, SetRow } from "@/lib/setRows";
 import type { Clock } from "@/lib/workoutClock";
+import type { PlanBlock } from "@/lib/workoutPlan";
 import { supabase } from "@/lib/supabaseClient";
 
 export type DraftRow = SetRow;
 /** An exercise of this session only: under a workout row's id it replaces that row, under a new key it is added. Null: left out. */
 export type SessionExercise = { exercise_id: string; exercise_name: string; exercise_name_en: string | null };
-export type DraftPayload = { rows: Record<string, DraftRow[]>; notes: string; changes?: Record<string, SessionExercise | null>; order?: string[]; /** Rows of extra work the person ticked. */ picks?: string[]; clock?: Clock; /** Results of timed blocks by block. */ results?: Record<string, BlockEntry>; /** What was changed about how an exercise is counted. */ facts?: Record<string, Partial<SetFacts>> };
+export type DraftPayload = { rows: Record<string, DraftRow[]>; notes: string; changes?: Record<string, SessionExercise | null>; order?: string[]; /** Rows of extra work the person ticked. */ picks?: string[]; /** Supersets made or undone in this session, by row. */ blocks?: Record<string, PlanBlock>; clock?: Clock; /** Results of timed blocks by block. */ results?: Record<string, BlockEntry>; /** What was changed about how an exercise is counted. */ facts?: Record<string, Partial<SetFacts>> };
 type LocalCopy = { requestId: string; version: number; payload: DraftPayload };
 
 const key = (workoutId: string, userId: string) => `fxa-workout-draft:${workoutId}:${userId}`;

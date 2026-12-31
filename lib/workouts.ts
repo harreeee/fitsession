@@ -3,6 +3,7 @@ import type { BlockResult } from "@/lib/analytics";
 import { showLift } from "@/lib/liftUnit";
 import type { LoadPer, Measure, SetKind } from "@/lib/setRows";
 import { supabase } from "@/lib/supabaseClient";
+import type { SavedGroup } from "@/lib/planEdit";
 import type { ItemPlan, SessionPlan } from "@/lib/workoutPlan";
 
 export const COACHING_ROLES = ["admin", "manager", "trainer", "nutrition_coach"] as const;
@@ -132,6 +133,8 @@ export type WorkoutSession = {
   program_counted?: boolean;
   duration_seconds?: number | null;
   results?: BlockResult[] | null;
+  /** Exercises of a workout done alone that were back to back. Null: not known. */
+  groups?: SavedGroup[] | null;
   workout_set_logs: SetLog[];
 };
 

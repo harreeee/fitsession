@@ -7,7 +7,7 @@ import { PLAN_INPUT } from "@/components/workouts/setInputs";
 import { BlockHeader } from "@/components/workouts/WorkoutPlan";
 import { useI18n, type MessageKey } from "@/lib/i18n";
 import { liftNumber, typedToKg, unitName, useLiftUnit } from "@/lib/liftUnit";
-import { blockAt, joinAbove, moved, patchBlock, patchPlan, splitOut, synced } from "@/lib/planEdit";
+import { addToGroup, blockAt, joinAbove, moved, patchBlock, patchPlan, splitOut, synced } from "@/lib/planEdit";
 import { MEASURES, type Measure } from "@/lib/setRows";
 import { BLOCK_ROLES, forOtherExercise, isGroup, isTimedBlock, METHODS, TIMED_BLOCKS, type BlockRole, type BlockType, type ItemPlan, type Method } from "@/lib/workoutPlan";
 import { libraryName, type Exercise, type TemplateItem } from "@/lib/workouts";
@@ -37,6 +37,12 @@ export default function ItemEditor({ items, index, exercises, onItems, onExercis
   return (
     <li className={`rounded-2xl border bg-black/40 p-3 ${grouped ? `border-yellow-400/60 ${first ? "" : "!mt-0 rounded-t-none border-t-0"} ${members[members.length - 1] === index ? "" : "!mb-0 rounded-b-none"}` : "border-white/[0.08]"}`}>
       {block && first && (block.block_name || kind !== "straight_set") ? <div className="mb-2"><BlockHeader block={block} coach /></div> : null}
+      {block && first && grouped && isGroup(block) ? (
+        <div className="mb-3 grid grid-cols-2 items-end gap-2">
+          {number(t("build.between"), block.rest_between_exercises_seconds_range?.max, (n) => whole({ rest_between_exercises_seconds_range: n === undefined ? undefined : { min: n, max: n } }), 600)}
+          {number(t("build.afterRound"), block.rest_after_round_seconds_range?.max, (n) => whole({ rest_after_round_seconds_range: n === undefined ? undefined : { min: n, max: n } }), 900)}
+        </div>
+      ) : null}
       <div className="flex items-center gap-2">
         <span className="w-5 text-sm text-zinc-400">{index + 1}</span>
         <ExerciseField name={exercise ? libraryName(exercise, lang) : ""} onPick={(x) => { onExercise(x); update({ exercise_id: x.id, plan: forOtherExercise(plan) }); }} />
@@ -57,7 +63,8 @@ export default function ItemEditor({ items, index, exercises, onItems, onExercis
       </div>
       {index > 0 ? grouped && !first
         ? <button type="button" onClick={() => onItems(splitOut(items, index))} className="mt-1 min-h-11 text-sm font-semibold text-zinc-300 underline">{t("build.split")}</button>
-        : <button type="button" onClick={() => onItems(joinAbove(items, index))} className="mt-1 min-h-11 text-sm font-semibold text-yellow-300">⛓ {t("build.join")}</button> : null}
+        : <button type="button" onClick={() => onItems(joinAbove(items, index))} className="mt-1 min-h-11 text-sm font-semibold text-yellow-300 underline">{t(isTimedBlock(items[index - 1].plan?.block) ? "build.joinBlock" : "build.join")}</button> : null}
+      {grouped && members[members.length - 1] === index ? <button type="button" onClick={() => onItems(addToGroup(items, index, { exercise_id: "", sets: item.sets, reps: item.reps, rest_seconds: item.rest_seconds, notes: null }))} className="mt-1 min-h-12 w-full rounded-xl border border-dashed border-yellow-400/60 text-sm font-semibold text-yellow-200">+ {t("superset.addTo")}</button> : null}
 
       {open ? (
         <div className="mt-2 space-y-4 rounded-2xl border border-white/15 p-3">
@@ -97,11 +104,6 @@ export default function ItemEditor({ items, index, exercises, onItems, onExercis
                   {["emom", "tabata", "interval"].includes(kind) ? number(t("build.work"), block!.timer?.work_seconds, (n) => whole({ timer: { ...block!.timer, work_seconds: n } }), 3600) : null}
                   {["tabata", "interval"].includes(kind) ? number(t("build.off"), block!.timer?.rest_seconds, (n) => whole({ timer: { ...block!.timer, rest_seconds: n } }), 3600) : null}
                   {["amrap", "for_time"].includes(kind) ? number(t(kind === "amrap" ? "build.minutes" : "build.cap"), block!.timer?.total_seconds ? Math.round(block!.timer.total_seconds / 60) : undefined, (n) => whole({ timer: { ...block!.timer, total_seconds: n ? n * 60 : undefined } }), 180) : null}
-                </>
-              ) : block && isGroup(block) ? (
-                <>
-                  {number(t("build.between"), block.rest_between_exercises_seconds_range?.max, (n) => whole({ rest_between_exercises_seconds_range: n === undefined ? undefined : { min: n, max: n } }), 600)}
-                  {number(t("build.afterRound"), block.rest_after_round_seconds_range?.max, (n) => whole({ rest_after_round_seconds_range: n === undefined ? undefined : { min: n, max: n } }), 900)}
                 </>
               ) : null}
             </div>

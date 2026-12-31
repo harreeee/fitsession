@@ -17,6 +17,10 @@ import { ExerciseField } from "@/components/workouts/ExercisePicker";
 import WorkoutLogger from "@/components/workouts/WorkoutLogger";
 import WorkoutHistory from "@/components/workouts/WorkoutHistory";
 import { celebrateWorkout } from "@/lib/celebrateWorkout";
+import { GroupButton } from "@/components/workouts/SupersetAdder";
+import { GroupLine } from "@/components/workouts/WorkoutPlan";
+import { addGroup, joinAbove, resized, splitOut, synced } from "@/lib/planEdit";
+import { forOtherExercise, groupOf, isTimedBlock, places } from "@/lib/workoutPlan";
 import { supabase } from "@/lib/supabaseClient";
 import { fetchClientNames, fetchMyClients, fetchStaffNames } from "@/lib/staffNames";
 import { useI18n } from "@/lib/i18n";
@@ -41,6 +45,7 @@ import {
 } from "@/lib/workouts";
 
 type EditItem = Omit<ClientWorkoutItem, "id" | "position"> & { id?: string };
+const blankItem = (): EditItem => ({ exercise_id: null, exercise_name: "", exercise_name_en: null, video_url: null, sets: 3, reps: "10", rest_seconds: 60, target_kg: null, notes: null });
 const input = "min-h-11 w-full rounded-xl border border-white/10 bg-black px-3 text-base text-white outline-none focus:border-yellow-400";
 
 // Staff view of one client's workouts: assign from the library, tailor the copy,
@@ -199,12 +204,14 @@ export default function ClientWorkoutsPage() {
         rest_seconds: item.rest_seconds,
         target_kg: item.target_kg,
         notes: item.notes,
+        plan: item.plan,
       })),
     });
   }
 
+  const editPlaces = places((editing?.items || []).map(groupOf));
   function patchItem(index: number, patch: Partial<EditItem>) {
-    setEditing((current) => current && { ...current, items: current.items.map((item, i) => (i === index ? { ...item, ...patch } : item)) });
+    setEditing((current) => current && { ...current, items: current.items.map((item, i) => (i === index ? synced({ ...item, ...patch }) : item)) });
   }
 
   // Saves the client's copy in one transaction. Existing rows keep their id, so the
@@ -218,6 +225,8 @@ export default function ClientWorkoutsPage() {
       p_workout_id: editing.workoutId,
       p_expected_updated_at: editing.updatedAt,
       p_items: editing.items.map((item) => ({
+        structured: true,
+        plan: item.plan || null,
         id: item.id ?? null,
         exercise_id: item.exercise_id,
         exercise_name: item.exercise_name.trim(),
@@ -292,8 +301,9 @@ export default function ClientWorkoutsPage() {
           <section className="mt-4 rounded-3xl border border-yellow-400/30 bg-[#111] p-4">
             <ol className="space-y-3">
               {editing.items.map((item, index) => (
-                <li key={item.id || `new-${index}`} className="rounded-2xl border border-white/[0.08] bg-black/40 p-3">
-                  <ExerciseField name={recordedName(item, lang)} onPick={(exercise) => patchItem(index, { exercise_id: exercise.id, exercise_name: exercise.name, exercise_name_en: exercise.name_en, video_url: exercise.video_url })} />
+                <li key={item.id || `new-${index}`} className={`rounded-2xl border bg-black/40 p-3 ${editPlaces[index] ? "border-yellow-400/60" : "border-white/[0.08]"}`}>
+                  <GroupLine place={editPlaces[index]} />
+                  <ExerciseField name={recordedName(item, lang)} onPick={(exercise) => patchItem(index, { exercise_id: exercise.id, exercise_name: exercise.name, exercise_name_en: exercise.name_en, video_url: exercise.video_url, ...(exercise.id === item.exercise_id ? {} : { plan: forOtherExercise(item.plan) }) })} />
                   <div className="mt-2 grid grid-cols-2 items-end gap-2 sm:grid-cols-4">
                     <label className="text-xs font-semibold text-yellow-300">{t("workout.sets")}<input inputMode="numeric" value={item.sets} onChange={(e) => patchItem(index, { sets: Number(e.target.value.replace(/\D/g, "")) || 0 })} className={PLAN_INPUT} /></label>
                     <label className="text-xs font-semibold text-yellow-300">{t("workout.reps")}<input value={item.reps} onChange={(e) => patchItem(index, { reps: e.target.value.slice(0, 20) })} className={PLAN_INPUT} /></label>
@@ -301,13 +311,15 @@ export default function ClientWorkoutsPage() {
                     <label className="text-xs text-zinc-400">{t("workout.rest")}<input inputMode="numeric" value={item.rest_seconds ?? ""} onChange={(e) => patchItem(index, { rest_seconds: e.target.value === "" ? null : Number(e.target.value.replace(/\D/g, "")) })} className={input} /></label>
                   </div>
                   <input aria-label={t("workout.notes")} placeholder={t("workout.notes")} value={item.notes || ""} onChange={(e) => patchItem(index, { notes: e.target.value.slice(0, 500) })} className={`${input} mt-2`} />
-                  <button type="button" onClick={() => setEditing({ ...editing, items: editing.items.filter((_, i) => i !== index) })} className="mt-2 text-xs font-semibold text-rose-300">{t("workout.remove")}</button>
+                  <GroupButton grouped={Boolean(editPlaces[index])} first={index === 0 || isTimedBlock(item.plan?.block) || isTimedBlock(editing.items[index - 1].plan?.block)} name={recordedName(item, lang)} onJoin={() => setEditing({ ...editing, items: joinAbove(editing.items, index) })} onSplit={() => setEditing({ ...editing, items: splitOut(editing.items, index) })} />
+                  <button type="button" onClick={() => setEditing({ ...editing, items: resized(editing.items.filter((_, i) => i !== index)) })} className="ml-auto mt-1 block min-h-11 text-sm font-semibold text-rose-300">{t("workout.remove")}</button>
                 </li>
               ))}
             </ol>
-            <button type="button" onClick={() => setEditing({ ...editing, items: [...editing.items, { exercise_id: null, exercise_name: "", exercise_name_en: null, video_url: null, sets: 3, reps: "10", rest_seconds: 60, target_kg: null, notes: null }] })} className="mt-3 min-h-11 rounded-xl border border-dashed border-yellow-400/40 px-4 text-sm font-semibold text-yellow-300">
-              {t("workout.addExercise")}
-            </button>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setEditing({ ...editing, items: [...editing.items, blankItem()] })} className="min-h-12 rounded-xl border border-dashed border-yellow-400/60 px-2 text-sm font-semibold text-yellow-200">+ {t("live.addExercise")}</button>
+              <button type="button" onClick={() => setEditing({ ...editing, items: addGroup(editing.items, blankItem(), blankItem()) })} className="min-h-12 rounded-xl border border-dashed border-yellow-400/60 px-2 text-sm font-semibold text-yellow-200">+ {t("superset.add")}</button>
+            </div>
             <div className="mt-4 flex gap-2">
               <button type="button" onClick={saveEdit} disabled={busy} className="min-h-12 flex-1 rounded-2xl bg-yellow-400 text-sm font-bold text-black disabled:opacity-50">{busy ? t("workout.saving") : t("workout.save")}</button>
               <button type="button" onClick={() => setEditing(null)} className="min-h-12 rounded-2xl border border-white/10 px-5 text-sm text-zinc-300">{t("workout.cancel")}</button>
